@@ -463,7 +463,7 @@ export class Blocks implements Look {
 const SKY: Point = { x: 620, y: 330 };
 
 /** A flat square on the ground, seen at the angle of the blocks. */
-function plate(ctx: CanvasRenderingContext2D, p: Point, half: number): void {
+export function plate(ctx: CanvasRenderingContext2D, p: Point, half: number): void {
   ctx.beginPath();
   ctx.moveTo(p.x, p.y - half / 2);
   ctx.lineTo(p.x + half, p.y);
@@ -473,7 +473,7 @@ function plate(ctx: CanvasRenderingContext2D, p: Point, half: number): void {
 }
 
 /** A cube that stands with the middle of its bottom on a place. */
-function cube(
+export function cube(
   ctx: CanvasRenderingContext2D,
   { x, y }: Point,
   half: number,

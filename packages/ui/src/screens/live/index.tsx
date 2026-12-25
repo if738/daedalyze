@@ -42,6 +42,15 @@ import { type Alert, alertsOf, alertsOfWorks } from "./alerts.ts";
 import { AlertPills, DetailLevel, Doors, Finder, LookMenu, Zoom } from "./Controls.tsx";
 import { type Detail, lasting, storeDetail, storedDetail } from "./detail.ts";
 import { useLiveFeed } from "./feed.ts";
+import {
+  countText,
+  type ListView,
+  moodOf,
+  roughly,
+  statusText,
+  storedView,
+  storeView,
+} from "./isles.ts";
 import { LiveCanvas, type Move, PART_TOKEN } from "./LiveCanvas.tsx";
 import { LOOKS, type LookInfo, storedLook, storeLook } from "./looks/index.ts";
 import {
@@ -59,6 +68,7 @@ import {
 } from "./model.ts";
 import { PlayerBar } from "./PlayerBar.tsx";
 import { type Player, usePlayer, type View } from "./player.ts";
+import { type MapIsle, SessionMap } from "./SessionMap.tsx";
 import { useSound } from "./sound/index.ts";
 import {
   callLine,
@@ -152,27 +162,26 @@ function Hero({
 
 // ---------- the list ----------
 
-const STATUS_TEXT: Record<Exclude<LiveSessionInfo["status"], "waiting">, string> = {
-  busy: "working",
-  idle: "waiting for you",
-  unknown: "running",
-};
-
 /** The vendor's title, which may retell the prompt, else vendor and id. */
 const plainTitle = (s: LiveSessionInfo): string =>
   s.name || `${vendorLabel(s.vendor)} ${shortId(s.sessionId)}`;
 
 const titleOf = (s: LiveSessionInfo): string => s.label?.name || plainTitle(s);
 
+/** The directory below the root of the repository, when it works in one. */
+function placeOf(s: LiveSessionInfo, root: string | undefined): string | undefined {
+  const where = repoPath(s.cwd, root);
+  return where !== root?.replaceAll("\\", "/") && where !== s.cwd ? where : undefined;
+}
+
 function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
   const root = useRpc("initialize").data?.root;
-  const where = repoPath(s.cwd, root);
   const { terminal } = useHost();
   const facts = [
     vendorLabel(s.vendor),
     s.name || s.label?.name ? shortId(s.sessionId) : undefined,
     s.entrypoint,
-    where !== root?.replaceAll("\\", "/") && where !== s.cwd ? where : undefined,
+    placeOf(s, root),
   ].filter(Boolean);
   return (
     <li className="lv-session-row">
@@ -188,15 +197,7 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
           <small>{facts.join(" · ")}</small>
         </span>
         <span className="lv-session-side">
-          <span>
-            {s.status === "waiting"
-              ? waitText(s)
-              : s.started
-                ? s.status === "busy" && s.untold?.includes("waits")
-                  ? "working or asking you"
-                  : STATUS_TEXT[s.status]
-                : "not started yet"}
-          </span>
+          <span>{statusText(s)}</span>
           {s.startedAt && <small>open for {duration(now - Date.parse(s.startedAt))}</small>}
         </span>
       </PlaceLink>
@@ -284,8 +285,67 @@ function NoticesButton() {
   );
 }
 
+/** The sessions of the list as islands, and those that only the page around this one knows. */
+function MapOfSessions({
+  sessions,
+  elsewhere,
+  now,
+}: {
+  sessions: readonly LiveSessionInfo[];
+  elsewhere: readonly LiveSessionInfo[];
+  now: number;
+}) {
+  const showLive = useUi((s) => s.showLive);
+  const root = useRpc("initialize").data?.root;
+  const isles = [...sessions, ...elsewhere]
+    // The oldest first: a new island does not move the others.
+    .sort((a, b) => (a.startedAt ?? "").localeCompare(b.startedAt ?? ""))
+    .map((s): MapIsle => {
+      const away = elsewhere.includes(s);
+      const since = s.since ? roughly(now - Date.parse(s.since)) : "";
+      const { vendor, sessionId } = s;
+      return {
+        key: keyOf(s),
+        mood: moodOf(s, now),
+        title: titleOf(s),
+        state: [statusText(s), since].filter(Boolean).join(" · "),
+        facts: [
+          vendor === "claude-code" ? undefined : vendorLabel(vendor),
+          away ? s.cwd : placeOf(s, root),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        ...(away ? { hint: "Its log is not read here: shows its terminal" } : {}),
+        onOpen: () =>
+          away
+            ? tellHost({ type: "live:terminal", session: sessionId })
+            : showLive({ vendor, sessionId }),
+      };
+    });
+  return (
+    <>
+      <SessionMap isles={isles} />
+      <div className="dz-mlegend">
+        <b>{countText(isles.map((s) => s.mood))}</b>
+        <span>the mill turns = works</span>
+        <span>the beam goes round, ! or ? = stopped until you answer</span>
+        <span>the lamp is lit = finished, your turn</span>
+        <span>dark, zz = your turn for more than an hour</span>
+      </div>
+    </>
+  );
+}
+
+/** Running sessions the page around this one has told of and the list does not have. */
+function useElsewhere(listed: readonly LiveSessionInfo[]): readonly LiveSessionInfo[] {
+  const { terminal, sessions } = useHost();
+  const known = new Set(listed.map(keyOf));
+  return terminal ? sessions.filter((s) => !known.has(keyOf(s))) : [];
+}
+
 function Picker() {
   const list = useLiveList();
+  const [view, setView] = useState(storedView);
   const now = useNow(true);
   const wait = (
     <LinkButton kind="secondary" place={{ route: "live", live: "new" }}>
@@ -293,6 +353,9 @@ function Picker() {
     </LinkButton>
   );
   const sessions = list.data?.sessions ?? [];
+  const elsewhere = useElsewhere(sessions);
+  const some = sessions.length + elsewhere.length > 0;
+  const onMap = some && view === "map";
   return (
     <Page>
       <Hero
@@ -300,8 +363,22 @@ function Picker() {
         meta="Sessions running in this repository. Open one to watch its calls on the graph of the harness, or wait for a new one. Daedalyze only reads the log: the session is not touched, and nothing of it is stored."
         actions={
           <>
+            {some && (
+              <Segmented<ListView>
+                label="Show the sessions as"
+                value={view}
+                options={[
+                  { value: "list", label: "List" },
+                  { value: "map", label: "Map" },
+                ]}
+                onChange={(next) => {
+                  setView(next);
+                  storeView(next);
+                }}
+              />
+            )}
             <NoticesButton />
-            {sessions.length > 0 && wait}
+            {(sessions.length > 0 || onMap) && wait}
           </>
         }
       />
@@ -309,6 +386,8 @@ function Picker() {
         <ErrorView error={list.error} retry={() => void list.refetch()} />
       ) : list.isPending ? (
         <Loading what="the running sessions" />
+      ) : onMap ? (
+        <MapOfSessions sessions={sessions} elsewhere={elsewhere} now={now} />
       ) : sessions.length === 0 ? (
         <EmptyState
           icon="live"

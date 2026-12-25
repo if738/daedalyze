@@ -9,7 +9,8 @@
  *   ?route=vendors   ?route=map   ?route=firstrun   ?route=notfound&missing=x
  *   ?route=look&look=frogs   the sheet of a look (demoLook.ts)
  * Live plays a made-up session (demoLive.ts); `?look=frogs` chooses its look,
- * `?level=all|used|often|main` how much of the graph is shown.
+ * `?level=all|used|often|main` how much of the graph is shown, `?view=map` the running
+ * sessions as a map.
  * (old `?tab=…` links still open). `?theme=ide|light|dark|daedalyze` picks the theme, else
  * the one saved by the switch. `?palette=<text>` opens the command palette
  * with that text (`?palette=1`: empty); `?queue=open` opens the fix queue
@@ -36,6 +37,7 @@ import { useHelp } from "./help.ts";
 import { syncBrowserHistory } from "./history.ts";
 import { formatPlace, parsePlace } from "./location.ts";
 import { LEVELS, storeDetail, storedDetail } from "./screens/live/detail.ts";
+import { storeView } from "./screens/live/isles.ts";
 import { LOOKS, storeLook } from "./screens/live/looks/index.ts";
 import { listPage } from "./screens/sessions/list.ts";
 import { useQueueState } from "./shell/queueState.ts";
@@ -180,6 +182,8 @@ if (query.get("rail") === "open") useUi.getState().setRailOpen(true);
 
 const look = LOOKS.find((l) => l.value === query.get("look"));
 if (look) storeLook(look.value);
+const view = query.get("view");
+if (view === "map" || view === "list") storeView(view);
 const level = LEVELS.find((l) => l.value === query.get("level"));
 if (level) storeDetail({ ...storedDetail(), level: level.value });
 

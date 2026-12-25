@@ -75,6 +75,7 @@ const infoOf = (adapter: HarnessAdapter, s: LiveSession): LiveSessionInfo => ({
   running: true,
   status: s.status,
   ...(s.waitingFor ? { waitingFor: s.waitingFor } : {}),
+  ...(s.since ? { since: s.since } : {}),
   ...(s.name ? { name: s.name } : {}),
   ...(s.startedAt ? { startedAt: s.startedAt } : {}),
   ...(s.vendorVersion ? { vendorVersion: s.vendorVersion } : {}),
@@ -296,7 +297,13 @@ export class LiveSessions {
       const session = await this.find(entry.adapter, entry.info.sessionId);
       const info: LiveSessionInfo = session
         ? infoOf(entry.adapter, session)
-        : { ...entry.info, running: false, status: "unknown", waitingFor: undefined };
+        : {
+            ...entry.info,
+            running: false,
+            status: "unknown",
+            waitingFor: undefined,
+            since: undefined,
+          };
       if (JSON.stringify(info) !== JSON.stringify(entry.info)) {
         entry.info = info;
         entry.infoRev = ++entry.rev;

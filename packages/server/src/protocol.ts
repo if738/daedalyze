@@ -932,6 +932,8 @@ export interface LiveSessionInfo extends SessionRef {
   status: "busy" | "waiting" | "idle" | "unknown";
   /** With `waiting`: `permission` to do something, an `answer` to a question, `other`. */
   waitingFor?: "permission" | "answer" | "other";
+  /** When it got this status; absent when the vendor does not say. */
+  since?: string;
   /** Title given by the vendor. May quote the prompt; never stored. */
   name?: string;
   /** Own name and pin of the user, as in `sessions/list`. */

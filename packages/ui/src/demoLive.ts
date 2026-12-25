@@ -239,6 +239,20 @@ export function demoLive(now = Date.now()) {
     info(ID, { name: "Fix the session check", status: Date.now() < end ? "busy" : "idle" });
   const asks = () =>
     info(ASKS, { name: "Release notes", status: "waiting", waitingFor: "permission" });
+  /** More of them for the map: `?view=map`. */
+  const others = () =>
+    [
+      { name: "Search in the settings", status: "busy", since: 12 },
+      { name: "Which database for the tests?", status: "waiting", waitingFor: "answer", since: 4 },
+      { name: "Update the dependencies", status: "idle", since: 9 },
+      { name: "Old idea about caching", status: "idle", since: 60 * 50 },
+    ].map(({ since, ...more }, i) =>
+      info(`demo-more-${i}`, {
+        ...(more as Partial<LiveSessionInfo>),
+        startedAt: new Date(now - (i + since + 30) * 60_000).toISOString(),
+        since: new Date(now - since * 60_000).toISOString(),
+      }),
+    );
   // Up to a command without its result.
   const asked = events.slice(
     0,
@@ -262,6 +276,7 @@ export function demoLive(now = Date.now()) {
         }),
         demo(),
         asks(),
+        ...others(),
       ],
     }),
     limits: (): LiveLimitsResult => ({

@@ -128,6 +128,7 @@ async function registry(repo: RepoRef): Promise<Omit<LiveSession, "source">[] | 
     if (!isRunning(pid) || (startedAt > 0 && startedAt < bootedAt - BOOT_SLACK_MS)) continue;
     // The same session resumed in a second process: the newer one writes the log.
     if ((byId.get(sessionId)?.startedAt ?? -1) >= startedAt) continue;
+    const since = new Date(typeof entry.statusUpdatedAt === "number" ? entry.statusUpdatedAt : 0);
     const title = text(entry.name);
     const version = text(entry.version);
     const entrypoint = text(entry.entrypoint);
@@ -137,6 +138,7 @@ async function registry(repo: RepoRef): Promise<Omit<LiveSession, "source">[] | 
         sessionId,
         cwd,
         ...statusOf(entry),
+        ...(since.getTime() > 0 ? { since: since.toISOString() } : {}),
         ...(title ? { name: title } : {}),
         ...(startedAt > 0 ? { startedAt: new Date(startedAt).toISOString() } : {}),
         ...(version ? { vendorVersion: version } : {}),

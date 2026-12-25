@@ -3,6 +3,11 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- Live shows the running sessions as a map too: an island for each one, with a mill that turns while it works and a
+  lighthouse that calls when it needs you.
+
 ## 0.6.1 (2026-12-29)
 
 - A harness of your own may keep its files under any extension: `format: json` (`yaml`, `toml`) in an entry of `.daedalyze/config.yaml` says how to read
