@@ -49,7 +49,7 @@ import { followTrace, liveSessions } from "./live.ts";
 import { managedDir, marketplaceRule, serverRule, shellLimits } from "./managed.ts";
 import { type CodexConfig, unrestrictedShell } from "./permissions.ts";
 import { addPlugins, pluginOverrides } from "./plugins.ts";
-import { runs } from "./runs.ts";
+import { asRun, runs } from "./runs.ts";
 import {
   homeSkillFiles,
   managedSkills,
@@ -150,6 +150,7 @@ export const adapter: HarnessAdapter = {
   ownParts,
   handsOn,
   runs,
+  asRun,
   // As named in tool.call events of Codex 0.166-0.175; older sessions also have shell and local_shell.
   builtins: {
     tools: [

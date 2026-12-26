@@ -368,6 +368,11 @@ export function writeConformanceSuite(
                 label,
               ).toEqual([op.op === "create" ? op.kind : ""]);
               expect(added[0], label).toMatchObject(createdAs(op, description));
+              const [made] = added;
+              if (adapter.asRun && (made?.kind === "hook" || made?.kind === "mcpServer")) {
+                const { op: _, vendor: _v, layer: _l, ...run } = op as Record<string, unknown>;
+                expect(adapter.asRun(made), `${label}, read back`).toEqual({ run, left: [] });
+              }
               const old = after.nodes.filter((n) => known.has(n.id)).map(withoutPlace);
               expect(old, label).toEqual(before.nodes.map(withoutPlace));
               written.add(`${added[0]?.kind}:create`);

@@ -1,4 +1,4 @@
-/* biome-ignore-all lint/suspicious/noTemplateCurlyInString: variables in the text of a skill */
+/* biome-ignore-all lint/suspicious/noTemplateCurlyInString: variables in texts and settings */
 import {
   chmodSync,
   cpSync,
@@ -195,7 +195,6 @@ describe("dz transfer", () => {
       ["bare", "codex", "needs a description"],
       ["security-checklist", "codex", "has the same already"],
       ["security-checklist", "copilot-cli", "reads"],
-      ["mcpServer:tracker", "codex", "cannot be carried over yet"],
       [".claude/rules/api.md", "cursor", "nothing can be carried over to cursor"],
     ];
     for (const [component, to, why] of cases) {
@@ -206,5 +205,204 @@ describe("dz transfer", () => {
     const given = await transfer("bare", "codex", "-d", "Does it.");
     expect(given.code).toBe(EXIT.ok);
     expect(given.stdout).toContain(".claude/commands/bare.md has no description");
+  });
+});
+
+describe("dz transfer of what runs code", () => {
+  const VENDORS = ["claude-code", "codex", "copilot-cli"] as const;
+  type Vendor = (typeof VENDORS)[number];
+  const SERVERS = ".github/mcp.json";
+  const HOOK_FILE = {
+    "claude-code": ".claude/settings.json",
+    codex: ".codex/hooks.json",
+    "copilot-cli": ".github/hooks/hooks.json",
+  };
+  const pairs = VENDORS.flatMap((from) =>
+    VENDORS.filter((to) => to !== from).map((to) => [from, to] as [Vendor, Vendor]),
+  );
+  /** Statuses that `drift` gives the pairs of two vendors, of one kind. */
+  const pairOf = async (from: string, to: string, kind: string) => {
+    const { items } = JSON.parse((await dz("drift", repo, "--all", "--format", "json")).stdout);
+    return items
+      .filter((i: { sides: { vendor: string; kind: string }[] }) => {
+        const vendors = i.sides.map((s) => s.vendor);
+        return i.sides[0]?.kind === kind && vendors.includes(from) && vendors.includes(to);
+      })
+      .map((i: { status: string }) => i.status);
+  };
+  const hooks = (event: string, hook: object, matcher?: string) =>
+    JSON.stringify({ hooks: { [event]: [{ ...(matcher ? { matcher } : {}), hooks: [hook] }] } });
+  const command = (text: string, more = {}) => ({ type: "command", command: text, ...more });
+
+  it.each(pairs)("a hook and servers from %s to %s are the same afterwards", async (from, to) => {
+    put(HOOK_FILE[from], hooks("PreToolUse", command("node check.mjs --all"), "Bash"));
+    const http = "https://mcp.example/v1";
+    if (from === "codex")
+      put(
+        ".codex/config.toml",
+        `[mcp_servers.tracker]\ncommand = "npx"\nargs = ["-y", "tracker@1.2.3"]\nenv_vars = ["TRACKER_TOKEN"]\n\n[mcp_servers.tracker.env]\nLEVEL = "all"\n\n[mcp_servers.docs]\nurl = "${http}"\nbearer_token_env_var = "DOCS_TOKEN"\n`,
+      );
+    else
+      put(
+        from === "claude-code" ? ".mcp.json" : SERVERS,
+        JSON.stringify({
+          mcpServers: {
+            tracker: {
+              command: "npx",
+              args: ["-y", "tracker@1.2.3"],
+              env: { TRACKER_TOKEN: "${TRACKER_TOKEN}", LEVEL: "all" },
+            },
+            docs: { type: "http", url: http, headers: { Authorization: "Bearer ${DOCS_TOKEN}" } },
+          },
+        }),
+      );
+
+    // Copilot CLI reads the files of Claude Code by itself, so there is nothing to copy.
+    if (from === "claude-code" && to === "copilot-cli") {
+      put(".github/copilot-instructions.md", "# Shop\n");
+      for (const what of ["hook:PreToolUse:Bash:0.0", "mcpServer:docs"])
+        expect((await transfer(what, to, "--from", from)).stderr).toContain("itself");
+      expect(await pairOf(from, to, "hook")).toEqual(["same"]);
+      expect(await pairOf(from, to, "mcpServer")).toEqual(["same", "same"]);
+      return;
+    }
+    const { ir } = JSON.parse((await dz("scan", repo, "--format", "json")).stdout);
+    const hook = ir.nodes.find(
+      (n: { kind: string; vendor: string }) => n.kind === "hook" && n.vendor === from,
+    );
+    const shown = await carry(hook.id, to);
+    expect(shown).toContain("This will run code on your machine");
+    expect(shown).toContain("  runs:      node check.mjs --all");
+    expect(shown).toContain("nothing is lost");
+    expect(shown).toContain("the command once there");
+    expect(read(HOOK_FILE[to])).toContain("node check.mjs --all");
+    expect(await pairOf(from, to, "hook")).toEqual(["same"]);
+
+    const server = await carry("mcpServer:tracker", to, "--from", from);
+    expect(server).toContain("is given:  TRACKER_TOKEN from your environment");
+    await carry("mcpServer:docs", to, "--from", from);
+    expect(await pairOf(from, to, "mcpServer")).toEqual(["same", "same"]);
+    const written = read(
+      { codex: ".codex/config.toml", "claude-code": ".mcp.json", "copilot-cli": SERVERS }[to],
+    );
+    for (const part of ["LEVEL", "DOCS_TOKEN", "TRACKER_TOKEN"]) expect(written).toContain(part);
+  });
+
+  it("refuses a server with a secret, and does not repeat it", async () => {
+    const servers = {
+      env: { command: "node", args: ["s.mjs"], env: { API_KEY: "hunter2" } },
+      argument: { command: "node", args: ["s.mjs", "--api-key", "hunter2"] },
+      header: { type: "http", url: "https://x.example", headers: { "X-Api-Key": "hunter2" } },
+      bearer: {
+        type: "http",
+        url: "https://x.example",
+        headers: { Authorization: "Bearer hunter2" },
+      },
+      loose: { command: "npx", args: ["-y", "tracker"] },
+      sse: { type: "sse", url: "https://x.example/sse" },
+    };
+    put(".mcp.json", JSON.stringify({ mcpServers: servers }));
+    put("AGENTS.md", "# Shop\n");
+    for (const name of Object.keys(servers)) {
+      const { code, stdout, stderr } = await transfer(`mcpServer:${name}`, "codex");
+      expect(code, name).toBe(EXIT.config);
+      const why = { loose: "no exact version", sse: "it speaks SSE" }[name];
+      expect(stderr, name).toContain(why ?? "looks like a secret");
+      expect(stdout + stderr).not.toContain("hunter2");
+    }
+    expect(existsSync(join(repo, ".codex"))).toBe(false);
+  });
+
+  it("names every field that is lost, and a tool the other does not know", async () => {
+    put("AGENTS.md", "# Shop\n");
+    const line = '"$CLAUDE_PROJECT_DIR"/check.sh';
+    put(
+      ".claude/settings.json",
+      hooks("PreToolUse", command(line, { timeout: 5, if: "Bash(git *)" }), "NotebookEdit"),
+    );
+    const lost = async (component: string, to: string) => {
+      const { stdout } = await transfer(component, to, "--from", "claude-code", "--format", "json");
+      const { losses } = JSON.parse(stdout).transfer;
+      return losses.map((l: { what: string }) => l.what);
+    };
+    expect(await lost("PreToolUse:NotebookEdit:0.0", "codex")).toEqual([
+      "timeout",
+      "if",
+      "$CLAUDE_PROJECT_DIR",
+      "matcher",
+    ]);
+    const headers = { "X-Team": "shop", "X-Key": "${TEAM_KEY}" };
+    const web = { type: "http", url: "https://x.example", headers, alwaysLoad: true };
+    put(".mcp.json", JSON.stringify({ mcpServers: { web } }));
+    expect(await lost("mcpServer:web", "codex")).toEqual([
+      "header X-Team",
+      "header X-Key",
+      "alwaysLoad",
+    ]);
+  });
+
+  it("refuses an event the other lacks, a hook that is no command and one that is off", async () => {
+    put("AGENTS.md", "# Shop\n");
+    const PROMPT = { type: "prompt", prompt: "Is it safe?" };
+    const cases: [string, object, string][] = [
+      ["WorktreeCreate", command("node a.mjs"), "Codex has no event WorktreeCreate"],
+      ["Stop", PROMPT, "it is no command"],
+    ];
+    for (const [event, hook, why] of cases) {
+      put(".claude/settings.json", hooks(event, hook));
+      const { code, stderr } = await transfer(`${event}:*:0.0`, "codex");
+      expect(stderr).toContain(why);
+      expect(code).toBe(EXIT.config);
+    }
+    const off = { command: "node", args: ["s.mjs"], disabled: true };
+    put(".github/mcp.json", JSON.stringify({ mcpServers: { off } }));
+    expect((await transfer("mcpServer:off", "codex")).stderr).toContain(
+      "copilot-cli does not run mcpServer off (disabled), and a copy would run",
+    );
+  });
+
+  it("replaces a server of the same name, and keeps a hook at the same point", async () => {
+    const file = JSON.parse(hooks("Stop", command("node a.mjs")));
+    put(".claude/settings.json", JSON.stringify(file));
+    put(".codex/hooks.json", hooks("Stop", command("node b.mjs")));
+    const shown = await carry("Stop:*:0.0", "codex", "--from", "claude-code");
+    expect(shown).toContain("another hook at the same point, which stays: both run (node b.mjs)");
+    for (const name of ["a.mjs", "b.mjs"]) expect(read(".codex/hooks.json")).toContain(name);
+
+    put(".mcp.json", JSON.stringify({ mcpServers: { t: { command: "node", args: ["new.mjs"] } } }));
+    put(
+      ".codex/config.toml",
+      '# Ours\nmodel = "gpt-5.2"\n\n[mcp_servers.t]\ncommand = "node"\nargs = ["old.mjs"]\nenabled_tools = ["read"]\n',
+    );
+    const replaced = await carry("mcpServer:t", "codex", "--from", "claude-code");
+    expect(replaced).toContain("has another server of this name: it is replaced");
+    expect(replaced).toContain("enabled_tools of codex: the server there is replaced as a whole");
+    const config = read(".codex/config.toml");
+    expect(config).toContain("# Ours");
+    expect(config).toContain("new.mjs");
+    expect(config).not.toContain("old.mjs");
+    expect(await pairOf("claude-code", "codex", "mcpServer")).toEqual(["same"]);
+  });
+
+  it("says when the new file keeps another vendor from reading its own", async () => {
+    // Copilot CLI passes over .github/mcp.json where there is an .mcp.json.
+    const server = (name: string) => ({ command: "node", args: [`${name}.mjs`] });
+    put(
+      ".github/mcp.json",
+      JSON.stringify({ mcpServers: { one: server("one"), two: server("two") } }),
+    );
+    put("CLAUDE.md", "# Shop\n");
+    const shown = await transfer("mcpServer:one", "claude-code", "--from", "copilot-cli");
+    expect(shown.stdout).toContain(
+      "mcpServer two of copilot-cli: copilot-cli no longer loads it: the new file takes the place of .github/mcp.json",
+    );
+    expect(shown.stdout).not.toContain("one of copilot-cli: copilot-cli");
+  });
+
+  it("carries a hook of one's own settings only with a word about it", async () => {
+    put("AGENTS.md", "# Shop\n");
+    put(".claude/settings.local.json", hooks("Stop", command("node a.mjs")));
+    const { stdout } = await transfer("Stop:*:0.0", "codex");
+    expect(stdout).toContain("it is in your own settings; for codex it goes into a file everyone");
   });
 });

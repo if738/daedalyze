@@ -79,7 +79,9 @@ function TransferBody({
         </Dialog.Title>
         <p>
           {planned?.replaces
-            ? `${vendorLabel(to)} has a counterpart, which gets the text of ${vendorLabel(from)}.`
+            ? planned.patch.ops.some((op) => op.op === "remove")
+              ? `${vendorLabel(to)} has another one of this name, which is replaced.`
+              : `${vendorLabel(to)} has a counterpart, which gets the text of ${vendorLabel(from)}.`
             : `The one of ${vendorLabel(from)} stays as it is.`}{" "}
           Nothing is written before you have seen the change.
         </p>
