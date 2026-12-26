@@ -240,10 +240,21 @@ All vendor logs and run events are brought to one event schema; coverage, contex
 
 ### Requirements
 
-- Attribute names follow the OpenTelemetry GenAI semantic conventions where those exist. Export to OTLP is mandatory, so that traces open in Langfuse, Phoenix and the like.
+- Attribute names follow the OpenTelemetry GenAI semantic conventions where those exist. `dz trace export` writes a session as OTLP, so that it opens in other tools for traces (see "Export to OTLP").
 - An event that could not be bound to an IR node is not discarded. It becomes a finding: a component that is not in the config was invoked, or the config changed after the session.
 - Bodies of prompts and tool results are not stored by default, only sizes and digests. Full content is enabled by a flag and stays local.
 - The store is SQLite. Raw vendor logs are not copied; a reference to the file and an offset are stored.
+
+### Export to OTLP
+
+`otlpTraces` in `packages/engine/src/otlp.ts` turns the events of a session into one `ExportTraceServiceRequest`; `dz trace export` writes it on one line, as the file receiver of the OpenTelemetry Collector reads it.
+
+- **Names** are those of the GenAI semantic conventions, release 0.1.0 of their own repository (`GEN_AI_CONVENTIONS`, also in the scope of the file). They are still in development, so a newer release is taken on purpose, with a look at what was renamed. Own names start with `daedalyze.`.
+- **Spans.** `invoke_agent` for the session and each subagent, `chat` for a model call, `execute_tool` for a tool call. A subagent is below the call that started it, else below the agent it belongs to. All other events are span events on the call they name, else on the agent.
+- **Ids** are digests of the vendor, the session and what the span is about: the call id with its number, the number of the model call in its agent. The same log gives the same ids, also when the session has gone on.
+- **Tokens.** The conventions count cached tokens in `gen_ai.usage.input_tokens`, the events keep them apart, so they are added up.
+- **Nothing is made up.** Without a logged duration a model call has no length. `gen_ai.provider.name`, which the conventions require, is left out: no log says who served the model (Claude Code may use Bedrock).
+- **Left out:** paths, the branch, commands of hooks, messages of errors.
 
 ### Fields added in IR 0.3.0
 
@@ -1471,7 +1482,7 @@ The `daedalyze` CLI (alias `dz`) is the first interface of the product: everythi
 | `daedalyze launch [vendor]`                                | Checks the harness, then starts the vendor's CLI in this terminal                                         | yes                |
 | `daedalyze optimize`                                       | What to change so that sessions start with fewer tokens; `--apply` writes it after a confirmation         | no                 |
 | `daedalyze report`                                         | `lint`, `budget` and `drift` against the base branch: a pull request report                               | no                 |
-| `daedalyze trace import`, `list`, `show`                   | Import and viewing of sessions                                                                            | no                 |
+| `daedalyze trace import`, `list`, `show`, `export`         | Import and viewing of sessions                                                                            | no                 |
 | `daedalyze live`                                           | A running session: tools, skills, agents, hooks and tokens as it works                                    | no                 |
 | `daedalyze coverage`                                       | Coverage from logs; `--source runs` takes it from scenario runs                                           | no                 |
 | `daedalyze overview <paths...>`                            | Several repositories in one table, and components of the same name that differ                            | no                 |
@@ -1845,7 +1856,7 @@ The whole product, except the JetBrains shell, is written in TypeScript in one m
 | Token counting                            | The provider's count-tokens API; `js-tiktoken` as an approximate local estimate                                                               |
 | Model calls (judge, generation, `--deep`) | By default through the vendor's headless CLI with the user's authorization; optionally directly through the Vercel AI SDK with the user's key |
 | Sandbox                                   | git worktree; Docker or Podman if installed; the vendor's sandbox where there is one                                                          |
-| Trace export                              | OpenTelemetry JS SDK, OTLP                                                                                                                    |
+| Trace export                              | OTLP in JSON, written without the OpenTelemetry SDK: that one traces what runs now, with random ids                                           |
 | UI                                        | React 19, Vite, Zustand, TanStack Query, Table and Virtual                                                                                    |
 | Graph and canvas                          | React Flow (xyflow) with ELK.js layout                                                                                                        |
 | Charts                                    | Apache ECharts: treemap, heatmap, timeline                                                                                                    |

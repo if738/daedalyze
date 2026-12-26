@@ -24,6 +24,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   which directory is read and why.
 - Codex runs a hook only after you have reviewed it with `/hooks`. With `--user`, `dz lint` names the hooks that wait for that, or have changed since
   (`sources/hook-not-approved`). In JSON each hook has `ext.approval`; without `--user` it is `unknown`.
+- `dz trace export <id> --out <file>` writes a session as OpenTelemetry traces (OTLP in JSON) for other tools: agents, model calls and tool calls as
+  spans, without texts and paths. Nothing is sent.
 - `dz transfer` and **Copy to** on the Vendors screen carry hooks and MCP servers over between Claude Code, Codex and Copilot CLI. What will run
   comes first, what is lost is named, and a server with a secret in its settings is refused.
 - `dz drift` leaves out an MCP server of Copilot CLI in a file that is passed over for another one with the same server.

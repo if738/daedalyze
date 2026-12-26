@@ -1,7 +1,9 @@
-import { existsSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 import {
   type CoverageReport,
+  otlpText,
+  otlpTraces,
   relativeToRepo,
   type UsageCoverage,
   usageCoverage,
@@ -376,6 +378,46 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
       out.push(hints.length > 0 ? "hints:" : "hints: none");
       for (const h of hints) out.push(...hintLines(h, padStart(offsetOf(h.ts), 7)));
       io.stdout(`${out.join("\n")}\n`);
+      onExit(EXIT.ok);
+    });
+
+  trace
+    .command("export")
+    .description("one session as OpenTelemetry spans in a file; nothing is sent")
+    .argument("<session>", "session id or its prefix")
+    .argument("[path]", "repository", ".")
+    .addOption(storeOption())
+    .addOption(
+      new Option("--format <format>", "OTLP in its JSON encoding, one request on one line")
+        .choices(["otlp-json"])
+        .default("otlp-json"),
+    )
+    .requiredOption("--out <file>", "the file to write; - is standard output")
+    .action(async (id: string, path: string, options: StoreOptions & { out: string }) => {
+      const store = await openStore(options);
+      let text = "";
+      let about = "";
+      try {
+        const [session] = findSessions(store, resolve(path), id);
+        if (!session) throw new UsageError(`no session ${id}`);
+        const events = store.events(session.vendor, session.sessionId);
+        const traces = otlpTraces({ ...session, events }, root.version() ?? "");
+        const spans = traces.resourceSpans[0]?.scopeSpans[0]?.spans.length ?? 0;
+        text = otlpText(traces);
+        about = `${session.vendor} session ${shortId(session.sessionId)}, ${spans} spans`;
+      } finally {
+        store.close();
+      }
+      if (options.out === "-") io.stdout(text);
+      else {
+        // Nothing but an earlier export is written over.
+        const start = '{"resourceSpans":';
+        if (existsSync(options.out) && !readFileSync(options.out, "utf8").startsWith(start))
+          throw new UsageError(`${options.out} is another file already; choose another name`);
+        mkdirSync(dirname(resolve(options.out)), { recursive: true });
+        writeFileSync(options.out, text);
+        io.stderr(`written: ${options.out}, ${about}. It has no texts and no paths.\n`);
+      }
       onExit(EXIT.ok);
     });
 
