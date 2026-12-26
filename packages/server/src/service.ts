@@ -66,6 +66,7 @@ import {
 } from "./host.ts";
 import { initPlan } from "./init.ts";
 import { LiveSessions } from "./live.ts";
+import { mcpSizesStamp } from "./mcp-sizes.ts";
 import {
   type AgentRun,
   type ChangedNotification,
@@ -680,7 +681,10 @@ export class HarnessService {
   }
 
   private budgets(): Promise<VendorReport[]> {
-    return this.memo("budgets", async () => budgetReports(await this.load(), {}, this.counter));
+    // `dz budget --measure-mcp` in a terminal changes them without a change of the files.
+    return this.memo(`budgets:${mcpSizesStamp()}`, async () =>
+      budgetReports(await this.load(), {}, this.counter),
+    );
   }
 
   /** Imported sessions of the repository per vendor. */
@@ -927,8 +931,10 @@ export class HarnessService {
       basis.set(finding, { field: f.field });
     }
     for (const entry of budgets) {
-      const node = agentNode(harness, entry);
+      const agent = agentNode(harness, entry);
       for (const f of entry.report.findings) {
+        const server = harness.ir.nodes.find((n) => f.nodeId !== undefined && n.id === f.nodeId);
+        const node = server ?? agent;
         findings.push({
           source: "budget",
           code: f.code,
@@ -936,7 +942,7 @@ export class HarnessService {
           message: f.message,
           ...(node ? { nodeId: node.id, location: node.source } : {}),
           vendor: entry.vendor,
-          agent: agentOf(entry.report),
+          ...(f.nodeId ? {} : { agent: agentOf(entry.report) }),
           ...(f.tokens > f.threshold
             ? { impact: { tokens: f.tokens - f.threshold, per: "session" as const } }
             : {}),

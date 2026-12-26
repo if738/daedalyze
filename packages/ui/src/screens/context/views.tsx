@@ -6,7 +6,7 @@
 import type { ContextLine, Finding } from "@daedalyze/server/protocol";
 import { SHARE_OF, shareText } from "@daedalyze/server/share-text";
 import type { CSSProperties } from "react";
-import { formatNumber, shortTokens } from "../../format.ts";
+import { dayOf, formatNumber, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
 import { useUi } from "../../store.ts";
 import {
@@ -23,6 +23,10 @@ import { type IRNode, KeepSwitch, Wrap } from "./parts.tsx";
 import { useLoadout } from "./state.ts";
 
 /** What every view needs to know about the agent's items. */
+/** Of a size that no file tells: when the running server was asked. */
+export const measuredOn = ({ size }: ContextLine): string =>
+  size ? ` · size measured ${dayOf(size.at)}` : "";
+
 export interface ItemsModel {
   /** Lines largest first, unknown sizes last. */
   lines: ContextLine[];
@@ -99,6 +103,7 @@ export function ItemCards({ model }: { model: ItemsModel }) {
               </span>
               <span className="ld-why">
                 <b>{partLabel(line.part)}</b> · {line.reason}
+                {measuredOn(line)}
               </span>
               {body !== undefined && line.tokens !== null && body !== line.tokens && (
                 <span className="ld-body">
@@ -213,6 +218,7 @@ export function RankList({ model }: { model: ItemsModel }) {
                 <KindTag kind={line.kind} />
                 <span>
                   used <span data-dead={dead ? "" : undefined}>{use}</span>
+                  {measuredOn(line)}
                 </span>
               </span>
             </span>

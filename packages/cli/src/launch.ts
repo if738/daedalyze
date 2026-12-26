@@ -99,16 +99,21 @@ type Program = { file: string; args: string[] } | { script: string };
  * real program. A shell would read them once more (`&`, `%`), so the program
  * it names is started directly. `script`: a script of another kind.
  */
-function programOf(command: string, machine: Pick<Machine, "env" | "platform">): Program | null {
-  const found = findCommand(command, machine);
+export function programOf(
+  command: string,
+  machine: Pick<Machine, "env" | "platform">,
+  found = findCommand(command, machine),
+): Program | null {
   if (!found) return null;
   if (found.startable) return { file: found.file, args: [] };
   const text = readFileSync(found.file, "utf8");
+  // npm and npx name their script in a variable.
+  const [, own] = /^SET "NP[MX]_CLI_JS=%~dp0\\([^"%\r\n]+\.js)"/im.exec(text) ?? [];
   const [, before = "", target = "", ending = ""] =
     /^(.*?)"%(?:~dp0|dp0%)\\?([^"%\r\n]+\.([cm]?js|exe))"\s+%\*/im.exec(text) ?? [];
-  const file = join(dirname(found.file), target);
+  const file = join(dirname(found.file), own ?? target);
   if (/^exe$/i.test(ending) && !/node(\.exe)?"?\s*$/i.test(before)) return { file, args: [] };
-  if (/js$/i.test(ending) && /(?:%_prog%|\bnode(?:\.exe)?)"?\s*$/i.test(before)) {
+  if (own || (/js$/i.test(ending) && /(?:%_prog%|\bnode(?:\.exe)?)"?\s*$/i.test(before))) {
     if (before.includes("%_prog%") && !/_prog=node"/i.test(text)) return { script: found.file };
     const node = findCommand("node", {
       ...machine,

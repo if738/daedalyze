@@ -2,6 +2,7 @@ import type { TrendShare, TrendValue } from "@daedalyze/engine";
 import {
   compareCommit,
   DEFAULT_WEEKS,
+  dayOf,
   MAX_WEEKS,
   TREND_ORDER,
   TREND_TEXT,
@@ -30,13 +31,6 @@ import { count, Page, plural, program, vendorName } from "./page.ts";
 /** `dz trends`: weeks of past sessions, and the sessions around a commit that changed the harness. */
 
 const PLAIN: Terminal = { columns: 100, color: false };
-/** The local date: weeks are counted in local time too. */
-function dayText(iso: string): string {
-  const at = new Date(iso);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
-}
-
 const short = (sha: string): string => sha.slice(0, 7);
 
 const HISTORY: Partial<Record<TrendsResult["history"], string>> = {
@@ -65,7 +59,7 @@ function vendorWeeks(page: Page, trends: TrendsResult, vendor: VendorTrends): vo
     ...vendor.weeks.slice(first).map((week, i) => {
       const tone = week.few ? ("dim" as const) : ("plain" as const);
       return [
-        { text: dayText(trends.weeks[first + i]?.from ?? "") },
+        { text: dayOf(trends.weeks[first + i]?.from ?? "") },
         { text: `${week.few ? "few " : ""}${week.sessions}`, tone, right: true },
         ...TREND_ORDER.map((metric) => ({
           text: trendNumber(metric, week.values[metric].value),
@@ -81,7 +75,7 @@ function vendorWeeks(page: Page, trends: TrendsResult, vendor: VendorTrends): vo
   page.line();
   page.table(
     vendor.commits.map((commit) => [
-      { text: dayText(commit.at) },
+      { text: dayOf(commit.at) },
       { text: short(commit.sha), tone: "bold" as const },
       { text: commit.title, flex: true },
       { text: plural(commit.fileCount, "file"), tone: "dim" as const, right: true },
@@ -192,7 +186,7 @@ export function compareText(
     page.beside(
       `${page.paint("bold", short(commit.sha))} `,
       8,
-      `${commit.title} (${dayText(commit.at)})`,
+      `${commit.title} (${dayOf(commit.at)})`,
     );
   }
   for (const result of results) {

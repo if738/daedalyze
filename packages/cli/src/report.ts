@@ -59,6 +59,8 @@ export interface CrossedLimit {
   vendor: string;
   /** `null` for the main agent. */
   agent: string | null;
+  /** The limit for the tool schemas of this MCP server, not for the whole context. */
+  server?: string;
   level: "warn" | "error";
   tokens: number;
   threshold: number;
@@ -110,6 +112,9 @@ function crossedLimits(head: readonly VendorReport[], base: readonly VendorRepor
       report.findings.map((f) => ({
         vendor,
         agent: f.agent ?? null,
+        ...(f.nodeId
+          ? { server: report.lines.find((line) => line.nodeId === f.nodeId)?.name ?? f.nodeId }
+          : {}),
         level: f.level,
         tokens: f.tokens,
         threshold: f.threshold,
@@ -122,7 +127,13 @@ function crossedLimits(head: readonly VendorReport[], base: readonly VendorRepor
       before:
         old === null
           ? null
-          : old.some((o) => o.vendor === c.vendor && o.agent === c.agent && o.level === c.level),
+          : old.some(
+              (o) =>
+                o.vendor === c.vendor &&
+                o.agent === c.agent &&
+                o.server === c.server &&
+                o.level === c.level,
+            ),
     }),
   );
 }
@@ -132,13 +143,14 @@ async function analyse(
   counter: TokenCounter,
   lenient: boolean,
   judgedBy?: Harness,
+  measuredIn?: string,
 ): Promise<Side> {
   const { findings, accepted } = await lintHarness(harness, judgedBy?.config);
   return {
     lint: findings,
     accepted,
     drift: await driftReport(harness),
-    budget: await budgetReports(harness, {}, counter, lenient),
+    budget: await budgetReports(harness, measuredIn ? { measuredIn } : {}, counter, lenient),
   };
 }
 
@@ -191,7 +203,7 @@ export async function buildReport(
     const tree = await baseTree(harness.repo.root, options.base);
     try {
       const before = await load(tree.dir);
-      base = await analyse(before, counter, true);
+      base = await analyse(before, counter, true, undefined, harness.repo.root);
       head = await analyse(harness, counter, false, before);
       policyChange = policyChanges(lintConfig(before.config), lintConfig(harness.config));
       changes = await componentChanges(before, harness, counter);

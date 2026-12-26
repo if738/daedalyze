@@ -241,7 +241,9 @@ export function planView(
   const risks = new Map(plan.proposals.map((p) => [p.risk.text, p.risk.level]));
   for (const [text, level] of risks) notes.push(`Risk ${level}: ${text}.`);
   if (proposals.some((p) => p.saving.tokens === null))
-    notes.push("?: the size of MCP tool schemas is known only to the running server.");
+    notes.push(
+      `?: the size of MCP tool schemas is known only to the running server. ${program()} budget --measure-mcp asks it.`,
+    );
   notes.push("Token counts are a local estimate.");
   if (sessions === 0)
     notes.push(`No session is imported, so nothing is known of use: ${program()} trace import`);

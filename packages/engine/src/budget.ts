@@ -46,6 +46,13 @@ export function budgetConfig(config: DaedalyzeConfig): BudgetConfig {
   return result.data;
 }
 
+/** Where a size comes from that no file holds. */
+export interface MeasuredSize {
+  origin: Extract<Origin, "observed">;
+  /** ISO time. */
+  at: string;
+}
+
 export interface BudgetLine {
   nodeId: string;
   kind: NodeKind;
@@ -57,6 +64,8 @@ export interface BudgetLine {
   origin: Origin;
   /** `null` when the size cannot be known statically (e.g. MCP tool schemas). */
   tokens: number | null;
+  /** Set when `tokens` was not counted from a file: the running server was asked, at this time. */
+  size?: MeasuredSize;
   /** Its part of `total`, 0 to 1. Absent for an unknown size and in `linked`. */
   share?: number;
   /** Its place by size, 1 for the largest; lines of one size have one place. Absent like `share`. */
@@ -64,12 +73,14 @@ export interface BudgetLine {
 }
 
 export interface BudgetFinding {
-  code: "budget/always-loaded" | "budget/agent-always-loaded";
+  code: "budget/always-loaded" | "budget/agent-always-loaded" | "budget/mcp-schema";
   level: "warn" | "error";
   message: string;
   tokens: number;
   threshold: number;
   agent?: string;
+  /** `budget/mcp-schema`: the server. */
+  nodeId?: string;
 }
 
 export interface BudgetReport {
@@ -106,6 +117,8 @@ export interface BudgetOptions {
   counter: TokenCounter;
   budgets?: BudgetConfig;
   reader?: SourceReader;
+  /** Sizes in tokens of `counter` that were measured before, for what no file tells. */
+  measured?: (node: IRNode, part: LoadedItem["part"]) => { tokens: number; at: string } | undefined;
   /** What the loaded items lead to, for `linked`. */
   linked?: (items: readonly LoadedItem[]) => readonly { nodeId: string; reason: string }[];
 }
@@ -159,6 +172,8 @@ export async function computeBudget(
 
   const all: BudgetLine[] = items.map((item, i) => {
     const node = byId.get(item.nodeId);
+    const counted = tokensAt.get(i);
+    const asked = node && counted === undefined ? options.measured?.(node, item.part) : undefined;
     return {
       nodeId: item.nodeId,
       kind: node?.kind ?? "instruction",
@@ -168,7 +183,8 @@ export async function computeBudget(
       ...(item.truncate ? { truncate: item.truncate } : {}),
       reason: item.reason,
       origin: item.origin,
-      tokens: tokensAt.get(i) ?? null,
+      tokens: counted ?? asked?.tokens ?? null,
+      ...(asked ? { size: { origin: "observed" as const, at: asked.at } } : {}),
     };
   });
 
@@ -201,6 +217,20 @@ export async function computeBudget(
           message: `context at session start is ${total} tokens, over the ${level === "error" ? "fail" : "warn"} threshold of ${threshold}`,
         })),
       );
+      // Only schemas that are in context from the start, and only of servers that were asked.
+      for (const { kind, part, tokens, name, nodeId } of lines) {
+        if (kind !== "mcpServer" || part !== "full" || tokens === null) continue;
+        findings.push(
+          ...check(tokens, budgets?.mcp_schema_tokens_per_server, (level, threshold) => ({
+            code: "budget/mcp-schema",
+            level,
+            tokens,
+            threshold,
+            nodeId,
+            message: `the tool schemas of MCP server ${name} are ${tokens} tokens, over the ${level === "error" ? "fail" : "warn"} threshold of ${threshold}`,
+          })),
+        );
+      }
     } else {
       const agent = at.agent;
       findings.push(

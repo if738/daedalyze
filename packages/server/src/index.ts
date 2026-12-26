@@ -11,6 +11,7 @@ export * from "./hint-config.ts";
 export * from "./host.ts";
 export * from "./http.ts";
 export { type InitPlan, initPlan } from "./init.ts";
+export * from "./mcp-sizes.ts";
 export * from "./optimize.ts";
 export * from "./protocol.ts";
 export {
@@ -35,3 +36,4 @@ export * from "./trend-text.ts";
 export { compareCommit, trendsOf } from "./trends.ts";
 export * from "./visible.ts";
 export { HarnessWatcher, type WatchOptions } from "./watch.ts";
+export { dayOf } from "./words.ts";

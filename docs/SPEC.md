@@ -34,7 +34,7 @@ Eight rules that govern all the decisions below.
 5. **Headless first.** Every feature is available from the CLI and API first, then from the UI.
 6. **Frequencies instead of pass/fail.** An agent is nondeterministic, so every scenario runs N times and the report shows rates.
 7. **Cost is visible before launch.** An estimate is shown before a run, and a hard cap is mandatory.
-8. **Read without executing, write with a minimal diff.** Parsing a config does not run hooks or plugins. An edit changes only the affected lines.
+8. **Read without executing, write with a minimal diff.** Parsing a config does not run hooks or plugins. An edit changes only the affected lines. There are two exceptions, each its own command that says first what will run and asks: `dz launch`, and `dz budget --measure-mcp` ([Size of MCP tools](#size-of-mcp-tools)).
 
 ## Architecture
 
@@ -889,6 +889,18 @@ Every row carries the number of tokens, the counting method and an `observed` or
 
 A row of known size also has `share`, its part of all known tokens of this context, and `rank`, its place by size; rows of one size have the same rank. `dz budget`, Context and the page of a component show these two and work out none of their own (`shareText` gives the words). The share is never of the window of the model, whose size the files do not tell. Rows of unknown size are in no share, and the output says so. Switching items off in the what-if does not change the shares: they are of what the harness loads.
 
+### Size of MCP tools
+
+No file says how large the tool schemas of an MCP server are: only the server knows, and to start it is against principle 8. So it is done by one flag, `dz budget --measure-mcp`, and by nothing else.
+
+- **Which servers.** Those of the budget that is asked for, if a file of the repository configures them. Servers of the home directory, of plugins and of the organisation are left out: their settings are read without their values. One server in the config of several vendors is asked once.
+- **Consent.** The command shows each program or address, the names of the variables it gets, and a warning about a package without an exact version. Then it asks. Without a terminal the answer is no, unless `--yes` is given.
+- **The start.** Without a shell and without a sandbox, in the launch directory. The program gets the variables its config names and a few that programs need (`PATH`, the home directory, the temporary directory), not the whole environment. A server that needs something this start does not give, such as an unset variable, a header or a directory of its own, is left out with the reason.
+- **The questions.** `initialize` and `tools/list` in all its pages; a server of protocol 2026-07-28, which has no handshake, gets `server/discover`. No tool is called, and what the server asks is refused. Time, size and the number of pages are limited; afterwards the program and what it started are stopped. A redirect is not followed, and no token goes over plain http to another machine.
+- **What is kept.** In `mcp-sizes.json` in the cache directory: by a digest of the repository and the config, the date, the number of tools, and two sizes for each counter. `full` is the name, description and input schema of every tool as JSON and the instructions of the server; `names` is the names and the instructions.
+- **How it counts.** A server whose schemas are in context from the start counts with `full`, one whose schemas load on demand with `names`. Such a line has `size: { origin: observed, at }`, and every report shows the date. After a change of the config the size is unknown again. A new version of the server is noticed only by measuring again.
+- **Limits of the number.** A vendor may shorten descriptions or put more around them. Other machines have not measured, so their totals, and those of CI, are lower.
+
 ### Token counting
 
 - Exact counting goes through the provider's count-tokens API, if the user has supplied a key.
@@ -913,7 +925,7 @@ budgets:
   scenario_cost_usd: { fail: 2.00 }
 ```
 
-The numbers in the example are arbitrary; the specification sets no default values.
+The numbers in the example are arbitrary; the specification sets no default values. `mcp_schema_tokens_per_server` is checked for servers of the main agent whose schemas are in context from the start and whose size was measured.
 
 | Budget type | Where it is checked         | What happens when it is exceeded            |
 | ----------- | --------------------------- | ------------------------------------------- |
@@ -1819,7 +1831,7 @@ The tool reads other people's configs and logs that contain code and secrets, an
 
 | Action         | Risk                                              | Measure                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Config parsing | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started                                                                                                                     |
+| Config parsing | Execution of code from the repository             | `parse` only reads files. Hooks, plugins and MCP servers are not started; `budget --measure-mcp` starts servers once you agree                                                               |
 | Shared config  | It comes from another repository                  | Only a full commit, loaded by an explicit command over https, ssh or file, without hooks or a checkout; read as data, shown as a diff before it is written                                   |
 | Trace import   | Logs contain code, prompts, secrets               | Sizes and digests are stored, not the content. When prompts are extracted into a dataset, secrets are redacted by patterns and a person confirms the list                                    |
 | Watching live  | The same logs, and the vendor's list of processes | The same reductions, nothing is stored. Only `<pid>.json` is read from `~/.claude/sessions`, not the keys next to it. Of the locks of Codex only whether they are held                       |

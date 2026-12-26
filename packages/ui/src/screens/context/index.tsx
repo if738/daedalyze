@@ -67,7 +67,7 @@ import {
 import { CopyButton, useFindingsByNode, useNodes } from "./parts.tsx";
 import { BenchShelf, GhostShelf, GrowthTable, HookShelf, LinkedShelf } from "./shelves.tsx";
 import { type ItemsView, LIMIT_ID, useLoadout } from "./state.ts";
-import { ItemCards, type ItemsModel, RankList, Treemap, WhatIfBox } from "./views.tsx";
+import { ItemCards, type ItemsModel, measuredOn, RankList, Treemap, WhatIfBox } from "./views.tsx";
 import "./loadout.css";
 
 /** Sessions of a vendor read for "vs first call" (their first model call). */
@@ -281,7 +281,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
     detail: partLabel(l.part),
     dead: isDead(l),
     off: off.has(l.nodeId),
-    title: `${nodes.get(l.nodeId)?.name ?? l.name}: ${l.tokens === null ? "size unknown" : `${formatNumber(l.tokens)} tok`} (${partLabel(l.part)}) — ${l.reason}${isDead(l) ? " — dead weight: never used" : ""}${off.has(l.nodeId) ? " — off (what-if)" : ""}`,
+    title: `${nodes.get(l.nodeId)?.name ?? l.name}: ${l.tokens === null ? "size unknown" : `${formatNumber(l.tokens)} tok`} (${partLabel(l.part)}) — ${l.reason}${measuredOn(l)}${isDead(l) ? " — dead weight: never used" : ""}${off.has(l.nodeId) ? " — off (what-if)" : ""}`,
   }));
   if (base > 0) {
     segments.push({
@@ -445,6 +445,13 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
         </p>
       ) : (
         <ThresholdHint agent={agent.agent} total={r.total} />
+      )}
+      {lines.some((l) => l.kind === "mcpServer" && l.tokens === null) && (
+        <p className="ld-dim">
+          Only a running MCP server knows the size of its tools.{" "}
+          <code>dz budget --measure-mcp</code> asks the servers of the repository; it shows first
+          what it starts.
+        </p>
       )}
 
       <div className="dz-tiles ld-tiles">

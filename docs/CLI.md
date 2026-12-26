@@ -9,6 +9,7 @@ dz scan   [path]             # inventory by vendor, kind and load mode, with tok
 dz lint   [path]             # static findings; --format text|json|sarif, --fail-on error|warn|info|never
 dz lint   [path] --fix       # the fixes that need no decision: shows the change, writes it once you confirm
 dz budget [path]             # context at session start for the main agent and every agent
+dz budget [path] --measure-mcp # ask the MCP servers for the size of their tools; shows what starts and asks
 dz budget [path] --base main # change against a git ref, per vendor, agent and component
 dz drift  [path]             # components that differ between the vendors; --all, --fail-on
 dz overview <paths...>       # several repositories in one table; components of the same name that differ
@@ -424,7 +425,13 @@ vendor on its own. Below are the commits that changed its harness. `--weeks` tak
 
 - A share is of the tokens your harness puts there, not of the window of the model: the files do not say how large that is. The prompt of the
   tool itself is not counted either.
-- The size of the tool schemas of MCP servers is known only to a running server. They get `?` and are in no share.
+- The size of the tool schemas of MCP servers is known only to a running server. Without it they get `?` and are in no share.
+- `--measure-mcp` asks the servers that the files of the repository configure. It first shows what it starts or connects to and which variables go
+  along, then asks; `--yes` skips the question. A program runs with your rights, not in a sandbox. No tool is called, and after the answer
+  or a minute it is stopped.
+- The size stays known, with its date, until the config of the server changes. Measure again after an update of the server. Where the agent loads
+  schemas on demand, as Claude Code does without `alwaysLoad`, only the names of the tools count.
+- Not asked, with the reason: servers from your home directory, plugins and Cursor, and those that need a header or a login in the browser.
 - Context and the page of a component show the same shares, and `--format json` has them as `share` (0 to 1) and `rank`.
 
 ## Several repositories
