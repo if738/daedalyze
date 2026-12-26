@@ -2,6 +2,9 @@ const REDACTED = "<redacted>";
 const isEnvReference = (value: unknown) =>
   typeof value === "string" && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value);
 const SECRET_FLAG = /(key|token|secret|password|passwd|auth|credential)/i;
+/** Whether a value under this name is likely to be a secret. */
+export const namesSecret = (name: string): boolean =>
+  SECRET_FLAG.test(name) || /cookie/i.test(name);
 const SECRET_VALUE = /^[A-Za-z0-9_\-+=]{24,}$/;
 
 /**

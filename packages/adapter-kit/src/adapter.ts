@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import type {
   AgentNode,
   HarnessIR,
+  HookNode,
   IRNode,
   Layer,
+  McpServerNode,
   NodeKind,
   Origin,
   SourceRef,
@@ -691,6 +693,20 @@ export type NewServerSpec =
       bearerVar?: string;
     };
 
+/** A hook or an MCP server as a `create` operation takes it, whoever the vendor is. */
+export type NewRun =
+  | { kind: "hook"; event: string; matcher?: string; command: string }
+  | { kind: "mcpServer"; name: string; server: NewServerSpec };
+
+/** Something of a component that is not carried over; without a reason it is a field of its vendor. */
+export interface LeftOut {
+  what: string;
+  reason?: string;
+}
+
+/** See `HarnessAdapter.asRun`. */
+export type SharedRun = { run: NewRun; left: LeftOut[] } | { cannot: string };
+
 /** What a person has to know of a vendor before a hook or an MCP server is added. */
 export interface RunFacts {
   /** Names a matcher of this event, as the config calls it, can use for the vendor's own tools. */
@@ -894,6 +910,12 @@ export interface HarnessAdapter {
    * no field for, and syntax in its text. Named when it is carried over.
    */
   ownParts?(node: IRNode, text: string): OwnParts;
+  /**
+   * A hook or an MCP server of this vendor in the words of a `create` operation,
+   * with what does not fit into them, for carrying it over to another vendor. The
+   * names of tools in a matcher stay as they are.
+   */
+  asRun?(node: HookNode | McpServerNode): SharedRun;
   /**
    * The tools that read files and cannot change them, as the vendor names them
    * in the list of an agent. Absent when one agent cannot be limited.

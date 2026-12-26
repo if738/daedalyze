@@ -2,12 +2,16 @@ import {
   type Addition,
   addToJson,
   type CreateRun,
+  type HarnessAdapter,
   hookEventName,
+  LEFT,
   launchDirOf,
   mcpServersEntry,
   type RepoRef,
   type RunFacts,
   readText,
+  sharedHook,
+  sharedServer,
 } from "@daedalyze/adapter-kit";
 import { isRecord, join, jsonOf } from "./common.ts";
 import { HOOK_DIR, HOOK_RUNS } from "./hooks.ts";
@@ -91,3 +95,26 @@ export async function add(op: CreateRun, repo: RepoRef): Promise<Addition | { ca
     edit: (before) => addToJson(before, flat ? [op.name] : ["mcpServers", op.name], entry),
   };
 }
+
+/** For another vendor. Events get the names of Claude Code, which the others share. */
+export const asRun: NonNullable<HarnessAdapter["asRun"]> = (node) => {
+  const raw = node.raw as Record<string, unknown>;
+  if (node.kind === "mcpServer") {
+    const { tools, disabled: _, ...entry } = raw;
+    const all = tools === undefined || (Array.isArray(tools) && tools.includes("*"));
+    return sharedServer(node.name, all ? entry : { ...entry, tools }, { tools: LEFT.limit });
+  }
+  if (raw.exec !== undefined)
+    return { cannot: "it is started without a shell, and others start a hook with one" };
+  const { bash, ...hook } = raw;
+  if (bash === undefined && raw.command === undefined && raw.powershell !== undefined)
+    return { cannot: "it is written for PowerShell" };
+  const event = Object.entries(OWN).find(([, own]) => own === node.rawEvent)?.[0];
+  return sharedHook(
+    { ...node, raw: hook },
+    {
+      ...(event ? { event } : {}),
+      reasons: { powershell: "the command for Windows; the copy has the one for a Unix shell" },
+    },
+  );
+};

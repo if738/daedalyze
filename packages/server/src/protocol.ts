@@ -1353,7 +1353,15 @@ export interface NewFile extends NewFor {
 }
 
 /** Kinds that can be carried over to another vendor. */
-export const TRANSFER_KINDS = ["instruction", "rule", "skill", "command", "agent"] as const;
+export const TRANSFER_KINDS = [
+  "instruction",
+  "rule",
+  "skill",
+  "command",
+  "agent",
+  "hook",
+  "mcpServer",
+] as const;
 
 /** `transfer/plan`: carry a component over to another vendor. */
 export interface TransferParams {

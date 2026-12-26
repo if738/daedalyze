@@ -339,7 +339,7 @@ interface HarnessAdapter {
 - `write` turns an IR patch into minimal file edits that preserve formatting and comments. It does not write files itself. An edit is a replacement or an insertion of lines (`range`, `newText`), a new file (`create`) or a deletion of a file. The operations are `remove`, `setText`, `setField` and `create` (see "Editing"). What the adapter cannot express it refuses with a reason for each operation; one refused operation refuses the whole patch. Ablation uses `remove`. A `create` of a skill can name files of another skill to copy next to it (`copies`); a script stays executable.
 - `notInFiles` is a sentence about what counts for the vendor but is in no file, such as rules set in its app. It is shown next to the numbers, which would look complete without it.
 - `harnessFiles` names the places of harness files in a repository as globs, those read from the launch directory up to the root apart from those read in any directory. It tells which commits changed the harness, also where a file is gone by now ("Trends"). Files outside them that were parsed, such as an import, count as well.
-- `instructionFile` says where the vendor keeps an instruction for a directory or for path patterns, or why it has no such place. `ownParts` names the metadata fields and the pieces of text that another vendor would not understand. Both serve `dz transfer`, so that no adapter has to know another vendor.
+- `instructionFile` says where the vendor keeps an instruction for a directory or for path patterns, or why it has no such place. `ownParts` names the metadata fields and the pieces of text that another vendor would not understand. Both serve `dz transfer`, so that no adapter has to know another vendor. `asRun` does the same for a hook or an MCP server: it gives it in the words of a `create` operation, with what does not fit into them.
 
 ### Base vendors
 
@@ -1352,7 +1352,7 @@ They run code, so more is asked of them than of a text (`packages/server/src/run
 
 #### Transfer between vendors
 
-`dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule or agent of the repository over to another vendor (`transferPlan` in `packages/server`). It makes a patch of the operations above, so preview, confirmation and writing are the same.
+`dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule, agent, hook or MCP server of the repository over to another vendor (`transferPlan` in `packages/server`). It makes a patch of the operations above, so preview, confirmation and writing are the same.
 
 - **Through the IR.** The adapter of the source names what only its vendor understands (`ownParts`), the one of the target where things belong (`instructionFile`, `write`).
 - **Losses come first.** Fields, syntax such as `$ARGUMENTS`, the tool list and the model of an agent, files that are no text, a scope the target lacks: each is named with its reason before the diff. Names of tools and models are never translated by guess.
@@ -1361,7 +1361,11 @@ They run code, so more is asked of them than of a text (`packages/server/src/run
 - **Another kind.** A command becomes a skill where a repository has no commands, and the output says that the model may start it by itself. A rule goes into the counterpart of its file. An instruction for path patterns is refused where the vendor can limit it only to a directory.
 - **Files of a skill** are copied when they are text. In a counterpart they are not changed: those that differ are named.
 - **The result is tried** on the harness as it would be: the plan says whether `drift` calls the two the same afterwards (`same`), and whether the target loads the file in a session started here.
-- **Not yet:** hooks and MCP servers.
+- **Hooks and MCP servers** run code, so they go by the rules of "Creating": the preview says what will run, secrets and packages without an exact version are refused, security findings stop the change until the user insists. The adapter of the source says in the words of a `create` operation what it is (`asRun`), with what does not fit: fields such as `timeout`, headers other than a bearer token, a limit of the tools. No value that may be a secret gets into a reason.
+  - An event gets its common name, and the target says when it has none for it. A matcher is carried over as it is; if it fits no tool of the target, that is a loss.
+  - A server of the same name is replaced. A hook has no name, so one at the same point stays, and the output says that both run.
+  - What the source does not run is refused, since the copy would run. A server in a file that is passed over for another one (`shadowed`) is still carried over.
+  - A new file can keep a vendor from reading another, as `.mcp.json` does with `.github/mcp.json` in Copilot CLI. Components that go this way are named as losses.
 - **In the UI** the Vendors screen has the button in the empty slot of a pair, and one for each direction between two that differ.
 
 ### Fixes of findings

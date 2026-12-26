@@ -341,8 +341,7 @@ Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Real runs 
 
 **Problem.** `dz drift` finds what differs between vendors, but the user has to carry it over by hand.
 
-**State.** Done for skills, commands, instructions, rules and agents: `dz transfer` and the buttons of the Vendors screen. MCP servers and
-hooks are not carried over yet; D3 can write them now.
+**State.** Done: `dz transfer` and the buttons of the Vendors screen, since 2026-12-27 also for hooks and MCP servers.
 
 **Scope**
 

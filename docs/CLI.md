@@ -173,8 +173,8 @@ it becomes a numbered step in the text, for every vendor that has both.
   tool it needs. All of it is only asked for: the model can leave a step out.
 - To build a chain: `dz new skill`, `dz new agent` for each step, then one `dz handoff` for each. On the Structure screen the same are buttons.
 
-`dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule or agent over to `claude-code`, `codex` or
-`copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
+`dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule, agent, hook or MCP server over to `claude-code`,
+`codex` or `copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
 
 - Lost is what the other vendor would not understand: fields such as `allowed-tools`, pieces of text such as `$ARGUMENTS`, the
   model and the tool list of an agent, files of a skill that are no text.
@@ -184,7 +184,14 @@ it becomes a numbered step in the text, for every vendor that has both.
 - A rule, found by a part of its text, goes into the counterpart of its file.
 - It is refused with the reason when the vendor reads the file itself, as Copilot CLI does with `.claude/skills`, when it has the same
   already, or when it has no place for it, such as an instruction for path patterns in Codex.
-- `--from` picks the vendor when several have a component of that name. Hooks and MCP servers cannot be carried over yet.
+- `--from` picks the vendor when several have a component of that name.
+- **Hooks and MCP servers** are held to the rules of [`dz new`](#creating): what will run and with which rights comes first, a server from a
+  package needs its exact version, and one with a secret in its settings is refused. Put the secret into a variable and name that.
+- The event of a hook gets the name the other vendor has for it, or the transfer is refused. Names of tools in a matcher are not
+  translated: a matcher that fits no tool there is named as a loss. What a hook is told and what its answer means is up to the vendor, so
+  try the command once.
+- A server of the same name is replaced, and the output shows both. A hook at the same point stays, and both run.
+- What does not run now, such as a server that is switched off, is refused: the copy would run.
 - After a transfer without losses `dz drift` calls the two the same. In the web UI and the IDEs the buttons are on the Vendors screen.
 
 ## Launching

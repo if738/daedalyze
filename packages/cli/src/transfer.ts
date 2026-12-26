@@ -2,7 +2,7 @@ import { resolveComponents } from "@daedalyze/runner";
 import { transferPlan, visible } from "@daedalyze/server";
 import type { Command } from "commander";
 import { type CommonOptions, harnessOptions, type IO, withCommon } from "./common.ts";
-import { previewAndWrite } from "./edit.ts";
+import { INSIST, previewAndWrite } from "./edit.ts";
 import { ADAPTERS, loadHarness, UsageError } from "./harness.ts";
 
 interface TransferOptions extends CommonOptions {
@@ -10,6 +10,7 @@ interface TransferOptions extends CommonOptions {
   from?: string;
   description?: string;
   confirm?: string;
+  insist?: boolean;
 }
 
 async function transfer(
@@ -75,6 +76,7 @@ export function registerTransferCommand(
     .option("--from <vendor>", "the vendor it is taken from, when several have the name")
     .option("-d, --description <text>", "when to use it, for a component that has none")
     .option("--confirm <id>", "write the change with this preview id, without asking")
+    .option("--insist", INSIST)
     .action((component: string, path: string, options: TransferOptions) =>
       transfer(component, path, options, io, onExit),
     );

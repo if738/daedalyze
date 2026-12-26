@@ -22,6 +22,7 @@ export * from "./redact.ts";
 export * from "./references.ts";
 export * from "./rules.ts";
 export * from "./shared-files.ts";
+export * from "./shared-runs.ts";
 export * from "./shell.ts";
 export * from "./wildcards.ts";
 export * from "./workspace.ts";

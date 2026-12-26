@@ -76,7 +76,7 @@ describe("copying a component to another vendor", () => {
     expect(sent("edit/apply")).toEqual([{ ops: planned.patch.ops, id: ID }]);
   });
 
-  it("offers a pair out of sync both ways, and no copy of a hook", async () => {
+  it("offers a pair out of sync both ways, and a hook the other lacks", async () => {
     const { transport, sent } = server(() => ({ ...planned, losses: [], replaces: "x" }));
     useUi.getState().showScreen("vendors");
     renderWith(<App />, transport);
@@ -88,7 +88,9 @@ describe("copying a component to another vendor", () => {
       { id: "codex:instruction:project:AGENTS.md", to: "claude-code" },
     ]);
     const hook = screen.getByText("PostToolUse · Edit|Write").closest("li") as HTMLElement;
-    expect(within(hook).queryByRole("button", { name: /^Copy/ })).toBeNull();
+    // The dialog hides the page behind it.
+    const copy = { name: "Copy PostToolUse · Edit|Write to Codex", hidden: true };
+    expect(within(hook).getByRole("button", copy)).toBeTruthy();
   });
 
   it("asks for a description where one is needed", async () => {

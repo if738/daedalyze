@@ -2,11 +2,14 @@ import {
   type Addition,
   addToJson,
   type CreateRun,
+  type HarnessAdapter,
   hookEventName,
   launchDirOf,
   mcpServersEntry,
   type RepoRef,
   type RunFacts,
+  sharedHook,
+  sharedServer,
 } from "@daedalyze/adapter-kit";
 
 /**
@@ -107,3 +110,21 @@ export function add(op: CreateRun, repo: RepoRef): Addition | { cannot: string }
     edit: (text) => addToJson(text, ["mcpServers", op.name], entry),
   };
 }
+
+/** For another vendor. Variables of Claude Code in a command stay, and are named. */
+export const asRun: NonNullable<HarnessAdapter["asRun"]> = (node) => {
+  if (node.kind === "mcpServer")
+    return sharedServer(node.name, node.raw as Record<string, unknown>);
+  const { shell } = node.raw as Record<string, unknown>;
+  if (shell === "powershell") return { cannot: "it is written for PowerShell" };
+  const shared = sharedHook(node, {
+    reasons: { if: "it limits the hook; the copy runs at every call the matcher fits" },
+  });
+  if ("cannot" in shared || node.handler.type !== "command") return shared;
+  const variables = new Set(node.handler.command.match(/\$\{?CLAUDE_\w+\}?/g));
+  const left = [...variables].map((what) => ({
+    what,
+    reason: "Claude Code sets this variable; where it is empty, the command finds no file",
+  }));
+  return { run: shared.run, left: [...shared.left, ...left] };
+};

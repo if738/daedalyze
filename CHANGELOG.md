@@ -24,6 +24,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   which directory is read and why.
 - Codex runs a hook only after you have reviewed it with `/hooks`. With `--user`, `dz lint` names the hooks that wait for that, or have changed since
   (`sources/hook-not-approved`). In JSON each hook has `ext.approval`; without `--user` it is `unknown`.
+- `dz transfer` and **Copy to** on the Vendors screen carry hooks and MCP servers over between Claude Code, Codex and Copilot CLI. What will run
+  comes first, what is lost is named, and a server with a secret in its settings is refused.
+- `dz drift` leaves out an MCP server of Copilot CLI in a file that is passed over for another one with the same server.
 - `dz snapshot` and `dz doctor --against` compare the model, the permission mode and the permission rules of Claude Code, Codex and Copilot CLI,
   and whether a Codex hook waits for your approval. Rules are in the file only as digests. `--hide-personal` leaves out the values of your
   settings too. Files of older versions are still read, and the output says what they lack; an older Daedalyze refuses a new file.

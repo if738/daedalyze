@@ -224,6 +224,7 @@ export async function patchEdits(
     return { files };
   };
 
+  const leaving = new Set(patch.ops.flatMap((op) => (op.op === "remove" ? [op.id] : [])));
   for (const [index, op] of patch.ops.entries()) {
     const refuse = (reason: string) => refused.push({ op: index, reason });
     if (op.op === "create") {
@@ -241,7 +242,7 @@ export async function patchEdits(
         if ("cannot" in place) cannot(place.cannot);
         else if (!isPlainPath(place.file))
           cannot(`${place.file} is not a plain path in the repository`);
-        else if (ir.nodes.some((n) => isThere(op, n)))
+        else if (ir.nodes.some((n) => !leaving.has(n.id) && isThere(op, n)))
           cannot(op.kind === "hook" ? "it is there already" : "there is one of this name already");
         else
           added.set(place.file, [
