@@ -165,6 +165,30 @@ export function headroomOf(
   };
 }
 
+/** A context this full, of the size where it is usually compacted, is close to a compaction. */
+export const CLOSE = 0.9;
+
+/** How full the context of the main agent is, 0..1; 0 also when nobody knows the limit. */
+export function fullness(
+  model: LiveModel,
+  session: LiveSessionInfo | undefined,
+  now: number,
+  limits: readonly CompactionLimit[],
+): number {
+  const room = headroomOf(model, shownRun(model, model.mainKey, session, now), limits);
+  return room ? 1 - room.left / room.limit : 0;
+}
+
+/** The components whose last answered call failed, each with that call. */
+export function lastFailed(model: LiveModel): Map<NodeKey, string> {
+  const failed = new Map<NodeKey, string>();
+  for (const call of model.calls.values()) {
+    if (call.status === "error") failed.set(call.target, call.id);
+    else if (call.status === "ok") failed.delete(call.target);
+  }
+  return failed;
+}
+
 /** What the context of a run is made of. The parts add up to `run.context`. */
 export function contextParts(run: Run | undefined): ContextPart[] {
   if (run?.context === undefined || run.base === undefined) return [];

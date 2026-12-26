@@ -56,6 +56,7 @@ import { LOOKS, type LookInfo, storedLook, storeLook } from "./looks/index.ts";
 import {
   agentState,
   contextParts,
+  fullness,
   type Headroom,
   headroomOf,
   isActive,
@@ -547,6 +548,7 @@ function Session({
   const [move, setMove] = useState<Move>();
   const [detail, setDetail] = useState(storedDetail);
   const [look, setLook] = useState(storedLook);
+  const limits = useRpc("live/limits", { vendor: target.vendor }).data?.limits;
   const ui = useUi.getState;
   const host = useHost();
   const works = worksOf(host.groups, target.sessionId);
@@ -710,6 +712,7 @@ function Session({
                 detail={detail}
                 alerts={alerts}
                 works={works}
+                fill={limits ? fullness(model, session, now, limits) : 0}
                 onWork={openWork}
               />
               <div className="lv-over" data-over="top">
@@ -726,7 +729,7 @@ function Session({
             </div>
           )}
           {phase !== "loading" && <PlayerBar player={player} />}
-          <Legend />
+          <Legend look={LOOKS.find((l) => l.value === look)} />
         </div>
         <aside className="lv-side" aria-label="Session details">
           {node ? (
@@ -1371,7 +1374,7 @@ function NodeList({
   );
 }
 
-function Legend() {
+function Legend({ look }: { look: LookInfo | undefined }) {
   return (
     <div className="dz-mlegend">
       <span>a link moves only while a call runs on it; a still link = no call now</span>
@@ -1380,6 +1383,7 @@ function Legend() {
       <span>⊘ denied</span>
       <span>dots around an agent = its runs, hollow while a call runs</span>
       <span>≈ = estimate until the next reply shows the growth</span>
+      {look?.weather && <span>{look.weather}</span>}
     </div>
   );
 }

@@ -7,6 +7,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 - Live shows the running sessions as a map too: an island for each one, with a mill that turns while it works and a
   lighthouse that calls when it needs you.
+- The weather on Live says how full the context is, in the looks Blocks and Isles: it gets dark while the
+  context fills up, and a storm comes when a compaction is close. In Blocks a machine whose last call failed smokes red
+  until you open it or a later call succeeds.
 
 ## 0.6.1 (2026-12-29)
 

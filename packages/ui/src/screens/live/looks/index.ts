@@ -23,6 +23,8 @@ interface Entry {
   title: string;
   /** What a work with a link is called in this look: under the graph while there is one. */
   door: string;
+  /** It has a sky: what its weather says about the context (weather.ts). */
+  weather?: string;
   make?: () => Look;
 }
 
@@ -68,6 +70,7 @@ const ENTRIES = [
     label: "Blocks",
     title: "Cargo rides along a belt while a call runs; a machine pumps and smokes while it works",
     door: "building",
+    weather: "it gets dark = the context fills up; a storm = a compaction is close",
     make: () => new Blocks(),
   },
   {
@@ -96,6 +99,7 @@ const ENTRIES = [
     label: "Isles",
     title: "Balloons fly over a bridge while a call runs; sails and lamps move while they work",
     door: "island",
+    weather: "it gets dark = the context fills up; a storm = a compaction is close",
     make: () => new Isles(),
   },
   {

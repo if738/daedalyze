@@ -382,6 +382,7 @@ export class Archipelago {
         alpha: 1,
         active: works,
         spin: still ? 0 : spin,
+        failed: false,
         now: spin,
         px: 1.3,
         tones: TONES,

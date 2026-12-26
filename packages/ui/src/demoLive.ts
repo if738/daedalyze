@@ -33,6 +33,9 @@ const RULES = "claude-code:instruction:project:.claude/rules/api.md";
 const WRITE = { id: "wf/write", name: "Write the jokes" };
 const VOTE = { id: "wf/vote", name: "Vote" };
 
+/** Tokens in the context when the first step plays. */
+const FIRST_CONTEXT = 73_600;
+
 /** Milliseconds between two steps while it plays. */
 const STEP_MS = 650;
 
@@ -198,7 +201,8 @@ function script(): Step[][] {
   return Object.assign(out, { live });
 }
 
-export function demoLive(now = Date.now()) {
+/** `full`: how full the context is before the first step that plays, 0..1; for the weather. */
+export function demoLive(now = Date.now(), full?: number) {
   const groups = script() as Step[][] & { live: number };
   const startedAt = new Date(now - 11 * 60_000).toISOString();
   let seq = 0;
@@ -280,7 +284,13 @@ export function demoLive(now = Date.now()) {
       ],
     }),
     limits: (): LiveLimitsResult => ({
-      limits: [{ model: "claude-opus-5-5", tokens: 160_000, compactions: 6 }],
+      limits: [
+        {
+          model: "claude-opus-5-5",
+          tokens: full ? Math.round(FIRST_CONTEXT / full) : 160_000,
+          compactions: 6,
+        },
+      ],
     }),
     async events(params: LiveEventsParams, signal?: AbortSignal): Promise<LiveEventsResult> {
       const after = params.cursor === undefined ? 0 : Number(params.cursor);

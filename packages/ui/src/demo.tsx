@@ -10,7 +10,7 @@
  *   ?route=look&look=frogs   the sheet of a look (demoLook.ts)
  * Live plays a made-up session (demoLive.ts); `?look=frogs` chooses its look,
  * `?level=all|used|often|main` how much of the graph is shown, `?view=map` the running
- * sessions as a map.
+ * sessions as a map, `?full=0.95` how full the context is, for the weather of a look.
  * (old `?tab=…` links still open). `?theme=ide|light|dark|daedalyze` picks the theme, else
  * the one saved by the switch. `?palette=<text>` opens the command palette
  * with that text (`?palette=1`: empty); `?queue=open` opens the fix queue
@@ -101,7 +101,7 @@ const lookup: Lookup = (method, params) => {
   return hit ? structuredClone(hit.result) : undefined;
 };
 
-const live = demoLive();
+const live = demoLive(Date.now(), Number(query.get("full")) || undefined);
 
 /** The demo is also published on GitHub Pages: say what to do instead. */
 const DEMO_ONLY = "This demo shows sample data. For your own: npx @daedalyze/cli ui";
@@ -189,7 +189,10 @@ if (level) storeDetail({ ...storedDetail(), level: level.value });
 
 const root = document.getElementById("root");
 if (root && query.get("route") === "look")
-  showSheet(root, query.get("look") ?? "template", query.get("tools")?.split(","));
+  showSheet(root, query.get("look") ?? "template", {
+    fill: Number(query.get("full")),
+    tools: query.get("tools")?.split(","),
+  });
 else if (root) {
   createRoot(root).render(
     <StrictMode>

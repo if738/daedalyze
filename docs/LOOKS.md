@@ -86,6 +86,15 @@ What the canvas adds itself, so leave room for it:
   link has to show that a call runs, not one thing in the middle of it: colour all of it, and let several things ride on
   it (`signals` spreads them).
 
+Two things a look may show, or leave out:
+
+- **The weather** (`fill` of the scene): how full the context of the main agent is, from 0 to 1, where it is usually
+  compacted. A look with a sky takes its painters from
+  [`looks/weather.ts`](../packages/ui/src/screens/live/looks/weather.ts): evening, rain, lightning. Then its entry gets
+  `weather`, the words that explain it under the graph. While nobody knows the limit, `fill` is 0 and the day stays clear.
+- **A failure** (`failed` of a component): its last call failed, and the user has not opened it since. In Blocks the
+  smoke of such a machine is red. The canvas puts a `✕` with the count on every look anyway.
+
 ## 3. Look at it
 
 ```sh
@@ -98,7 +107,7 @@ pnpm --filter @daedalyze/ui shot live --query vendor=claude-code --query session
 ```
 
 The pictures are in `packages/ui/shots/`; take one at a time. Without `--motion` they show the look with reduced motion:
-a still frame. To see it move, start `pnpm --filter @daedalyze/ui dev` and open `/demo.html?route=look&look=<name>`, or
+a still frame. `--query full=0.97` fills the context, for the weather. To see it move, start `pnpm --filter @daedalyze/ui dev` and open `/demo.html?route=look&look=<name>`, or
 `/demo.html?route=live&vendor=claude-code&session=demo&look=<name>`.
 
 On the sheet each kind is at work (large), was called and not called yet (next to it, from the top), and all three again
