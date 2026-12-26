@@ -173,7 +173,7 @@ it becomes a numbered step in the text, for every vendor that has both.
 - `--remove` takes a step away. Words written by hand stay: the output names the file and the line.
 - The output says for each vendor whether it allows this: `allowed`, `NOT SURE` or `NOT ALLOWED`, and why. An agent with a list of tools gets the
   tool it needs. All of it is only asked for: the model can leave a step out.
-- To build a chain: `dz new skill`, `dz new agent` for each step, then one `dz handoff` for each. On the Structure screen the same are buttons.
+- To build a chain: `dz new skill`, `dz new agent` for each step, then one `dz handoff` for each. On the Structure screen the same are buttons, also for hooks and MCP servers.
 
 `dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule, agent, hook or MCP server over to `claude-code`,
 `codex` or `copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.

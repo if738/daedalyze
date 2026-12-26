@@ -797,6 +797,8 @@ export interface StructureItem {
   /** Hooks: the vendor's event name and the tool matcher. */
   event?: string;
   matcher?: string;
+  /** Hooks and MCP servers: why the vendor does not run it although it is configured. */
+  off?: string;
   /** Its use in the imported sessions; absent when its vendor has none. */
   usage?: LineUsage;
 }

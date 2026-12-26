@@ -37,6 +37,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   asks for their list of tools; it shows what will run first, and asks. No tool is called. The size is kept with its date, so Context and the other reports
   show it too. Without the flag nothing is started.
 - `mcp_schema_tokens_per_server` in `budgets` is checked now, for servers whose size was measured.
+- Structure creates hooks and MCP servers too, with the same form and checks as `dz new`; a selected group creates for its vendor. The details of a
+  hook or a server say whether the vendor runs it by itself or the model decides.
 
 ## 0.4.1 (2026-12-26)
 

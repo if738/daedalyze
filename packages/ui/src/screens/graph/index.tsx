@@ -73,6 +73,13 @@ import "./graph.css";
 
 type View = "graph" | "table";
 
+/** What can be created from here, in the order of the buttons. */
+const ADDED = ["agent", "skill", "hook", "mcpServer"] as const;
+type AddKind = (typeof ADDED)[number];
+
+const addText = (kind: AddKind): string =>
+  `Add ${kind === "mcpServer" ? "MCP server" : kindLabel(kind).toLowerCase()}`;
+
 const LAYERS = ["managed", "user", "project", "local", "plugin"] as const;
 
 const LOAD_TEXT: Record<string, string> = {
@@ -229,7 +236,8 @@ export function GraphScreen() {
     setMade(undefined);
     reveal(isThere);
   }
-  const add = (kind: "skill" | "agent") => useNew.getState().open({ kind, onMade: setMade });
+  const add = (kind: AddKind, vendor?: string) =>
+    useNew.getState().open({ kind, ...(vendor ? { vendors: [vendor] } : {}), onMade: setMade });
   const openPage = (leaf: Leaf) => {
     if (leaf.agent?.ghost) ui().showScreen("sessions");
     else if (leaf.agent) ui().showContext({ vendor: leaf.agent.vendor, agent: leaf.agent.agent });
@@ -253,12 +261,11 @@ export function GraphScreen() {
         </div>
       </div>
       <div className="dz-gswitches">
-        <Button kind="secondary" size="sm" onClick={() => add("skill")}>
-          Add skill
-        </Button>
-        <Button kind="secondary" size="sm" onClick={() => add("agent")}>
-          Add agent
-        </Button>
+        {ADDED.map((kind) => (
+          <Button key={kind} kind="secondary" size="sm" onClick={() => add(kind)}>
+            {addText(kind)}
+          </Button>
+        ))}
         <Segmented<View>
           label="View"
           value={view}
@@ -426,6 +433,7 @@ export function GraphScreen() {
               links={links}
               onOpen={setOpen}
               onReveal={reveal}
+              onAdd={add}
               onPage={openPage}
               onClose={() => setSelected(undefined)}
             />
@@ -620,6 +628,7 @@ function Details({
   links,
   onOpen,
   onReveal,
+  onAdd,
   onPage,
   onClose,
 }: {
@@ -630,9 +639,11 @@ function Details({
   links: ReturnType<typeof shownLinks>;
   onOpen: (key: GroupKey, on: boolean) => void;
   onReveal: (key: GKey) => void;
+  onAdd: (kind: AddKind, vendor: string) => void;
   onPage: (leaf: Leaf) => void;
   onClose: () => void;
 }) {
+  const creates = useRpc("initialize").data?.creates;
   const name = nameOf(tree, nodeKey);
   const head = (kind: string, what: string) => (
     <div className="dz-sd-head">
@@ -677,6 +688,19 @@ function Details({
           <Button size="sm" onClick={() => onOpen(nodeKey, !isOpen)}>
             {isOpen ? "Close group" : "Open group"}
           </Button>
+          {(g.level === "vendor" ? ADDED : ADDED.filter((k) => k === g.kind))
+            .filter(() => creates?.some((c) => c.vendor === g.vendor))
+            .map((kind) => (
+              <Button
+                key={kind}
+                kind="secondary"
+                size="sm"
+                title={`For ${vendorLabel(g.vendor)}`}
+                onClick={() => onAdd(kind, g.vendor)}
+              >
+                {addText(kind)}…
+              </Button>
+            ))}
         </div>
         {own.length > 0 && (
           <section className="dz-sd-group">
@@ -853,6 +877,7 @@ function Details({
           </Button>
         )}
       </div>
+      {item && <RunHold item={item} />}
       {own.length === 0 && <p className="dz-sd-none">No link to show.</p>}
       {sections.map((s) => (
         <section key={`${s.side}-${s.type}`} className="dz-sd-group">
@@ -898,6 +923,31 @@ function Details({
         </section>
       ))}
     </aside>
+  );
+}
+
+/** Whether a component that runs code does so by itself, or when the model wants it. */
+function RunHold({ item: { kind, vendor, off } }: { item: StructureItem }) {
+  if (kind !== "hook" && kind !== "mcpServer") return null;
+  const who = vendorLabel(vendor);
+  return (
+    <p className="dz-sd-asked">
+      {off ? (
+        <>
+          <LevelTag level="warn" word="off" /> {who} does not run it: {visible(off)}.
+        </>
+      ) : kind === "hook" ? (
+        <>
+          <LevelTag level="ok" word="guaranteed" /> {who} runs it at its event, once you allow the
+          hooks of this repository. The model cannot leave it out.
+        </>
+      ) : (
+        <>
+          <LevelTag level="info" word="up to the model" /> {who} offers its tools; the model decides
+          whether to call them.
+        </>
+      )}
+    </p>
   );
 }
 

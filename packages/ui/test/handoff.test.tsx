@@ -6,7 +6,7 @@ import type {
   Method,
   StructureResult,
 } from "@daedalyze/server/protocol";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/App.tsx";
 import { useHandOff } from "../src/shell/handOffState.ts";
@@ -61,14 +61,17 @@ const step = (
     ...more,
   },
 });
-const structure = (links: StructureResult["links"] = []): StructureResult => ({
+const structure = (
+  links: StructureResult["links"] = [],
+  more: StructureResult["items"] = [],
+): StructureResult => ({
   vendors: ["claude-code", "codex"],
   agents: [
     ...["claude-code", "codex"].flatMap((v) => [agent(null, v), agent("planner", v)]),
     agent("builder"),
     agent("reviewer"),
   ],
-  items: [skill("claude-code"), skill("codex")],
+  items: [skill("claude-code"), skill("codex"), ...more],
   links,
   sessions: {},
 });
@@ -87,9 +90,13 @@ const preview: EditPreview = {
   findings: { added: [], fixed: [] },
   budget: { counter: null, contexts: [] },
 };
-function open(links?: StructureResult["links"], plan: () => HandOffPlan = () => planned) {
+function open(
+  links?: StructureResult["links"],
+  plan: () => HandOffPlan = () => planned,
+  more?: StructureResult["items"],
+) {
   const transport = fakeTransport({
-    "structure/get": () => structure(links),
+    "structure/get": () => structure(links, more),
     "handoff/plan": plan,
     "edit/preview": () => ({ preview }),
     "edit/apply": () => ({ files: [file] }),
@@ -194,11 +201,52 @@ describe("handing work on, on Structure", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Write" }).disabled).toBe(true);
   });
 
-  it("opens the form for a new agent, and stays here", async () => {
+  it("opens the form for each kind, and stays here", async () => {
     open();
-    await click("Add agent");
-    const kind = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Kind" });
-    expect(kind.value).toBe("agent");
-    expect(useNew.getState().start?.onMade).toBeTypeOf("function");
+    for (const [name, value] of [
+      ["Add agent", "agent"],
+      ["Add skill", "skill"],
+      ["Add hook", "hook"],
+      ["Add MCP server", "mcpServer"],
+    ] as const) {
+      await click(name);
+      const kind = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Kind" });
+      expect(kind.value).toBe(value);
+      expect(useNew.getState().start?.onMade).toBeTypeOf("function");
+      act(() => useNew.getState().close());
+    }
+  });
+
+  it("adds to the vendor of the group that is selected", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Codex/ }));
+    await click("Add hook…");
+    await screen.findByRole("dialog");
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Codex" }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Claude Code" }).checked).toBe(
+      false,
+    );
+  });
+
+  it("says whether a hook or a server runs by itself", async () => {
+    const run = (kind: "hook" | "mcpServer", name: string, more = {}) => ({
+      ...skill("claude-code"),
+      nodeId: `claude-code:${kind}:project:${name}`,
+      kind,
+      name,
+      ...more,
+    });
+    open([], undefined, [
+      run("hook", "check"),
+      run("hook", "old", { off: "disableAllHooks" }),
+      run("mcpServer", "docs"),
+    ]);
+    const details = async (name: string) => {
+      fireEvent.click(await screen.findByRole("button", { name }));
+      return screen.getByRole("complementary", { name: `Details of ${name}` }).textContent;
+    };
+    expect(await details("check")).toContain("guaranteed");
+    expect(await details("old")).toContain("does not run it: disableAllHooks");
+    expect(await details("docs")).toContain("up to the model");
   });
 });
