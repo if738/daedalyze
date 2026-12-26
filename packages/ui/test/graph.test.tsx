@@ -1,5 +1,11 @@
 // @vitest-environment happy-dom
-import type { StructureItem, StructureLink, StructureResult } from "@daedalyze/server/protocol";
+import type {
+  GraphLayout,
+  LayoutParams,
+  StructureItem,
+  StructureLink,
+  StructureResult,
+} from "@daedalyze/server/protocol";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { blob, within as inside, strandText } from "../src/screens/graph/GraphCanvas.tsx";
@@ -12,13 +18,15 @@ import {
   shownLinks,
 } from "../src/screens/graph/hierarchy.ts";
 import { GraphScreen } from "../src/screens/graph/index.tsx";
+import { useLayout } from "../src/screens/graph/layoutState.ts";
 import { LABEL_H, Simulation, seed } from "../src/screens/graph/sim.ts";
 import { useUi } from "../src/store.ts";
-import { recorded, renderWith, resetUi } from "./fake.tsx";
+import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
 
 afterEach(() => {
   cleanup();
   resetUi();
+  useLayout.setState({ moved: {}, local: {} });
 });
 
 const data = () => recorded<StructureResult>("structure/get");
@@ -290,7 +298,79 @@ describe("graph layout", () => {
   });
 });
 
+describe("places of the nodes", () => {
+  const CLAUDE = "g:claude-code";
+  const withLayout = (saved?: GraphLayout, skipped: string[] = []) => {
+    const transport = fakeTransport({
+      "structure/get": () => ({ ...data(), ...(saved ? { layout: saved } : {}) }),
+      "structure/layout": (p) => {
+        const { nodes } = p as LayoutParams;
+        const kept = { ...saved, ...nodes };
+        return {
+          layout: Object.fromEntries(
+            Object.entries(kept).filter(([key, to]) => to && !skipped.includes(key)),
+          ),
+          skipped,
+        };
+      },
+    });
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />, transport);
+    return () => transport.requests.filter((r) => r.method === "structure/layout");
+  };
+  const pick = async () => {
+    const tree = await screen.findByRole("navigation", { name: "Outline" });
+    fireEvent.click(within(tree).getByRole("button", { name: /^Claude Code/ }));
+    // An open group is an area, not a node.
+    expect(screen.queryByText("Place in the graph")).toBeNull();
+    click("Close group");
+  };
+  const button = (name: string) => screen.queryByRole("button", { name });
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("moves a node with buttons, and saves only when asked", async () => {
+    const sent = withLayout({ [CLAUDE]: { x: 100, y: 50 } });
+    await pick();
+    expect(button("Save layout")).toBeNull();
+    click("Move Claude Code left");
+    click("Move Claude Code down");
+    expect(screen.getByText("Claude Code stands at 60, 90")).toBeTruthy();
+    expect(sent()).toEqual([]);
+    click("Save layout");
+    await screen.findByText("Layout saved");
+    expect(sent()[0]?.params).toEqual({ nodes: { [CLAUDE]: { x: 60, y: 90 } } });
+    expect(button("Save layout")).toBeNull();
+    expect(screen.getByText("Claude Code stands at 60, 90")).toBeTruthy();
+    // Back where it was: nothing to save.
+    click("Move Claude Code right");
+    click("Move Claude Code left");
+    expect(button("Save layout")).toBeNull();
+  });
+
+  it("lets a node go, one or all", async () => {
+    const sent = withLayout({ [CLAUDE]: { x: 1, y: 1 }, "g:codex": { x: 2, y: 2 } });
+    await pick();
+    click("Let it float");
+    expect(screen.getByText("The graph places Claude Code")).toBeTruthy();
+    click("Reset");
+    click("Save layout");
+    await screen.findByText("Layout saved");
+    expect(sent()[0]?.params).toEqual({ nodes: { [CLAUDE]: null, "g:codex": null } });
+  });
+
+  it("keeps the place of what cannot be saved for this page, and says so", async () => {
+    withLayout(undefined, [CLAUDE]);
+    await pick();
+    click("Move Claude Code up");
+    click("Save layout");
+    expect(await screen.findByText(/1 node left out: not from a file of this/)).toBeTruthy();
+    expect(button("Save layout")).toBeNull();
+    expect(button("Let it float")).toBeTruthy();
+  });
+});
+
 describe("graph screen", () => {
+  const count = () => document.querySelector(".dz-mcount")?.textContent;
   const outline = () => screen.findByRole("navigation", { name: "Outline" });
 
   it("shows the groups in an outline that opens and closes them", async () => {
@@ -298,11 +378,11 @@ describe("graph screen", () => {
     renderWith(<GraphScreen />);
     const tree = await outline();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Structure");
-    expect(screen.getByRole("status").textContent).toBe("16 nodes of 16 items · 17 links");
+    expect(count()).toBe("16 nodes of 16 items · 17 links");
     const toggle = within(tree).getByRole("button", { name: "Close Claude Code" });
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle);
-    expect(screen.getByRole("status").textContent).toBe("8 nodes of 16 items · 7 links");
+    expect(count()).toBe("8 nodes of 16 items · 7 links");
     expect(within(tree).getByRole("button", { name: "Open Claude Code" })).toBeTruthy();
     expect(within(tree).queryByRole("button", { name: /^code-reviewer/ })).toBeNull();
     // Selecting a group shows what is inside it and opens it from there.
@@ -310,7 +390,7 @@ describe("graph screen", () => {
     const details = screen.getByRole("complementary", { name: "Details of Claude Code" });
     expect(within(details).getByText("9 items")).toBeTruthy();
     fireEvent.click(within(details).getByRole("button", { name: "Open group" }));
-    expect(screen.getByRole("status").textContent).toBe("16 nodes of 16 items · 17 links");
+    expect(count()).toBe("16 nodes of 16 items · 17 links");
   });
 
   it("shows the links of a component and walks to the other end", async () => {
@@ -343,7 +423,7 @@ describe("graph screen", () => {
     fireEvent.click(used);
     expect(used.getAttribute("aria-pressed")).toBe("false");
     // The three links that only the logs know are gone.
-    expect(screen.getByRole("status").textContent).toBe("16 nodes of 16 items · 14 links");
+    expect(count()).toBe("16 nodes of 16 items · 14 links");
   });
 
   it("lists the components of the config in a table, without the agents of the logs", async () => {

@@ -554,7 +554,9 @@ Reload reads the files at any time.
 - **Structure**: the whole harness as a graph folded into groups: vendor, kind, folders. Open a
   group to see what is inside. It draws what each agent loads, may invoke and may delegate to,
   plugins and file references. Orange links were used in the sessions, blue ones are set by the
-  config, dashed grey ones are only possible.
+  config, dashed grey ones are only possible. A node stays where you drag it, or move it with the
+  arrow buttons in its details; **Save layout** keeps the places in `.daedalyze/layout.json` for
+  everyone who works in the repository.
 - **Usage map**: agents, components in the same groups, sessions. Wires and rows are coloured from
   blue to red by the tokens they put into contexts, or by uses. Dashed wires are dead weight.
 - **Sessions**: the imported sessions, and a page for each one.

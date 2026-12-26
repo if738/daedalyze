@@ -357,3 +357,22 @@ span.dz-gotoggle {
   color: var(--dz-fg-2);
   white-space: nowrap;
 }
+
+/* Moving a node with the keyboard, and what came of saving. */
+.dz-gplace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+.dz-gplace legend {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.dz-gsaid {
+  align-self: center;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
