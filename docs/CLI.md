@@ -462,18 +462,25 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 2. The other runs `dz doctor --user --against ann.json` in the same repository.
 
 ```
-Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 2 differences.
+Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 3 differences.
   1. Claude Code skill deploy (project) is overridden in the file by Claude Code skill deploy (user), not here
-  2. Claude Code instruction ~/.claude/CLAUDE.md (user) is only here: loaded always, ~6 tokens
+  2. Claude Code model: sonnet (user) here, opus (user) in the file
+  3. Claude Code instruction ~/.claude/CLAUDE.md (user) is only here: loaded always, ~6 tokens
 ```
 
-- First come another commit and harness files that are not committed, then overridden components, other versions, missing
+- First come another commit and harness files that are not committed, then overridden components, another model, permission mode or permission
+  rules, other versions, missing
   components and those with another text or other settings. The exit code is 1 with differences.
 - Without `--user` on both sides your settings outside the repository are not compared, and the output says so.
-- The file has names, sizes and digests, no texts, no values of settings and no paths of your machine. `dz snapshot` shows the names
-  of your own components before it writes; `--hide-personal` puts numbers there.
+- The file has names, sizes and digests, no texts and no paths of your machine. Of the settings it has the values of the model and the
+  permission mode only; permission rules are digests, so the output says how many are only on one side and from which layer, not which.
+  `dz snapshot` shows the names of your own components and these values before it writes; `--hide-personal` puts numbers in place of
+  the names and leaves out the values of your settings.
 - The version of a vendor CLI is that of the newest imported session, so run `dz trace import` first.
-- Permissions and the model are not compared. A difference is a fact, no proof of why an agent acted otherwise.
+- The model and the permissions are those the files give. What you choose for one session, by an option or a variable, is in no file. For Copilot
+  CLI only its settings count, not what you have approved. For Cursor and your own harness nothing is known, and the output says so.
+- A file of Daedalyze 0.4.1 or older has no model and no permissions. It is still read, and the output says what was not compared.
+- A difference is a fact, no proof of why an agent acted otherwise.
 
 ## Common options
 

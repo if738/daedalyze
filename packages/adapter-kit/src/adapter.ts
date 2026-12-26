@@ -175,6 +175,18 @@ export interface OtherRun {
   source: SourceRef;
 }
 
+/** What a session of a vendor starts with, as far as the files tell. */
+export interface SessionDefaults {
+  /** The value in force of each setting that is set; `name` in the words of the vendor. */
+  settings: { name: string; value: string; layer: Layer }[];
+  /** The permission rules that count, as `ruleDigest` of their text, which stays in the adapter. */
+  rules: { effect: RuleEffect; digest: string; layer: Layer }[];
+  /** There may be more rules, in a file that is not read. */
+  partial?: true;
+}
+
+export type RuleEffect = "allow" | "ask" | "deny";
+
 /** Stands for a permission rule that must not be shown; the same for the same text. */
 export const ruleDigest = (rule: string): string =>
   `sha256:${createHash("sha256").update(rule.trim()).digest("hex").slice(0, 16)}`;
@@ -805,6 +817,8 @@ export interface HarnessAdapter {
     layers: LayerSet,
     denied: readonly string[],
   ): Promise<ForbiddenGrants>;
+  /** The model, the permission mode and the permission rules of a session; for `dz snapshot`. */
+  sessionDefaults?(repo: RepoRef, layers: LayerSet): Promise<SessionDefaults>;
   /**
    * What a session runs by the files of the repository besides the hooks and
    * MCP servers of the IR, such as a command for the status line. Only reads.

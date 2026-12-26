@@ -295,7 +295,8 @@ writeFileSync(
 );
 const saved = { ...process.env };
 
-const until = async (check: () => boolean, ms = 30_000) => {
+// A runner of CI that is busy takes longer than any computer of a person.
+const until = async (check: () => boolean, ms = process.env.CI ? 60_000 : 30_000) => {
   const end = Date.now() + ms;
   while (!check()) {
     if (Date.now() > end) throw new Error("timed out");

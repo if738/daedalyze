@@ -61,7 +61,7 @@ import { type ConfiguredServer, mcpLists } from "./mcp-lists.ts";
 import { model } from "./model.ts";
 import { otherRuns } from "./other-runs.ts";
 import { overrideEdges } from "./overrides.ts";
-import { unrestrictedShell } from "./permissions.ts";
+import { sessionDefaults, unrestrictedShell } from "./permissions.ts";
 import { addPluginContents } from "./plugins.ts";
 import { runs } from "./runs.ts";
 import { importTrace, minePrompts, traceSources } from "./trace.ts";
@@ -249,6 +249,7 @@ export const adapter: HarnessAdapter = {
   diagnose,
   forbiddenGrants: (ir, repo, layers, denied) =>
     forbiddenGrants(ir, repo, layers, denied, rangeOfJson),
+  sessionDefaults,
   otherRuns: (ir, repo) => otherRuns(ir, repo, rangeOfJson),
   resolveContext,
   traceSources,

@@ -28,9 +28,11 @@
   ids, and no name of you or the machine; your own components are left out. It still describes the work of one person, so commit only the
   file of `dz usage merge`, which has no ids. Nothing is sent: you pass the file on yourself.
 - `dz snapshot --out` writes what your machine loads in a repository, for `dz doctor --against` on the machine of a colleague: names, sizes and
-  digests of the components, versions, the operating system, the commit and the names of harness files you changed. It has no texts, no values of settings or
-  environment variables and no paths of your machine. With `--user` it has the names of your own components; the command shows them first, and
-  `--hide-personal` puts numbers there. Whoever has the same text can recognize it by its digest. Nothing is sent: you pass the file on yourself.
+  digests of the components, versions, the operating system, the commit and the names of harness files you changed. It has no texts,
+  no environment variables and no paths of your machine. Of the settings it has the model and the permission mode, and permission rules only as
+  digests. With `--user` it has the names of your own components and your model and mode; the command shows them first, and `--hide-personal`
+  puts numbers in place of the names and leaves out those values. Whoever has the same text can recognize it by its digest, and a short one,
+  such as the name of a model, can be guessed from it. Nothing is sent: you pass the file on yourself.
 - `dataset mine` reads prompt text from the vendor logs, redacts keys, tokens, credentials and
   e-mail addresses, and writes proposals to `.daedalyze/proposals/` with a `.gitignore` next to
   them. Nothing enters a dataset until you accept it.
