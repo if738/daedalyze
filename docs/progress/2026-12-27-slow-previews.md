@@ -7,4 +7,5 @@
   Writing still reads the files anew and refuses if they changed since the preview.
 - Measured on this repository with the user's configuration, before and after: list of files 5.9 → 1.4 s, preview 9.7 → 2.3 s, plan of a
   new skill 3.2 → 0.7 s, load at the start 1.1 → 0.7 s. The answers are the same to the byte.
+- `extension.test.ts` waits up to 75 s instead of 30 for the server: on a busy macOS machine of CI the start took from 5 to over 30 s.
 - Not changed: the preview works out the list of files a second time, and `dz optimize` reads anew for each change it measures.
