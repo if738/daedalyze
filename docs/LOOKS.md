@@ -7,7 +7,7 @@ list.
 With Claude Code, say what you want and it goes through this page for you:
 
 ```
-/look-create a night city: components are houses, a call is a tram between them
+/look-create an airport: components are gates, a call is a plane between them
 ```
 
 Without it, follow the steps below by hand.

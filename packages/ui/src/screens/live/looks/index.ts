@@ -11,6 +11,7 @@ import { Lake } from "./lake.ts";
 import type { Look } from "./look.ts";
 import { Metro } from "./metro.ts";
 import { Neon } from "./neon.ts";
+import { NightCity } from "./nightcity.ts";
 import { Oiia } from "./oiia.ts";
 import { Reef } from "./reef.ts";
 import { Space } from "./space.ts";
@@ -137,6 +138,15 @@ const ENTRIES = [
       "Couriers run through a tunnel while a call runs; raiders steal the context at a compaction",
     door: "room",
     make: () => new Bunker(),
+  },
+  {
+    value: "nightcity",
+    label: "Night city",
+    title:
+      "Long lit trams ride along the rails while a call runs; a house that works switches its windows",
+    door: "house",
+    weather: "rain = the context fills up; lightning = a compaction is close",
+    make: () => new NightCity(),
   },
 ] as const satisfies readonly Entry[];
 

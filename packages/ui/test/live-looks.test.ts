@@ -255,7 +255,7 @@ describe("The weather", () => {
   const skies = LOOKS.filter((l) => l.weather).map((l) => l.value);
 
   it("belongs to the looks that have a sky", () => {
-    expect(skies).toEqual(["blocks", "isles"]);
+    expect(skies).toEqual(["blocks", "isles", "nightcity"]);
   });
 
   it.each(skies)("rains in %s only when the context is full, and only while it works", (name) => {
