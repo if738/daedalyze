@@ -2,6 +2,7 @@ import {
   type ForbiddenGrant,
   type ForbiddenGrants,
   ruleDigest,
+  type SessionDefaults,
   wildcard,
   wildcardsMeet,
 } from "@daedalyze/adapter-kit";
@@ -100,6 +101,35 @@ async function rulesOf({ dirs, requirements }: Session): Promise<Rules> {
     }
   }
   return found;
+}
+
+const EFFECTS = { allow: "allow", prompt: "ask", forbidden: "deny" } as const;
+
+/**
+ * What a session starts with, by the merged config. `sandbox_mode` takes the
+ * place of `default_permissions`. A table for `approval_policy` is `granular`.
+ */
+export async function sessionDefaults(session: Session): Promise<SessionDefaults> {
+  const { rules, unread } = await rulesOf(session);
+  const settings = ["model", "sandbox_mode", "default_permissions", "approval_policy"].flatMap(
+    (name): SessionDefaults["settings"] => {
+      const dir = session.dirs.findLast(({ config }) => config?.data[name] !== undefined);
+      const value = dir?.config?.data[name];
+      if (!dir) return [];
+      if (typeof value === "string") return [{ name, value, layer: dir.layer }];
+      return name === "approval_policy" ? [{ name, value: "granular", layer: dir.layer }] : [];
+    },
+  );
+  const hasMode = settings.some(({ name }) => name === "sandbox_mode");
+  return {
+    settings: settings.filter(({ name }) => !(hasMode && name === "default_permissions")),
+    rules: rules.map((rule) => ({
+      effect: EFFECTS[rule.decision],
+      digest: ruleDigest(written(rule)),
+      layer: rule.layer,
+    })),
+    ...(unread.length > 0 ? { partial: true } : {}),
+  };
 }
 
 export async function forbiddenGrants(

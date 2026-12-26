@@ -35,7 +35,7 @@ import { type Plugin, pluginsOf } from "./plugins.ts";
 import { managedDir, POLICIES, policyOf } from "./policy.ts";
 import { runs } from "./runs.ts";
 import { serversOf } from "./servers.ts";
-import { readSettings } from "./settings.ts";
+import { defaultsOf, readSettings } from "./settings.ts";
 import { COMMAND_DIR, SKILL_DIRS, type SkillPlace, skillFiles, skillsOf } from "./skills.ts";
 import { importTrace, minePrompts, SHELLS, traceSources } from "./trace.ts";
 import { instructionFile, ownParts, write } from "./write.ts";
@@ -120,6 +120,7 @@ export const adapter: HarnessAdapter = {
         "Nothing to change in the repository. Everyone can look in ~/.copilot/permissions-config.json themselves.",
     })),
   }),
+  sessionDefaults: async (repo, layers) => defaultsOf(await settingsOf(repo, layers)),
   managedDir,
   resolveContext,
   traceSources,
@@ -213,6 +214,16 @@ interface Found {
   edges: Edge[];
   diagnostics: SourceDiagnostic[];
 }
+
+const settingsOf = (repo: RepoRef, layers: LayerSet) =>
+  readSettings(
+    {
+      repo: repoPlace(repo),
+      home: layers.includes("user") ? homePlace(repo) : null,
+      managed: layers.includes("managed") ? managedPlace(repo, VENDOR) : null,
+    },
+    layers,
+  );
 
 async function collect(repo: RepoRef, layers: LayerSet): Promise<Found> {
   const launch = launchDirOf(repo);

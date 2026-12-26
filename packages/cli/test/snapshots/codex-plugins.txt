@@ -1,6 +1,6 @@
 {"id":"claude-code:instruction:project:AGENTS.md","load":"always","tokens":13,"text":"44069c90b8e13689","settings":"f99252420d6159c3"}
-{"id":"codex:hook:plugin:charts:SessionStart:*:0.0","personal":true,"outside":true,"load":"never","settings":"5ea8cca4b862b446"}
-{"id":"codex:hook:plugin:formatter:PostToolUse:apply_patch:0.0","personal":true,"outside":true,"load":"never","settings":"643620ba2b49ec92"}
+{"id":"codex:hook:plugin:charts:SessionStart:*:0.0","personal":true,"outside":true,"load":"never","settings":"5ea8cca4b862b446","waiting":true}
+{"id":"codex:hook:plugin:formatter:PostToolUse:apply_patch:0.0","personal":true,"outside":true,"load":"never","settings":"643620ba2b49ec92","waiting":true}
 {"id":"codex:instruction:project:AGENTS.md","load":"always","tokens":13,"text":"44069c90b8e13689","settings":"f99252420d6159c3"}
 {"id":"codex:mcpServer:plugin:beta","personal":true,"outside":true,"load":"never","settings":"ac9ccac0fb7af236","notLoaded":"disabled"}
 {"id":"codex:mcpServer:plugin:chart-data","personal":true,"outside":true,"load":"always","settings":"b198b2ccf52b54af"}

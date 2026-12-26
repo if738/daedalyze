@@ -282,13 +282,82 @@ describe("dz doctor --against", () => {
     expect((await against("ann.json", "ann", "two")).notes).toContain("is it the same repository?");
   });
 
+  it("names another model, mode and rules, and no text of a rule", async () => {
+    const settings = (model: string, defaultMode: string, ...allow: string[]) =>
+      JSON.stringify({ model, permissions: { defaultMode, allow } });
+    const bob = "Bash(curl -H token:hunter2 *)";
+    cpSync(at("ann"), at("eve"), { recursive: true });
+    put("ann/.claude/settings.json", settings("opus", "plan", "Bash(npm test *)"));
+    put("eve/.claude/settings.json", settings("sonnet", "acceptEdits", "Bash(npm test *)"));
+    const { out } = await take("ann.json", "ann");
+    expect(out).toContain(
+      "Claude Code, model: opus (user); permissions, defaultMode: plan (user); 1 permission rule (1 allow; user), as digests",
+    );
+    expect(readFileSync(at("ann.json"), "utf8")).not.toContain("npm test");
+    expect(await against("ann.json", "ann")).toMatchObject({ code: EXIT.ok, texts: [] });
+    expect((await against("ann.json", "eve")).texts).toEqual([
+      "Claude Code model: sonnet (user) here, opus (user) in the file",
+      "Claude Code permissions, defaultMode: acceptEdits (user) here, plan (user) in the file",
+    ]);
+
+    // Another rule of one's own, and the same model for everyone by the repository.
+    put("eve/.claude/settings.json", settings("opus", "plan", "Bash(npm test *)", bob));
+    expect((await against("ann.json", "eve")).texts).toEqual([
+      "Claude Code: 1 permission rule (1 allow; user) only here",
+    ]);
+    const { texts, notes } = await against("ann.json", null);
+    expect(texts).toEqual([]);
+    expect(notes).toContain("Personal settings were not compared");
+
+    const hidden = await take("hidden.json", "eve", "repo", "--hide-personal");
+    expect(hidden.out).toContain("model: a value that is not in the file (user)");
+    const text = readFileSync(at("hidden.json"), "utf8");
+    for (const part of ["opus", '"plan"', "hunter2", "curl"]) expect(text).not.toContain(part);
+    put("eve/.claude/settings.json", settings("haiku", "plan", "Bash(npm test *)", bob));
+    expect((await against("hidden.json", "eve")).texts).toEqual([
+      "Claude Code model: haiku (user) here, a value that is not shown (user) in the file",
+    ]);
+  });
+
+  it("tells a hook that waits for an approval on one side only", async () => {
+    const hooks = { Stop: [{ hooks: [{ type: "command", command: "echo done" }] }] };
+    put("repo/.codex/hooks.json", JSON.stringify({ hooks }));
+    put("ann/.codex/config.toml", 'model = "gpt-5.2"\n');
+    await take("ann.json", "ann");
+    const file = JSON.parse(readFileSync(at("ann.json"), "utf8"));
+    const hook = file.components.find((c: { id: string }) => c.id.startsWith("codex:hook"));
+    expect(hook.waiting).toBe(true);
+    expect((await against("ann.json", "ann")).texts).toEqual([]);
+    delete hook.waiting;
+    put("bob.json", JSON.stringify(file));
+    const { texts } = await against("bob.json", "ann");
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain("waits for an approval here");
+    // A file of version 1 does not tell, so it is no difference.
+    delete file.defaults;
+    put("old.json", JSON.stringify({ ...file, version: 1 }));
+    expect((await against("old.json", "ann")).texts).toEqual([]);
+  });
+
+  it("reads a file of version 1, and says what it lacks", async () => {
+    put("ann/.claude/settings.json", '{"model": "opus"}');
+    await take("ann.json", "ann");
+    const { defaults: _, ...old } = JSON.parse(readFileSync(at("ann.json"), "utf8"));
+    put("old.json", JSON.stringify({ ...old, version: 1 }));
+    expect(await against("old.json", "ann")).toMatchObject({
+      code: EXIT.ok,
+      texts: [],
+      notes: expect.stringContaining("The model and the permissions were not compared: an older"),
+    });
+  });
+
   it("refuses files that are not a snapshot, are damaged, or of a newer version", async () => {
     await take("ann.json", "ann");
     const good = JSON.parse(readFileSync(at("ann.json"), "utf8"));
     for (const [content, message] of [
       ["{", "it is not JSON"],
       ["null", "it is not a file of `dz snapshot`"],
-      [JSON.stringify({ ...good, version: 2 }), "a newer Daedalyze wrote it"],
+      [JSON.stringify({ ...good, version: 3 }), "a newer Daedalyze wrote it"],
       [JSON.stringify({ ...good, components: [{}] }), "it is damaged: components.0"],
       [JSON.stringify({ ...good, launch: "../other" }), "leaves the repository"],
     ] as const) {

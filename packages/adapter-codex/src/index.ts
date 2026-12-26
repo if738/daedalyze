@@ -31,7 +31,7 @@ import {
   type IRNode,
 } from "@daedalyze/ir";
 import { resolveContext } from "./context.ts";
-import { forbiddenGrants } from "./grants.ts";
+import { forbiddenGrants, sessionDefaults } from "./grants.ts";
 import { handsOn } from "./handoff.ts";
 import { headless } from "./headless.ts";
 import {
@@ -135,6 +135,8 @@ export const adapter: HarnessAdapter = {
   diagnose,
   forbiddenGrants: async (_ir, repo, layers, denied) =>
     forbiddenGrants(await sessionOf(repo, launchPathOf(launchDirOf(repo)), layers), denied),
+  sessionDefaults: async (repo, layers) =>
+    sessionDefaults(await sessionOf(repo, launchPathOf(launchDirOf(repo)), layers)),
   managedDir,
   resolveContext,
   traceSources,
