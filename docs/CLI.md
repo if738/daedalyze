@@ -173,8 +173,8 @@ it becomes a numbered step in the text, for every vendor that has both.
   tool it needs. All of it is only asked for: the model can leave a step out.
 - To build a chain: `dz new skill`, `dz new agent` for each step, then one `dz handoff` for each. On the Structure screen the same are buttons.
 
-`dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule or agent over to `claude-code`, `codex` or
-`copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
+`dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule, agent, hook or MCP server over to `claude-code`,
+`codex` or `copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
 
 - Lost is what the other vendor would not understand: fields such as `allowed-tools`, pieces of text such as `$ARGUMENTS`, the
   model and the tool list of an agent, files of a skill that are no text.
@@ -184,7 +184,14 @@ it becomes a numbered step in the text, for every vendor that has both.
 - A rule, found by a part of its text, goes into the counterpart of its file.
 - It is refused with the reason when the vendor reads the file itself, as Copilot CLI does with `.claude/skills`, when it has the same
   already, or when it has no place for it, such as an instruction for path patterns in Codex.
-- `--from` picks the vendor when several have a component of that name. Hooks and MCP servers cannot be carried over yet.
+- `--from` picks the vendor when several have a component of that name.
+- **Hooks and MCP servers** are held to the rules of [`dz new`](#creating): what will run and with which rights comes first, a server from a
+  package needs its exact version, and one with a secret in its settings is refused. Put the secret into a variable and name that.
+- The event of a hook gets the name the other vendor has for it, or the transfer is refused. Names of tools in a matcher are not
+  translated: a matcher that fits no tool there is named as a loss. What a hook is told and what its answer means is up to the vendor, so
+  try the command once.
+- A server of the same name is replaced, and the output shows both. A hook at the same point stays, and both run.
+- What does not run now, such as a server that is switched off, is refused: the copy would run.
 - After a transfer without losses `dz drift` calls the two the same. In the web UI and the IDEs the buttons are on the Vendors screen.
 
 ## Launching
@@ -327,14 +334,18 @@ policy:
 - **MCP servers** count by what they are, since a name is free to choose: `npm:<package>` and `pypi:<package>`, both also with `@<version>`,
   an address, or `command:<command line>` for all else. `*` stands for any text. An `npx` that also names another registry, runs a
   shell or gets `NODE_OPTIONS` is no longer just its package, and only `command:` can allow it. An empty list allows no server.
-- **Permissions** are written as in the settings of Claude Code, the only tool whose permissions are read so far; for the others the finding is
-  `policy/not-checked`. A shared `deny` or `ask` rule for the same settles it, one in local settings does not. What
-  Claude Code never asks for, such as reading a file, needs a `deny` rule. A finding names the place, not the rule, since rules may hold tokens.
+- **Permissions** are written as in the settings of Claude Code. A shared `deny` or `ask` rule for the same settles it, one in local settings
+  does not. What Claude Code never asks for, such as reading a file, needs a `deny` rule. A finding names the place, not the rule, since rules
+  may hold tokens. What cannot be said for a tool is `policy/not-checked`, with the reason.
+  - **Codex** knows commands, `Bash(git push *)`, and `danger-full-access`, the sandbox switched off. A breach is an `allow` in
+    `.codex/rules/*.rules`, or a config without a sandbox that the organization does not forbid. A shared `prefix_rule` with `prompt` or
+    `forbidden` settles a command. Rules files are read, not run: one with more than plain rules is `policy/not-checked`.
+  - **Copilot CLI** takes no permissions from a repository, and those of a person are not read, so it is always `policy/not-checked`.
 - **Required components** are `instruction`, `skill`, `agent`, `command`, `hook`, `mcpServer` or `plugin`, for every tool of the repository or those
   under `vendors: [claude-code]`. A hook is named by the script or program it starts. Local settings do not count.
 
 An exception from `policy/mcp-server` names the package or address as `component`, one from `policy/permission` the allow rule of the settings, such as
-`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, or the forbidden permission itself where the tool never asks.
+`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, for Codex `"prefix_rule: git push|pull"` or `"sandbox_mode: danger-full-access"`, or the forbidden permission itself where the tool never asks.
 
 **In a pull request** `dz report --base` goes by the rules, exceptions and policy of the base, so a change cannot excuse itself. What it changes
 of them is listed apart and counts once it is merged. To let something new in, merge the exception first.
@@ -447,6 +458,8 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 - It changes nothing, uses no network and starts no vendor CLI. Of a key it says that it is set, never its value; whether
   the key works only shows in a run.
 - `--store` and `--run-store` name other files to check.
+- For each vendor it says where the files of the user are read from, and why: the usual directory, `--home`, or the variable of the vendor
+  (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`). A variable that names no directory is a warning.
 
 ### Compare two machines
 
@@ -456,18 +469,25 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 2. The other runs `dz doctor --user --against ann.json` in the same repository.
 
 ```
-Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 2 differences.
+Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 3 differences.
   1. Claude Code skill deploy (project) is overridden in the file by Claude Code skill deploy (user), not here
-  2. Claude Code instruction ~/.claude/CLAUDE.md (user) is only here: loaded always, ~6 tokens
+  2. Claude Code model: sonnet (user) here, opus (user) in the file
+  3. Claude Code instruction ~/.claude/CLAUDE.md (user) is only here: loaded always, ~6 tokens
 ```
 
-- First come another commit and harness files that are not committed, then overridden components, other versions, missing
+- First come another commit and harness files that are not committed, then overridden components, another model, permission mode or permission
+  rules, other versions, missing
   components and those with another text or other settings. The exit code is 1 with differences.
 - Without `--user` on both sides your settings outside the repository are not compared, and the output says so.
-- The file has names, sizes and digests, no texts, no values of settings and no paths of your machine. `dz snapshot` shows the names
-  of your own components before it writes; `--hide-personal` puts numbers there.
+- The file has names, sizes and digests, no texts and no paths of your machine. Of the settings it has the values of the model and the
+  permission mode only; permission rules are digests, so the output says how many are only on one side and from which layer, not which.
+  `dz snapshot` shows the names of your own components and these values before it writes; `--hide-personal` puts numbers in place of
+  the names and leaves out the values of your settings.
 - The version of a vendor CLI is that of the newest imported session, so run `dz trace import` first.
-- Permissions and the model are not compared. A difference is a fact, no proof of why an agent acted otherwise.
+- The model and the permissions are those the files give. What you choose for one session, by an option or a variable, is in no file. For Copilot
+  CLI only its settings count, not what you have approved. For Cursor and your own harness nothing is known, and the output says so.
+- A file of Daedalyze 0.4.1 or older has no model and no permissions. It is still read, and the output says what was not compared.
+- A difference is a fact, no proof of why an agent acted otherwise.
 
 ## Common options
 

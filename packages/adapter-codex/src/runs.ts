@@ -1,12 +1,18 @@
 import {
   type Addition,
   addToJson,
+  asString,
+  asStringList,
   type CreateRun,
+  type HarnessAdapter,
   hookEventName,
+  LEFT,
   launchDirOf,
   type RepoRef,
   type RunFacts,
   readText,
+  sharedHook,
+  sharedServer,
 } from "@daedalyze/adapter-kit";
 import { parse } from "smol-toml";
 import { addTable } from "./toml.ts";
@@ -125,3 +131,42 @@ function hasHooks(text: string): boolean {
     return false;
   }
 }
+
+/** For another vendor. The entry of a server is brought into the shape that others share. */
+export const asRun: NonNullable<HarnessAdapter["asRun"]> = (node) => {
+  if (node.kind === "hook") return sharedHook(node);
+  const {
+    env_vars: names,
+    bearer_token_env_var: bearer,
+    http_headers: headers,
+    enabled: _,
+    ...entry
+  } = node.raw as Record<string, unknown>;
+  const given = asStringList(names) ?? [];
+  if (Array.isArray(names) && given.length < names.length)
+    return { cannot: "one of its env_vars is no name of a variable" };
+  const token = asString(bearer);
+  return sharedServer(
+    node.name,
+    {
+      ...entry,
+      ...(given.length > 0 || entry.env
+        ? {
+            env: {
+              ...Object.fromEntries(given.map((name) => [name, `\${${name}}`])),
+              ...(entry.env as object | undefined),
+            },
+          }
+        : {}),
+      ...(headers || token
+        ? {
+            headers: {
+              ...(headers as object | undefined),
+              ...(token ? { Authorization: `Bearer \${${token}}` } : {}),
+            },
+          }
+        : {}),
+    },
+    { enabled_tools: LEFT.limit, disabled_tools: LEFT.limit },
+  );
+};

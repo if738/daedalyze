@@ -9,6 +9,8 @@ import {
   readHomeText,
   readManagedText,
   readText,
+  ruleDigest,
+  type SessionDefaults,
   type SourceDiagnostic,
 } from "@daedalyze/adapter-kit";
 import type { IRNode, Layer } from "@daedalyze/ir";
@@ -45,6 +47,8 @@ export interface Settings {
   permissions: Record<string, unknown>;
   sandbox: Record<string, unknown>;
   managedRulesOnly: unknown;
+  model: unknown;
+  env: Record<string, unknown>;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -63,6 +67,8 @@ export async function settingsFiles(repo: RepoRef, layers: LayerSet): Promise<Se
       permissions: isRecord(root.permissions) ? root.permissions : {},
       sandbox: isRecord(root.sandbox) ? root.sandbox : {},
       managedRulesOnly: root.allowManagedPermissionRulesOnly,
+      model: root.model,
+      env: isRecord(root.env) ? root.env : {},
     });
   };
   const launch = launchDirOf(repo);
@@ -87,6 +93,54 @@ export async function settingsFiles(repo: RepoRef, layers: LayerSet): Promise<Se
       add(managedFile(VENDOR, rel), "managed", await readManagedText(repo, VENDOR, rel));
   }
   return found;
+}
+
+/**
+ * What a session starts with. A variable goes before the setting, whatever file it is in; `auto` and
+ * `bypassPermissions` do not count in the repository. Without a mode the default
+ * is up to the version, so nothing is said.
+ */
+export async function sessionDefaults(repo: RepoRef, layers: LayerSet): Promise<SessionDefaults> {
+  const files = await settingsFiles(repo, layers);
+  const last = (read: (settings: Settings) => unknown) => {
+    const found = files.findLast((s) => typeof read(s) === "string" && read(s) !== "");
+    return found && { value: read(found) as string, layer: found.layer };
+  };
+  const model = last((s) => s.env.ANTHROPIC_MODEL) ?? last((s) => s.model);
+  // Any file can forbid these modes.
+  const off = (key: string) => files.some((s) => s.permissions[key] === "disable");
+  const mode = last(({ layer, permissions: { defaultMode: value } }) => {
+    if (value !== "auto" && value !== "bypassPermissions") return value;
+    if (layer === "project" || layer === "local") return undefined;
+    return off(value === "auto" ? "disableAutoMode" : "disableBypassPermissionsMode")
+      ? undefined
+      : value;
+  });
+  const managedOnly = files.findLast((s) => s.managedRulesOnly !== undefined)?.managedRulesOnly;
+  const ruling = managedOnly === true ? files.filter((s) => s.layer === "managed") : files;
+  return {
+    settings: [
+      ...(model ? [{ name: "model", ...model }] : []),
+      ...(mode
+        ? [
+            {
+              name: "defaultMode",
+              ...mode,
+              ...(mode.value === "manual" ? { value: "default" } : {}),
+            },
+          ]
+        : []),
+    ],
+    rules: ruling.flatMap(({ permissions, layer }) =>
+      (["allow", "ask", "deny"] as const).flatMap((effect) =>
+        (asStringList(permissions[effect]) ?? []).map((rule) => ({
+          effect,
+          digest: ruleDigest(rule),
+          layer,
+        })),
+      ),
+    ),
+  };
 }
 
 export async function unrestrictedShell(

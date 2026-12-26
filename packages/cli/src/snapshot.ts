@@ -4,6 +4,7 @@ import { homeDirOf, launchDirOf } from "@daedalyze/adapter-kit";
 import {
   compareSnapshots,
   type Difference,
+  hideDefaults,
   hidePersonal,
   idParts,
   localCounter,
@@ -13,8 +14,12 @@ import {
   type Snapshot,
   type SnapshotComparison,
   type SnapshotComponent,
+  type SnapshotDefaults,
   SnapshotFileError,
+  type SnapshotRule,
+  type SnapshotSetting,
   snapshotComponents,
+  snapshotDefaults,
   snapshotText,
 } from "@daedalyze/engine";
 import { gitStates, readGit } from "@daedalyze/server";
@@ -91,13 +96,14 @@ async function takeSnapshot(
       }
     }),
   );
-  const [commit, states, vendors] = await Promise.all([
+  const [commit, states, vendors, defaults] = await Promise.all([
     readGit(repo.root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).then(
       (text) => text.trim(),
       () => null,
     ),
     gitStates(repo.root, texts),
     seenVersions(harness, store),
+    defaultsOf(harness),
   ]);
   return {
     root: repo.root,
@@ -114,8 +120,23 @@ async function takeSnapshot(
         .sort((a, b) => (a.file < b.file ? -1 : 1)),
       vendors,
       components,
+      defaults,
     },
   };
+}
+
+/** What a session of each vendor of the repository starts with. */
+async function defaultsOf({
+  parts,
+  repo,
+  layers,
+}: Harness): Promise<Record<string, SnapshotDefaults>> {
+  const found: Record<string, SnapshotDefaults> = {};
+  for (const { adapter, borrowed } of parts) {
+    const own = borrowed ? undefined : await adapter.sessionDefaults?.(repo, layers);
+    if (own) found[adapter.id] = snapshotDefaults(own);
+  }
+  return found;
 }
 
 // ---------- in words ----------
@@ -134,14 +155,29 @@ function listed(names: readonly string[], shown = 5): string {
   return `${names.slice(0, shown).join(", ")}${rest > 0 ? `, ${count(rest)} more` : ""}`;
 }
 
+/** `model`, `permissions, defaultMode`. */
+const settingName = (name: string): string => (name === "model" ? name : `permissions, ${name}`);
+
+/** `3 permission rules (2 allow, 1 deny; user, local)`. */
+function rulesText(rules: readonly SnapshotRule[]): string {
+  const effects = (["allow", "ask", "deny"] as const).flatMap((effect) => {
+    const n = rules.filter((rule) => rule.effect === effect).length;
+    return n > 0 ? [`${n} ${effect}`] : [];
+  });
+  const layers = [...new Set(rules.map((rule) => rule.layer))].sort();
+  return `${plural(rules.length, "permission rule")} (${effects.join(", ")}; ${layers.join(", ")})`;
+}
+
 const SIDE: Record<Side, string> = { here: "here", there: "in the file" };
 
 const loadText = (c: SnapshotComponent): string =>
   c.notLoaded
     ? `not loaded (${c.notLoaded})`
-    : c.load === "never"
-      ? "not part of the context"
-      : `loaded ${c.load}`;
+    : c.waiting
+      ? "waits for an approval"
+      : c.load === "never"
+        ? "not part of the context"
+        : `loaded ${c.load}`;
 
 const sizeText = (c: SnapshotComponent): string =>
   c.tokens === undefined ? "" : `, ~${count(c.tokens)} tokens`;
@@ -161,6 +197,18 @@ function differenceText(d: Difference, here: Snapshot, there: Snapshot): string 
       return d.here !== null
         ? `${what} is overridden here by ${by(d.here, here)}, not in the file`
         : `${what} is overridden in the file by ${by(d.there ?? "", there)}, not here`;
+    }
+    case "setting": {
+      const value = (s: SnapshotSetting | null) =>
+        s ? `${s.value ?? "a value that is not shown"} (${s.layer})` : "not set";
+      const [a, b] = [value(d.here), value(d.there)];
+      return a === b
+        ? `${vendorName(d.vendor)} ${settingName(d.name)}: another value, both not shown`
+        : `${vendorName(d.vendor)} ${settingName(d.name)}: ${a} here, ${b} in the file`;
+    }
+    case "rules": {
+      const has = d.side === "here" ? "in the file" : "here";
+      return `${vendorName(d.vendor)}: ${rulesText(d.rules)} only ${has}`;
     }
     case "version": {
       const seen = (s: Snapshot) => {
@@ -211,8 +259,21 @@ function notesOf(result: SnapshotComparison, here: Snapshot, there: Snapshot): s
     notes.push(
       `Left out: ${plural(result.idle, "component")} that only one side has and that ${result.idle === 1 ? "is" : "are"} not loaded there.`,
     );
+  const { old, unknown, partial } = result.defaults;
+  if (old.length > 0)
+    notes.push(
+      "The model and the permissions were not compared: an older Daedalyze made the file, so it has none. Make it again.",
+    );
+  if (unknown.length > 0)
+    notes.push(
+      `The model and the permissions of ${unknown.map(vendorName).join(" and ")} are not known.`,
+    );
+  if (partial.length > 0)
+    notes.push(
+      `${partial.map(vendorName).join(" and ")} may have more permission rules, in files that are not read.`,
+    );
   notes.push(
-    "Permissions and the model are not compared. A difference is no proof of why an agent acted otherwise.",
+    "What is chosen for one session, by an option or a variable, is in no file. A difference is no proof of why an agent acted otherwise.",
   );
   return notes;
 }
@@ -312,6 +373,13 @@ function snapshotView(snapshot: Snapshot): string {
         : `${vendorName(vendor)}: version unknown, no imported session names it`,
     ),
   ];
+  for (const [vendor, { settings, rules }] of Object.entries(snapshot.defaults ?? {})) {
+    const own = settings.map(
+      (s) => `${settingName(s.name)}: ${s.value ?? "a value that is not in the file"} (${s.layer})`,
+    );
+    if (rules.length > 0) own.push(`${rulesText(rules)}, as digests`);
+    if (own.length > 0) lines.push(`${vendorName(vendor)}, ${own.join("; ")}`);
+  }
   if (changed.length > 0) lines.push(`not as committed: ${changed.map((c) => c.file).join(", ")}`);
   lines.push(
     `${plural(components.length, "component")}, ${count(components.length - personal.length)} of the repository or the managed layer`,
@@ -332,7 +400,7 @@ function snapshotView(snapshot: Snapshot): string {
   lines.push(
     "",
     "The file has the ids, sizes and digests of the components, and what is above.",
-    "It has no texts, no values of settings or of environment variables, and no paths of this machine.",
+    "It has no texts, no rules, no paths of this machine, and of settings only the model and the permission mode.",
   );
   return `${lines.map(plainText).join("\n")}\n`;
 }
@@ -348,7 +416,10 @@ export function registerSnapshotCommand(root: Command, io: IO, onExit: (code: nu
   )
     .option("--out <file>", "write it to this file, once you confirm")
     .option("--yes", "write without asking")
-    .option("--hide-personal", "numbers in place of the names of your own components")
+    .option(
+      "--hide-personal",
+      "numbers in place of the names of your own components, and no values of your settings",
+    )
     .option("--store <file>", "session store with the versions of the vendor CLIs")
     .action(
       async (
@@ -367,7 +438,11 @@ export function registerSnapshotCommand(root: Command, io: IO, onExit: (code: nu
           options.store,
         );
         const snapshot = options.hidePersonal
-          ? { ...taken.snapshot, components: hidePersonal(taken.snapshot.components) }
+          ? {
+              ...taken.snapshot,
+              components: hidePersonal(taken.snapshot.components),
+              defaults: hideDefaults(taken.snapshot.defaults),
+            }
           : taken.snapshot;
         if (snapshot.components.length === 0)
           throw new UsageError("no harness found here, so there is nothing to compare");

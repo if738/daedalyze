@@ -341,8 +341,7 @@ Tests screen. Step 3 is done: the command ([SPEC](SPEC.md#dz-prove)). Real runs 
 
 **Problem.** `dz drift` finds what differs between vendors, but the user has to carry it over by hand.
 
-**State.** Done for skills, commands, instructions, rules and agents: `dz transfer` and the buttons of the Vendors screen. MCP servers and
-hooks are not carried over yet; D3 can write them now.
+**State.** Done: `dz transfer` and the buttons of the Vendors screen, since 2026-12-27 also for hooks and MCP servers.
 
 **Scope**
 
@@ -876,7 +875,8 @@ that by hand.
 
 - The user layer is read only with `--user`, as everywhere. Without it the output says that personal settings were not
   compared.
-- The file holds no texts, no values of settings and environment variables, and no absolute paths. Names of personal components
+- The file holds no texts, no values of settings and environment variables, and no absolute paths. (Since version 2 of the file it
+  has the model and the permission mode, and permission rules as digests.) Names of personal components
   are in it, because they are what one looks for; the command shows them before it writes, and `--hide-personal` replaces
   them with numbers.
 - `dz doctor` never starts a vendor CLI, and that stays so. The version comes from the newest imported session, with its

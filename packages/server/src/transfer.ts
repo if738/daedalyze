@@ -3,13 +3,14 @@ import {
   type HarnessAdapter,
   type IRPatchOp,
   isBinary,
+  isOutsideRepo,
   isSkillName,
   readOnce,
   readText,
   walk,
 } from "@daedalyze/adapter-kit";
 import { type DriftItem, nodeText, SourceReader } from "@daedalyze/engine";
-import type { IRNode } from "@daedalyze/ir";
+import type { HookNode, IRNode, McpServerNode } from "@daedalyze/ir";
 import { withPatch } from "./edit.ts";
 import { ADAPTERS, driftReport, type Harness, type HarnessOptions, loadHarness } from "./host.ts";
 import {
@@ -18,6 +19,7 @@ import {
   type TransferParams,
   type TransferPlan,
 } from "./protocol.ts";
+import { newRuns } from "./runs.ts";
 
 /**
  * A component of one vendor carried over to another, as a patch. Everything
@@ -125,15 +127,23 @@ async function plan(
   if (node.layer !== "project" && node.layer !== "local")
     refuse(`${what} is in the ${node.layer} layer; only what is in the repository is carried over`);
   if (!CARRIED.includes(node.kind)) refuse(`a ${node.kind} cannot be carried over yet`);
+  const isRun = node.kind === "hook" || node.kind === "mcpServer";
 
   const isSame = (n: IRNode) =>
     n.vendor === to &&
     n.kind === node.kind &&
     n.source.file === node.source.file &&
+    (!isRun || (n.name === node.name && !n.ext?.notLoaded) || isSameHook(n, node)) &&
     (n.kind !== "rule" || (node.kind === "rule" && n.text === node.text));
   if (all.some(isSame)) refuse(`${to} reads ${node.source.file} itself, so it needs no copy`);
   const pair = await pairOf(harness, id, to);
   if (pair?.status === "same") refuse(`${to} has the same already: ${otherSide(pair, id)}`);
+
+  const losses: TransferLoss[] = [];
+  const notes: string[] = [];
+  if (!harness.parts.some((p) => p.ir.vendors.includes(to)))
+    notes.push(`with this file ${to} counts as used here, with all it reads by itself`);
+  if (isRun) return carryRun(harness, node, target, pair, losses, notes, options);
 
   const reader = new SourceReader(harness.repo);
   const text = (
@@ -141,11 +151,8 @@ async function plan(
   ).trim();
   if (text === "") refuse(`${what} has no text`);
   const source = harness.parts.find((p) => p.ir.vendors.includes(node.vendor))?.adapter;
-  const losses = lossesOf(node, text, source, to);
-  const notes: string[] = [];
+  losses.push(...lossesOf(node, text, source, to));
   const twin = all.find((n) => n.id === otherSide(pair, id));
-  if (!harness.parts.some((p) => p.ir.vendors.includes(to)))
-    notes.push(`with this file ${to} counts as used here, with all it reads by itself`);
 
   const ops = twin
     ? await onto(harness, node, twin, text, losses, notes)
@@ -169,6 +176,108 @@ async function plan(
     notes,
     same: after.result.same,
   };
+}
+
+/** The same hook of a file that two vendors read, whatever each of them calls it. */
+const isSameHook = (a: IRNode, b: IRNode): boolean =>
+  a.kind === "hook" &&
+  b.kind === "hook" &&
+  a.rawEvent === b.rawEvent &&
+  a.matcher === b.matcher &&
+  a.handler.type === "command" &&
+  b.handler.type === "command" &&
+  a.handler.command === b.handler.command;
+
+/**
+ * A hook or an MCP server, which run code: only what the adapter of the source
+ * can say in shared words is carried over, under the rules of a new one
+ * (`runs.ts`). A server of the same name is replaced; a hook at the same point stays.
+ */
+async function carryRun(
+  harness: Harness,
+  node: HookNode | McpServerNode,
+  target: HarnessAdapter,
+  pair: DriftItem | undefined,
+  losses: TransferLoss[],
+  notes: string[],
+  options: HarnessOptions,
+): Promise<TransferPlan> {
+  const to = target.id;
+  const what = `${node.kind} ${node.name}`;
+  if (isOutsideRepo(node.source.file))
+    refuse(
+      `${what} is kept in your home directory; only what is in the repository is carried over`,
+    );
+  // One in a file that is passed over for another is still wanted: the user is just moving them.
+  if (node.ext?.notLoaded !== undefined && node.ext.notLoaded !== "shadowed")
+    refuse(`${node.vendor} does not run ${what} (${node.ext.notLoaded}), and a copy would run`);
+  const source = harness.parts.find((p) => p.ir.vendors.includes(node.vendor))?.adapter;
+  const shared = source?.asRun?.(node) ?? {
+    cannot: `that is not worked out for ${node.vendor} yet`,
+  };
+  if ("cannot" in shared) return refuse(`${what} cannot be carried over: ${shared.cannot}`);
+  for (const { what: lost, reason } of shared.left)
+    losses.push({ what: lost, reason: reason ?? `a field of ${node.vendor}; it is left out` });
+
+  const ops: IRPatchOp[] = [{ op: "create", vendor: to, layer: "project", ...shared.run }];
+  const old = nodesOf(harness).find(
+    (n): n is McpServerNode =>
+      n.kind === "mcpServer" &&
+      node.kind === "mcpServer" &&
+      n.vendor === to &&
+      n.name === node.name &&
+      n.layer === "project",
+  );
+  if (old) {
+    ops.unshift({ op: "remove", id: old.id });
+    notes.push(`${old.source.file} has another server of this name: it is replaced`);
+    const own = target.asRun?.(old);
+    for (const { what: lost } of own && "left" in own ? own.left : [])
+      losses.push({ what: `${lost} of ${to}`, reason: "the server there is replaced as a whole" });
+  }
+  if (node.kind === "hook") {
+    const twin = nodesOf(harness).find((n) => n.id === otherSide(pair, node.id));
+    if (twin?.kind === "hook")
+      notes.push(
+        `${twin.source.file} has another hook at the same point, which stays: both run (${twin.handler.type === "command" ? twin.handler.command : twin.name})`,
+      );
+    notes.push(
+      `what a hook is told and what its answer means is up to ${to}: try the command once there`,
+    );
+  }
+  if (node.layer === "local")
+    notes.push(`it is in your own settings; for ${to} it goes into a file everyone gets`);
+
+  const after = await withPatch(harness, options, { ops }, async (changed) => {
+    const item = await pairOf(changed, node.id, to);
+    const made = nodesOf(changed).find((n) => n.id === otherSide(item, node.id));
+    const run = newRuns(harness, changed, ops).find((r) => r.nodeId === made?.id);
+    return { same: item?.status === "same", made, run, gone: noLonger(harness, changed) };
+  });
+  if ("refused" in after) return refuse(after.refused.map((r) => r.reason).join("; "));
+  const { same, made, run, gone } = after.result;
+  if (made?.ext?.notLoaded !== undefined)
+    losses.push({
+      what: "loading",
+      reason: `${to} does not run it in a session started here (${made.ext.notLoaded})`,
+    });
+  else for (const reason of run?.warnings ?? []) losses.push({ what: "matcher", reason });
+  for (const n of gone)
+    if (n.id !== old?.id)
+      losses.push({
+        what: `${n.kind} ${n.name} of ${n.vendor}`,
+        reason: `${n.vendor} no longer loads it: the new file takes the place of ${n.source.file}`,
+      });
+  return { patch: { ops }, ...(old ? { replaces: old.id } : {}), losses, notes, same };
+}
+
+/** What was loaded before a change and is not any more, though its file is still there. */
+function noLonger(before: Harness, after: Harness): IRNode[] {
+  const keyOf = (n: IRNode) => JSON.stringify([n.vendor, n.kind, n.name]);
+  const loaded = (harness: Harness) => nodesOf(harness).filter((n) => !n.ext?.notLoaded);
+  const still = new Set(loaded(after).map(keyOf));
+  const there = new Set(nodesOf(after).map(keyOf));
+  return loaded(before).filter((n) => there.has(keyOf(n)) && !still.has(keyOf(n)));
 }
 
 /** What only the vendor of the source understands. */

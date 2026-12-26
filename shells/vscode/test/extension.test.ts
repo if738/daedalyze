@@ -295,8 +295,8 @@ writeFileSync(
 );
 const saved = { ...process.env };
 
-// A busy macOS machine of CI took over 30 s to start the server from its sources.
-const until = async (check: () => boolean, ms = 75_000) => {
+// A runner of CI that is busy takes longer than any computer of a person.
+const until = async (check: () => boolean, ms = process.env.CI ? 60_000 : 30_000) => {
   const end = Date.now() + ms;
   while (!check()) {
     if (Date.now() > end) throw new Error("timed out");
@@ -443,7 +443,7 @@ describe("extension", () => {
 
     await deactivate();
     for (const disposable of ctx.subscriptions) disposable.dispose();
-  }, 180_000);
+  }, 90_000);
 
   it("stops on a broken config.yaml with its reason and restarts when the file is fixed", async () => {
     const folder = join(tmp, "broken");
@@ -488,7 +488,7 @@ describe("extension", () => {
       for (const disposable of ctx.subscriptions) disposable.dispose();
       state.folders = [{ uri: fake.Uri.file(repo), name: "repo", index: 0 }];
     }
-  }, 180_000);
+  }, 90_000);
 
   it("imports new sessions on opening only for a folder where the user agreed", async () => {
     const { state } = fake;
@@ -573,7 +573,7 @@ describe("extension", () => {
       state.answer = undefined;
       state.folders = [{ uri: fake.Uri.file(repo), name: "repo", index: 0 }];
     }
-  }, 180_000);
+  }, 120_000);
 
   it("opens user-layer files only while the user layer is on", async () => {
     // HOME and USERPROFILE point at the temp directory (beforeAll).
@@ -608,5 +608,5 @@ describe("extension", () => {
       await deactivate();
       for (const disposable of ctx.subscriptions) disposable.dispose();
     }
-  }, 120_000);
+  }, 60_000);
 });

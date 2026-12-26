@@ -15,6 +15,21 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   the header of a skill or an agent.
 - `security/unrestricted-shell` also warns about a skill or command of Claude Code whose `allowed-tools` names the whole `Bash` or `PowerShell`.
   Claude Code applies the field in `-p` even in a folder nobody has trusted.
+- Claude Code: `allowedMcpServers`, `deniedMcpServers` and `allowManagedMcpServersOnly` count. A server they keep out is shown as not loaded, with
+  the reason, and its tools are no longer in the budget.
+- The policy checks the permissions of Codex: `allow` rules in `.codex/rules/`, and a sandbox that is switched off. For what cannot be said, also for
+  Copilot CLI, `policy/not-checked` gives the reason.
+- `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `COPILOT_HOME` count everywhere: with `--user`, for session logs, on the Live screen and when an IDE opens
+  a file. Before, only the sessions of Claude Code followed. Paths are still shown as `~/.codex/...`, `--home` goes first, and `dz doctor` says
+  which directory is read and why.
+- Codex runs a hook only after you have reviewed it with `/hooks`. With `--user`, `dz lint` names the hooks that wait for that, or have changed since
+  (`sources/hook-not-approved`). In JSON each hook has `ext.approval`; without `--user` it is `unknown`.
+- `dz transfer` and **Copy to** on the Vendors screen carry hooks and MCP servers over between Claude Code, Codex and Copilot CLI. What will run
+  comes first, what is lost is named, and a server with a secret in its settings is refused.
+- `dz drift` leaves out an MCP server of Copilot CLI in a file that is passed over for another one with the same server.
+- `dz snapshot` and `dz doctor --against` compare the model, the permission mode and the permission rules of Claude Code, Codex and Copilot CLI,
+  and whether a Codex hook waits for your approval. Rules are in the file only as digests. `--hide-personal` leaves out the values of your
+  settings too. Files of older versions are still read, and the output says what they lack; an older Daedalyze refuses a new file.
 - The README shows `dz run --base`: whether a change of the harness made the work better or worse.
 
 ## 0.4.1 (2026-12-26)

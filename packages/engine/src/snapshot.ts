@@ -1,5 +1,10 @@
-import { isOutsideRepo, type RepoRef } from "@daedalyze/adapter-kit";
-import type { HarnessIR, IRNode, LoadMode } from "@daedalyze/ir";
+import {
+  isOutsideRepo,
+  type RepoRef,
+  type RuleEffect,
+  type SessionDefaults,
+} from "@daedalyze/adapter-kit";
+import type { HarnessIR, IRNode, Layer, LoadMode } from "@daedalyze/ir";
 import { z } from "zod";
 import { nodeText, SourceReader } from "./content.ts";
 import { digest, lf } from "./digest.ts";
@@ -14,7 +19,7 @@ import type { TokenCounter } from "./tokens.ts";
 
 export const SNAPSHOT_FORMAT = "daedalyze-snapshot";
 /** A file of a newer version is refused: its digests may be of something else. */
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 
 export interface SnapshotComponent {
   /** That of the IR; with a number for a name when personal names are hidden. */
@@ -36,6 +41,31 @@ export interface SnapshotComponent {
   /** Why it is not in the session although its file is there: `disabled`, `overridden`. */
   notLoaded?: string;
   overriddenBy?: string;
+  /** A hook that does not run before the user has reviewed it. */
+  waiting?: true;
+}
+
+/** The model, the permission mode and the like that a session starts with. */
+export interface SnapshotSetting {
+  name: string;
+  layer: Layer;
+  /** Digest of the value. */
+  digest: string;
+  /** Only a plain word such as `opus`, and not for a personal one whose names are hidden. */
+  value?: string;
+}
+
+export interface SnapshotRule {
+  effect: RuleEffect;
+  layer: Layer;
+  digest: string;
+}
+
+export interface SnapshotDefaults {
+  settings: SnapshotSetting[];
+  rules: SnapshotRule[];
+  /** There may be more rules, in a file that is not read. */
+  partial?: true;
 }
 
 /** The version a vendor CLI had in the newest session that was imported here. */
@@ -67,6 +97,8 @@ export interface Snapshot {
   /** Vendors the repository is set up for; `null`: no imported session tells the version. */
   vendors: Record<string, SeenVersion | null>;
   components: SnapshotComponent[];
+  /** By vendor, where it tells. Absent in a file of version 1. */
+  defaults?: Record<string, SnapshotDefaults>;
 }
 
 // ---------- making one ----------
@@ -105,8 +137,15 @@ export function settingsOf(node: IRNode, clean: (text: string) => string): strin
   return digest(JSON.stringify(canonical(settings, clean)));
 }
 
-/** Writes `.` and `~` for the repository and the home directory, however they are spelled. */
-export function withoutPlaces(root: string, home: string): (text: string) => string {
+/**
+ * Writes `.` and `~` for the repository and the home directory, however they are spelled, and
+ * the usual path in the home for a directory a vendor keeps elsewhere.
+ */
+export function withoutPlaces(
+  root: string,
+  home: string,
+  moved: RepoRef["movedHome"] = {},
+): (text: string) => string {
   const spelled = (dir: string) => {
     const parts = dir.split(/[\\/]+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     return parts.join("[\\\\/]+").replace(/(?:\[\\\\\/\]\+)+$/, "");
@@ -121,9 +160,45 @@ export function withoutPlaces(root: string, home: string): (text: string) => str
     return (text) => text.replace(re, sign);
   };
   // The repository is often below the home directory, so it goes first.
-  const [first, second] = [place(root, "."), place(home, "~")];
-  return (text) => second(first(text));
+  const places = [
+    place(root, "."),
+    // The longest first: one of them may be in another.
+    ...Object.entries(moved)
+      .sort(([, a], [, b]) => b.path.length - a.path.length)
+      .map(([name, { path }]) => place(path, `~/${name}`)),
+    place(home, "~"),
+  ];
+  return (text) => places.reduce((out, clean) => clean(out), text);
 }
+
+/** Values of `ext.approval` with which a hook does not run. */
+const WAITING = new Set<unknown>(["missing", "changed"]);
+
+/** `opus`, `claude-opus-5-5[1m]`, `:workspace`. An address or an ARN may name an account. */
+const PLAIN = /^(?!arn:)[\w.:-]{1,60}(?:\[\w{1,10}\])?$/;
+
+/** The defaults of a vendor as a snapshot has them: no text of a rule, a value only where it is plain. */
+export function snapshotDefaults({ settings, rules, partial }: SessionDefaults): SnapshotDefaults {
+  return {
+    settings: settings.map(({ name, value, layer }) => ({
+      name,
+      layer,
+      digest: digest(value),
+      ...(PLAIN.test(value) && !secretShape(value) ? { value } : {}),
+    })),
+    rules: rules
+      .map(({ effect, layer, digest: of }) => ({
+        effect,
+        layer,
+        digest: of.replace(/^sha256:/, ""),
+      }))
+      .sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)),
+    ...(partial ? { partial } : {}),
+  };
+}
+
+/** Of the user alone, not of the repository or the organization. */
+export const isPersonalLayer = (layer: Layer): boolean => layer === "user" || layer === "local";
 
 /**
  * The components of a harness as a snapshot has them, and a digest of what is
@@ -136,7 +211,7 @@ export async function snapshotComponents(
   counter: TokenCounter,
 ): Promise<{ components: SnapshotComponent[]; files: Map<string, string> }> {
   const reader = new SourceReader(repo);
-  const clean = withoutPlaces(repo.root, home);
+  const clean = withoutPlaces(repo.root, home, repo.movedHome);
   const instructions = new Set(
     ir.nodes.filter((n) => n.kind === "instruction").map((n) => `${n.vendor}\0${n.source.file}`),
   );
@@ -170,6 +245,7 @@ export async function snapshotComponents(
         ...(node.kind === "plugin" && node.version ? { version: node.version } : {}),
         ...(typeof notLoaded === "string" ? { notLoaded } : {}),
         ...(typeof overriddenBy === "string" ? { overriddenBy: clean(overriddenBy) } : {}),
+        ...(WAITING.has(node.ext?.approval) ? { waiting: true } : {}),
       };
     }),
   );
@@ -217,11 +293,28 @@ export function hidePersonal(components: readonly SnapshotComponent[]): Snapshot
     .sort(byId);
 }
 
+/** Leaves out the values of personal settings; their digests stay, so that a difference is still seen. */
+export const hideDefaults = (
+  defaults: Record<string, SnapshotDefaults> = {},
+): Record<string, SnapshotDefaults> =>
+  Object.fromEntries(
+    Object.entries(defaults).map(([vendor, own]) => [
+      vendor,
+      {
+        ...own,
+        settings: own.settings.map(({ value, ...rest }) =>
+          value === undefined || isPersonalLayer(rest.layer) ? rest : { ...rest, value },
+        ),
+      },
+    ]),
+  );
+
 // ---------- the file ----------
 
 const Text = z.string().min(1).max(1000);
 const Digest = z.string().regex(/^[0-9a-f]{16}$/);
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const LayerName = z.enum(["managed", "user", "project", "local", "plugin"]);
 const File = z.object({
   createdAt: z.iso.datetime(),
   tool: Text,
@@ -254,9 +347,30 @@ const File = z.object({
         version: Text.optional(),
         notLoaded: Text.optional(),
         overriddenBy: Text.optional(),
+        waiting: z.literal(true).optional(),
       }),
     )
     .max(20_000),
+  defaults: z
+    .record(
+      Text,
+      z.object({
+        settings: z
+          .array(z.object({ name: Text, layer: LayerName, digest: Digest, value: Text.optional() }))
+          .max(100),
+        rules: z
+          .array(
+            z.object({
+              effect: z.enum(["allow", "ask", "deny"]),
+              layer: LayerName,
+              digest: Digest,
+            }),
+          )
+          .max(20_000),
+        partial: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
 });
 
 /** The message says what is wrong with the file, without its name. */
@@ -276,7 +390,8 @@ export function parseSnapshot(text: string): Snapshot {
       `a newer Daedalyze wrote it (format ${version}, this one reads ${SNAPSHOT_VERSION}): update Daedalyze`,
     );
   const parsed = File.safeParse(data);
-  if (!parsed.success || version !== SNAPSHOT_VERSION) {
+  // Version 1 had no defaults; the rest is the same.
+  if (!parsed.success || (version !== 1 && version !== SNAPSHOT_VERSION)) {
     const issue = parsed.error?.issues[0];
     throw new SnapshotFileError(
       `it is damaged${issue ? `: ${issue.path.join(".")} ${issue.message}` : ""}`,
@@ -306,6 +421,16 @@ export type Difference =
       /** The names of personal components are hidden on this side. */
       hidden?: true;
     }
+  /** The model or the permission mode; `null`: it is not set. */
+  | {
+      kind: "setting";
+      vendor: string;
+      name: string;
+      here: SnapshotSetting | null;
+      there: SnapshotSetting | null;
+    }
+  /** Permission rules that `side` does not have. */
+  | { kind: "rules"; side: Side; vendor: string; rules: SnapshotRule[] }
   /** `of`: `daedalyze` or a vendor. */
   | { kind: "version"; of: string; here: string; there: string }
   /** `side` does not have it. */
@@ -319,7 +444,7 @@ export type Difference =
     };
 
 export interface SnapshotComparison {
-  /** The most telling first: commit, changes, overrides, versions, missing, different. */
+  /** The most telling first: commit, changes, overrides, model and permissions, versions, missing, different. */
   differences: Difference[];
   /** Personal and managed settings were compared: both sides read them. */
   user: boolean;
@@ -327,6 +452,15 @@ export interface SnapshotComparison {
   unknownVersions: { vendor: string; sides: Side[] }[];
   /** Components one side has and does not load, so that they make no difference. */
   idle: number;
+  /** Why the model and the permissions of some vendor were not compared as a whole. */
+  defaults: {
+    /** One side is a file of version 1, which has none. */
+    old: Side[];
+    /** Vendors that both sides have and nothing is known of. */
+    unknown: string[];
+    /** Vendors with rules in files that are not read. */
+    partial: string[];
+  };
   /** They have no component of the repository in common: probably two repositories. */
   strangers: boolean;
 }
@@ -371,6 +505,45 @@ function pairUp(
     (a, b) => !a.hidden && !b.hidden,
   );
   return { pairs, here: left, there: right };
+}
+
+/** Differences in what a session starts with. */
+function compareDefaults(
+  here: Snapshot,
+  there: Snapshot,
+  user: boolean,
+): { differences: Difference[]; notes: SnapshotComparison["defaults"] } {
+  const [left, right] = [here.defaults, there.defaults];
+  const notes: SnapshotComparison["defaults"] = { old: [], unknown: [], partial: [] };
+  if (!left) notes.old.push("here");
+  if (!right) notes.old.push("there");
+  if (!left || !right) return { differences: [], notes };
+  // The other side did not look there.
+  const isRead = (layer: Layer) => user || (layer !== "user" && layer !== "managed");
+  const differences: Difference[] = [];
+  for (const vendor of Object.keys(here.vendors).filter((v) => v in there.vendors)) {
+    const [a, b] = [left[vendor], right[vendor]];
+    if (!a || !b) {
+      notes.unknown.push(vendor);
+      continue;
+    }
+    if (a.partial || b.partial) notes.partial.push(vendor);
+    for (const name of new Set([...a.settings, ...b.settings].map((s) => s.name))) {
+      const [x, y] = [a, b].map((of) => of.settings.find((s) => s.name === name) ?? null);
+      if (x?.digest === y?.digest || [x, y].some((s) => s && !isRead(s.layer))) continue;
+      differences.push({ kind: "setting", vendor, name, here: x ?? null, there: y ?? null });
+    }
+    const keyOf = (rule: SnapshotRule) => `${rule.effect} ${rule.digest}`;
+    for (const [side, own, other] of [
+      ["there", a, b],
+      ["here", b, a],
+    ] as const) {
+      const known = new Set(other.rules.map(keyOf));
+      const rules = own.rules.filter((rule) => isRead(rule.layer) && !known.has(keyOf(rule)));
+      if (rules.length > 0) differences.push({ kind: "rules", side, vendor, rules });
+    }
+  }
+  return { differences, notes };
 }
 
 export function compareSnapshots(here: Snapshot, there: Snapshot): SnapshotComparison {
@@ -420,7 +593,10 @@ export function compareSnapshots(here: Snapshot, there: Snapshot): SnapshotCompa
       });
       for (const c of [strong, strongThere]) if (c) explained.add(c);
     }
-    const loads = (c: SnapshotComponent) => `${c.load} ${c.notLoaded ?? ""}`;
+    // Only the user's config tells whether a hook waits, and a file of version 1 does not.
+    const waits = user && here.defaults && there.defaults;
+    const loads = (c: SnapshotComponent) =>
+      `${c.load} ${c.notLoaded ?? ""} ${waits && c.waiting ? "waiting" : ""}`;
     const what = [
       ...(a.version !== b.version ? (["version"] as const) : []),
       ...(a.text !== b.text ? (["text"] as const) : []),
@@ -431,7 +607,8 @@ export function compareSnapshots(here: Snapshot, there: Snapshot): SnapshotCompa
     if (what.length > 0 && !(a.notLoaded && b.notLoaded))
       different.push({ kind: "different", id: a.id, what, here: a, there: b });
   }
-  differences.push(...overrides);
+  const defaults = compareDefaults(here, there, user);
+  differences.push(...overrides, ...defaults.differences);
 
   if (here.tool !== there.tool)
     differences.push({ kind: "version", of: "daedalyze", here: here.tool, there: there.tool });
@@ -463,5 +640,12 @@ export function compareSnapshots(here: Snapshot, there: Snapshot): SnapshotCompa
     own(here).length > 0 &&
     own(there).length > 0 &&
     !pairs.some(([a]) => !a.personal && !a.outside);
-  return { differences: [...differences, ...different], user, unknownVersions, idle, strangers };
+  return {
+    differences: [...differences, ...different],
+    user,
+    unknownVersions,
+    idle,
+    defaults: defaults.notes,
+    strangers,
+  };
 }

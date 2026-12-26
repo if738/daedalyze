@@ -1,5 +1,10 @@
-import type { Place } from "@daedalyze/adapter-kit";
-import { asStringList } from "@daedalyze/adapter-kit";
+import {
+  asStringList,
+  type Place,
+  type RuleEffect,
+  ruleDigest,
+  type SessionDefaults,
+} from "@daedalyze/adapter-kit";
 import type { Layer } from "@daedalyze/ir";
 import { type Json, jsonOf, type Source } from "./common.ts";
 
@@ -34,6 +39,40 @@ export interface Settings {
   off(key: OffList): string[];
   repo(key: RepoList): string[];
   user(key: UserList): string[];
+}
+
+const FROM_REPOSITORY = new Set([
+  ".github/copilot/settings.json",
+  ".github/copilot/settings.local.json",
+]);
+
+/**
+ * What a session starts with (`copilot config --repo` of 1.0.129 names what a
+ * repository may set: the model and `deniedUrls`, no mode and no permission).
+ * What a person has approved is in `permissions-config.json`, which stays closed.
+ */
+export function defaultsOf({ files }: Settings): SessionDefaults {
+  const own = files.filter(
+    ({ file, layer }) => (layer !== "project" && layer !== "local") || FROM_REPOSITORY.has(file),
+  );
+  const user = own.filter(({ layer }) => layer === "user");
+  const setting = (name: string, from: readonly SettingsFile[]) => {
+    const found = from.findLast(({ data }) => typeof data[name] === "string");
+    return found ? [{ name, value: found.data[name] as string, layer: found.layer }] : [];
+  };
+  const urls = (key: string, effect: RuleEffect, from: readonly SettingsFile[]) =>
+    from.flatMap(({ data, layer }) =>
+      (asStringList(data[key]) ?? []).map((url) => ({ effect, digest: ruleDigest(url), layer })),
+    );
+  return {
+    settings: [
+      ...setting("model", own),
+      ...setting("defaultPermissionMode", user),
+      ...setting("defaultMode", user),
+    ],
+    rules: [...urls("allowedUrls", "allow", user), ...urls("deniedUrls", "deny", own)],
+    partial: true,
+  };
 }
 
 /**

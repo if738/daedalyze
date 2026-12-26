@@ -215,16 +215,22 @@ const side = (node: IRNode): DriftSide => ({
 });
 
 /**
- * What another component of the same vendor stands for: overridden, or with a
- * text that is loaded from another file. The other one is compared.
+ * What another component of the same vendor stands for: overridden, with a text
+ * that is loaded from another file, or in a file that is passed over for one
+ * that has it too. The other one is compared.
  */
 function replacedIn(ir: HarnessIR, named: ReadonlySet<string>): Set<string> {
+  const nameOf = (n: IRNode) => `${n.vendor} ${n.kind} ${n.name}`;
+  const loaded = new Set(ir.nodes.filter((n) => !n.ext?.notLoaded).map(nameOf));
   const ids = new Set(
-    ir.nodes.flatMap(({ id, ext }) =>
-      (ext?.notLoaded === "overridden" || ext?.notLoaded === "same-text") && !named.has(id)
-        ? [id]
-        : [],
-    ),
+    ir.nodes.flatMap((node) => {
+      const why = node.ext?.notLoaded;
+      const stoodFor =
+        why === "overridden" ||
+        why === "same-text" ||
+        (why === "shadowed" && loaded.has(nameOf(node)));
+      return stoodFor && !named.has(node.id) ? [node.id] : [];
+    }),
   );
   for (const { type, from, to } of ir.edges)
     if (type === "contains" && ids.has(from) && !named.has(to)) ids.add(to);
