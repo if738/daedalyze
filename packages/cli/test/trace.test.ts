@@ -278,3 +278,29 @@ describe("daedalyze dataset mine and accept", () => {
     expect(again).toMatchObject({ file: null, proposals: [], skipped: { existing: 1 } });
   });
 });
+
+describe("daedalyze trace export", () => {
+  it("writes a session as OTLP, the same each time, and over nothing else", async () => {
+    const file = join(tmp, "out", "s1.json");
+    const write = (out: string) =>
+      daedalyze("trace", "export", "S1", repo, "--store", store, "--out", out);
+    const first = await write(file);
+    expect(first).toMatchObject({ code: EXIT.ok, stdout: "" });
+    expect(first.stderr).toContain("claude-code session S1");
+    const text = readFileSync(file, "utf8");
+    expect(text.split("\n")).toHaveLength(2);
+    expect(JSON.parse(text).resourceSpans).toHaveLength(1);
+    for (const part of [posixRepo, "SKILL.md", "node "]) expect(text).not.toContain(part);
+    expect((await write(file)).code).toBe(EXIT.ok);
+    expect(readFileSync(file, "utf8")).toBe(text);
+    expect((await write("-")).stdout).toBe(text);
+
+    const other = join(tmp, "notes.json");
+    writeFileSync(other, "{}");
+    expect(await write(other)).toMatchObject({
+      code: EXIT.config,
+      stderr: expect.stringContaining("is another file already"),
+    });
+    expect(readFileSync(other, "utf8")).toBe("{}");
+  });
+});

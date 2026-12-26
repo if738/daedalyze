@@ -27,6 +27,8 @@
   components, sessions, uses, days, and a random id that is kept in `usage-ids.json` in the user data directory. It has no prompts, commands or session
   ids, and no name of you or the machine; your own components are left out. It still describes the work of one person, so commit only the
   file of `dz usage merge`, which has no ids. Nothing is sent: you pass the file on yourself.
+- `dz trace export --out` writes one imported session for other tools: times, sizes, tokens, and the names of models, tools, agents, skills and MCP
+  servers. It has no texts, commands, error messages or paths. Nothing is sent: what a tool does with the file you load into it is up to that tool.
 - `dz snapshot --out` writes what your machine loads in a repository, for `dz doctor --against` on the machine of a colleague: names, sizes and
   digests of the components, versions, the operating system, the commit and the names of harness files you changed. It has no texts,
   no environment variables and no paths of your machine. Of the settings it has the model and the permission mode, and permission rules only as

@@ -49,6 +49,7 @@ dz edit [path] --patch patch.json                           # several operations
 dz trace import [path]       # import Claude Code, Codex and Copilot CLI session logs of the repository
 dz trace list [path]         # imported sessions by name; pinned first, then newest first
 dz trace show <id> [path]    # timeline of one session, then what in it is worth a second look
+dz trace export <id> [path] --out s.json   # the session as OpenTelemetry spans, for other tools; a file, nothing is sent
 dz coverage [path]           # which components the sessions used; unknown components
 dz trends [path]             # sessions week by week, and the commits that changed the harness
 dz trends --commit <ref>     # the sessions before and after a commit
@@ -460,6 +461,20 @@ logs, the CLI that answers model calls, Docker with the sandbox image, and the c
 - `--store` and `--run-store` name other files to check.
 - For each vendor it says where the files of the user are read from, and why: the usual directory, `--home`, or the variable of the vendor
   (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`). A variable that names no directory is a warning.
+
+### A session in other tools
+
+`dz trace export <id> --out session.json` writes an imported session as OpenTelemetry traces (OTLP in JSON), which tools for traces can
+read. Nothing is sent: you load the file yourself.
+
+- The session is one trace. Agents, model calls and tool calls are spans; a subagent is below the call that started it. Prompts, hooks,
+  compactions and errors are events on the span they belong to.
+- Names follow the GenAI semantic conventions of OpenTelemetry, release 0.1.0. What they have no name for starts with `daedalyze.`.
+- The file has no texts, commands, messages or paths. It has the names of models, tools, agents, skills and MCP servers, sizes and tokens.
+- What the log does not tell is not filled in. Claude Code and Codex do not log how long a model call took, so such a span has no length, and no log
+  names the provider. A call without a result has `daedalyze.tool.unfinished`.
+- The same session gives the same ids, so a second export does not become a second trace where the tool goes by ids.
+- `--out -` writes to standard output. Only an earlier export is written over.
 
 ### Compare two machines
 

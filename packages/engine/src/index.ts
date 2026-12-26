@@ -7,6 +7,13 @@ export * from "./graph.ts";
 export { type HandOff, handOffsIn, type NewStep, withHandOff, withoutHandOff } from "./handoff.ts";
 export * from "./lint.ts";
 export { serverSubjects, unpinnedPackages } from "./mcp.ts";
+export {
+  GEN_AI_CONVENTIONS,
+  type OtlpSpan,
+  type OtlpTraces,
+  otlpText,
+  otlpTraces,
+} from "./otlp.ts";
 export * from "./overview.ts";
 export {
   type LintException,

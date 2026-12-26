@@ -83,7 +83,7 @@ The README promises six things. Every one needs a command that does it.
 | Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                                            | Rest of canvas |
 | Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `trends`, `report`, `overview` | —              |
 | Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests                         | —              |
-| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine                             | Export to OTLP |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine                             | —              |
 | Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                                           | —              |
 | Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                                         | —              |
 
