@@ -58,13 +58,27 @@ export interface TitledSession {
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** `Dec 2, 10:00` in local time; `—` without a time. */
+/** Today, for the dates that need no year; the tests stop it. */
+export const clock = { now: () => Date.now() };
+/** For so long a day and a month name one day only. */
+const YEAR_AFTER_MS = 330 * 86_400_000;
+
+/** `Dec 2` in local time, `Dec 2, 2024` of a day long ago; `—` without a time. */
+export function shortDay(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const old = clock.now() - d.getTime() > YEAR_AFTER_MS;
+  return `${months[d.getMonth()]} ${d.getDate()}${old ? `, ${d.getFullYear()}` : ""}`;
+}
+
+/** `Dec 2, 10:00` in local time, with the year as `shortDay`; `—` without a time. */
 export function shortDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const pad = (v: number) => String(v).padStart(2, "0");
-  return `${months[d.getMonth()]} ${d.getDate()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${shortDay(iso)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** The name a session has without an own one: from its files, tools and times, else its facts. */

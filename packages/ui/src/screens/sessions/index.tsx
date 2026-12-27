@@ -17,6 +17,7 @@ import {
   sessionName,
   sessionTitle,
   shortDateTime,
+  shortDay,
   vendorLabel,
 } from "../../labels.ts";
 import { LabelError, labelKey, useLabel, useNaming } from "../../shell/SessionName.tsx";
@@ -34,6 +35,7 @@ import {
   Segmented,
 } from "../../ui/index.ts";
 import { PlaceLink } from "../../ui/PlaceLink.tsx";
+import { useViewOf } from "../../view.ts";
 import { ContextSpark } from "./ContextSpark.tsx";
 import {
   badgesOf,
@@ -51,8 +53,6 @@ import { sessionKey, useSessionPages, useSessionsList } from "./state.ts";
 import "./sessions.css";
 
 const ROW_HEIGHT = 74;
-
-const day = (iso: string) => shortDateTime(iso).replace(/,.*$/, "");
 
 /**
  * The kind of the component a logged skill name stands for, per vendor: the
@@ -240,6 +240,20 @@ function ImportAction() {
 
 export function SessionsScreen() {
   const { vendor, outcome, sort, set } = useSessionsList();
+  useViewOf(
+    {
+      vendor,
+      outcome: outcome === "all" ? undefined : outcome,
+      sort: sort === "newest" ? undefined : sort,
+    },
+    (said) =>
+      set({
+        vendor: said.vendor,
+        outcome:
+          said.outcome && said.outcome in OUTCOME_LABEL ? (said.outcome as OutcomeFilter) : "all",
+        sort: said.sort === "peak" ? "peak" : "newest",
+      }),
+  );
   const pages = useSessionPages({ vendor, outcome, sort, pinnedFirst: true });
   const loaded = useMemo(() => pages.data?.pages.flatMap((p) => p.sessions) ?? [], [pages.data]);
   const total = pages.data?.pages[0]?.total ?? 0;
@@ -372,7 +386,7 @@ export function SessionsScreen() {
     }
   };
 
-  const range = rangeText(loaded, day);
+  const range = rangeText(loaded, shortDay);
   const chart =
     "The line is the main agent's context per model call, on one log scale for every row; a dashed upright marks a compaction. Open a row to see what the session did.";
   const loadedNote = partial ? ` (${formatNumber(loaded.length)} loaded)` : "";

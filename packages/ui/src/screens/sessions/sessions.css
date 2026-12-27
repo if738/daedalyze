@@ -205,6 +205,9 @@
   color: var(--dz-fg-2);
   white-space: nowrap;
 }
+.sx-skill > :first-child {
+  flex: none;
+}
 .sx-skill > i {
   flex: none;
   width: 9px;
@@ -290,5 +293,9 @@
   }
   .sx-hint {
     display: none;
+  }
+  /* The names differ at their end, so there it is not cut. */
+  .sx-name {
+    -webkit-line-clamp: 4;
   }
 }

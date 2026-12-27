@@ -272,3 +272,7 @@
     margin-left: 0;
   }
 }
+/* The weeks of the span chosen before, until those of the new one are here. */
+.tr-data[aria-busy="true"] {
+  opacity: 0.55;
+}

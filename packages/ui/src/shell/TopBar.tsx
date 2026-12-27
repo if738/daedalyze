@@ -133,9 +133,19 @@ function ActivityStatus() {
         );
       } else if (activity.status === "success") content = "Reloaded the harness files";
     } else if (activity.status === "pending") {
-      content = progress
-        ? `Importing ${progress.vendor} logs… ${progress.done} / ${progress.total}`
-        : "Importing logs…";
+      // Said once for each vendor, not with every session.
+      content = (
+        <>
+          <span className="sr-only">
+            {progress ? `Importing ${progress.vendor} logs` : "Importing logs"}
+          </span>
+          <span aria-hidden="true">
+            {progress
+              ? `Importing ${progress.vendor} logs… ${progress.done} / ${progress.total}`
+              : "Importing logs…"}
+          </span>
+        </>
+      );
     } else if (activity.status === "error") {
       tone = "error";
       content = (

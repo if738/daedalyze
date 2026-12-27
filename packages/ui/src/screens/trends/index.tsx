@@ -22,6 +22,7 @@ import {
   SectionHeader,
   Segmented,
 } from "../../ui/index.ts";
+import { useViewChoice } from "../../view.ts";
 import {
   axisTicks,
   basisText,
@@ -65,10 +66,10 @@ const HISTORY: Record<TrendsResult["history"], string | undefined> = {
 const shortSha = (sha: string) => sha.slice(0, 7);
 
 export function TrendsScreen() {
-  const [span, setSpan] = useState<Span>("12");
-  const [view, setView] = useState<View>("charts");
-  const [chosen, setChosen] = useState<string>();
-  const trends = useRpc("trends/get", { weeks: Number(span) });
+  const [span, setSpan] = useViewChoice<Span>("weeks", "12", ["12", "26", "52"]);
+  const [view, setView] = useViewChoice<View>("view", "charts", ["charts", "table"]);
+  const [chosen, setChosen] = useViewChoice<string>("vendor", "");
+  const trends = useRpc("trends/get", { weeks: Number(span) }, { keep: true });
 
   if (trends.error)
     return (
@@ -103,7 +104,9 @@ export function TrendsScreen() {
           {plural(vendor.sessions, "session")} <OriginTag origin="logs" />
         </span>
       </div>
-      <VendorView key={vendor.vendor} trends={data} vendor={vendor} view={view} />
+      <div className="tr-data" aria-busy={trends.isPlaceholderData}>
+        <VendorView key={vendor.vendor} trends={data} vendor={vendor} view={view} />
+      </div>
       {data.withoutLogs.length > 0 && (
         <p className="tr-note">
           Sessions of {data.withoutLogs.map(vendorLabel).join(", ")} are not read.
