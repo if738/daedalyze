@@ -65,6 +65,25 @@ describe("highlights", () => {
     });
   });
 
+  it("names a harness that the config does not describe, and leads to its fix", () => {
+    const found = finding("sources/undeclared-directory", {
+      level: "info",
+      message: ".ai/ looks like a harness",
+      fixes: [
+        { title: "Describe", kind: "choice", patch: { ops: [{ op: "describe", dir: ".ai" }] } },
+      ],
+    });
+    expect(one([found])).toMatchObject({
+      code: "not-read",
+      level: "info",
+      text: ".ai/ looks like a harness",
+      target: { to: "fix", code: found.code },
+    });
+    expect(one([found, { ...found, message: "ai/ too" }])?.text).toMatch(/^2 directories look /);
+    const { fixes: _, ...unfixable } = found;
+    expect(one([unfixable])?.target).toMatchObject({ to: "queue" });
+  });
+
   it("says so when nothing is wrong, and leaves small notes to the queue", () => {
     const healthy = one([]);
     expect(healthy).toEqual({

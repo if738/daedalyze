@@ -29,6 +29,8 @@ export interface FixableFinding {
   searched?: number | undefined;
   /** For `references/unresolved`: the field with the names. */
   field?: string | undefined;
+  /** For `sources/undeclared-directory`: the directory. */
+  directory?: string | undefined;
 }
 
 export interface FixerOptions {
@@ -251,6 +253,17 @@ export function fixer(
     ];
   };
 
+  const undeclared = ({ directory }: FixableFinding): FindingFix[] =>
+    directory
+      ? [
+          {
+            title: `Describe ${directory === "." ? "it" : `${directory}/`} in the config, so that it is analysed`,
+            kind: "choice",
+            patch: { ops: [{ op: "describe", dir: directory }] },
+          },
+        ]
+      : [];
+
   return (finding) => {
     switch (finding.code) {
       case "context/duplicate-rule":
@@ -261,6 +274,8 @@ export function fixer(
         return neverUsed(finding);
       case "references/unresolved":
         return unresolvedNames(finding);
+      case "sources/undeclared-directory":
+        return undeclared(finding);
       default:
         return [];
     }

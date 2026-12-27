@@ -4,6 +4,11 @@ A harness that no vendor defines, such as a `.ai/` directory of your own, is des
 `.daedalyze/config.yaml`. Each entry of `sources` with `adapter: custom` is shown as a vendor named by its
 `id`. Files are only read; hooks, scripts and generators are never run.
 
+The UI writes the first entry for you. It names a directory that looks like a harness and offers **Add it…**; for any
+other one use **New**, **Own directory**. You see the change of the config before it is written. The entry goes by the
+names of the directories (`agents`, `skills`, `commands`, `prompts`, `rules`, `policies`, `instructions`); references,
+hooks and other formats are added by hand, as below.
+
 `dz lint` says what a source leaves out (`sources/*`): a glob without files, metadata that cannot be read,
 a link that is not followed. `dz scan` shows what was found.
 

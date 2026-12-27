@@ -74,6 +74,8 @@ const editOps = z
         from: referenceName,
         to: referenceName,
       }),
+      // The entry itself is worked out by the server.
+      z.strictObject({ op: z.literal("describe"), dir: z.string().min(1).max(1000) }),
       z.discriminatedUnion("kind", [
         z.strictObject({
           op: z.literal("create"),

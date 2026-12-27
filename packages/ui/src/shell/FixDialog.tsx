@@ -25,8 +25,8 @@ const opsOf = (fix: Fix, typed: string): Fix["patch"]["ops"] =>
  * (`writing.tsx`). Mounted once by the App; open it with
  * `useFix.getState().open(row)`.
  *
- * Keys: Ctrl+Enter writes (or shows the change of what was typed), Esc
- * closes. The focus starts away from Write, so that a stray Enter writes nothing.
+ * Keys: Ctrl+Enter applies it (or shows the change of what was typed), Esc
+ * closes. The focus starts away from Apply, so that a stray Enter writes nothing.
  */
 export function FixDialog() {
   const row = useFix((s) => s.row);
@@ -76,7 +76,7 @@ function FixBody({ row, onWritten }: { row: QueueRow; onWritten: (status: string
         <Dialog.Title tabIndex={-1} data-autofocus={fix?.input ? undefined : ""}>
           {row.title}
         </Dialog.Title>
-        <p>{row.detail}</p>
+        {row.detail !== row.title && <p>{row.detail}</p>}
       </header>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls has to be reachable by keyboard */}
       <section className="dz-fixscroll" aria-label="What changes" tabIndex={0}>
@@ -130,7 +130,7 @@ function FixBody({ row, onWritten }: { row: QueueRow; onWritten: (status: string
         )}
         <ChangeView change={change} />
       </section>
-      <WriteFoot change={change} dirty={dirty} close={() => close()} />
+      <WriteFoot change={change} dirty={dirty} close={() => close()} applies />
     </div>
   );
 }

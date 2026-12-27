@@ -3,6 +3,7 @@ import type {
   FindingsResult,
   ImportProgressNotification,
   ImportResultMessage,
+  InitializeResult,
 } from "@daedalyze/server/protocol";
 import type { FileLocation } from "@daedalyze/ui/src/transport.ts";
 import * as vscode from "vscode";
@@ -20,7 +21,7 @@ import {
 import { errorPayload, type SendRequest } from "./relay.ts";
 import { type FailureCause, probeNode, ServerClient, serveArgs } from "./server.ts";
 import type { ComponentItem } from "./tree.ts";
-import { debounce, HARNESS_GLOB, isHarnessFile } from "./watch.ts";
+import { debounce, HARNESS_GLOB, isHarnessFile, sourceGlob } from "./watch.ts";
 
 const SECTION = "daedalyze";
 const CANCELLED = -32800;
@@ -203,6 +204,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const refreshAll = () => {
     void components.refresh();
     void refreshProblems().catch(log("Cannot list findings"));
+    void watchSources().catch(log("Cannot watch the sources of the config"));
   };
 
   // ---------- server events ----------
@@ -294,24 +296,40 @@ export function activate(context: vscode.ExtensionContext): void {
   }, 500);
   context.subscriptions.push({ dispose: () => reload.cancel() });
 
-  let watcher: vscode.FileSystemWatcher | undefined;
+  let watchers: vscode.FileSystemWatcher[] = [];
+  /** Directories that the config describes, as the server says. */
+  let sources: readonly string[] = [];
   const watch = () => {
-    watcher?.dispose();
-    watcher = undefined;
+    for (const watcher of watchers) watcher.dispose();
+    watchers = [];
     const root = folder();
     if (!root) return;
-    watcher = vscode.workspace.createFileSystemWatcher(
-      new vscode.RelativePattern(root, HARNESS_GLOB),
-    );
     const changed = (uri: vscode.Uri) => {
-      if (isHarnessFile(vscode.workspace.asRelativePath(uri, false))) reload();
+      if (isHarnessFile(vscode.workspace.asRelativePath(uri, false), sources)) reload();
     };
-    watcher.onDidCreate(changed);
-    watcher.onDidChange(changed);
-    watcher.onDidDelete(changed);
+    watchers = [HARNESS_GLOB, ...sources.map(sourceGlob)].map((glob) => {
+      const watcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(root, glob),
+      );
+      watcher.onDidCreate(changed);
+      watcher.onDidChange(changed);
+      watcher.onDidDelete(changed);
+      return watcher;
+    });
   };
+  /** A harness of the user's own can be in any directory; only the config knows which. */
+  async function watchSources(): Promise<void> {
+    const { sourceRoots } = (await send("initialize", undefined)) as InitializeResult;
+    if (sourceRoots.join("\n") === sources.join("\n")) return;
+    sources = sourceRoots;
+    watch();
+  }
   watch();
-  context.subscriptions.push({ dispose: () => watcher?.dispose() });
+  context.subscriptions.push({
+    dispose: () => {
+      for (const watcher of watchers) watcher.dispose();
+    },
+  });
 
   // ---------- commands ----------
 
@@ -460,6 +478,7 @@ export function activate(context: vscode.ExtensionContext): void {
       serverRoot = root;
       showAutoImport();
       diagnostics.clear();
+      sources = [];
       watch();
       void server.restart();
     }),

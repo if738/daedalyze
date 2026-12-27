@@ -367,6 +367,46 @@ function CopyPath({ text, path }: { text: string; path: string }) {
   );
 }
 
+/** Copies a text and says so for 1.5 s; hidden where there is no clipboard. */
+export function CopyButton({
+  text,
+  what,
+  label = "Copy",
+}: {
+  text: string;
+  what: string;
+  label?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+  if (!clipboard) return null;
+  return (
+    <>
+      <Button
+        kind="secondary"
+        size="sm"
+        title={`Copy the ${what}`}
+        onClick={() =>
+          void clipboard.writeText(text).then(
+            () => setCopied(true),
+            () => {},
+          )
+        }
+      >
+        {copied ? "Copied" : label}
+      </Button>
+      <span role="status" className="sr-only">
+        {copied ? `Copied the ${what}` : ""}
+      </span>
+    </>
+  );
+}
+
 /**
  * A file and line. Opens it in the editor: the IDE around the panel, or in the
  * browser the one chosen in the settings (underlined, link colour). Without one

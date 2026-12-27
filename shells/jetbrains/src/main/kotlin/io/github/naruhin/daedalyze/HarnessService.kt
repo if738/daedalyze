@@ -70,6 +70,10 @@ class HarnessService(private val project: Project) : Disposable {
     @Volatile
     private var findings: Map<String, List<FileFinding>> = emptyMap()
 
+    /** Directories that the config describes, as the server says; "" is the whole project. */
+    @Volatile
+    private var sources: List<String> = emptyList()
+
     @Volatile
     private var lastFailure: String? = null
 
@@ -85,7 +89,7 @@ class HarnessService(private val project: Project) : Disposable {
 
     init {
         server.stateListeners += ::stateChanged
-        server.notificationListeners += { method, _ -> if (method == "workspace/changed") refreshFindings() }
+        server.notificationListeners += { method, _ -> if (method == "workspace/changed") refresh() }
         val bus = project.messageBus.connect(this)
         bus.subscribe(DaedalyzeSettings.TOPIC, DaedalyzeSettings.Listener { if (it) restartIfUsed() })
         bus.subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
@@ -118,7 +122,7 @@ class HarnessService(private val project: Project) : Disposable {
         when (state) {
             is ServerState.Running -> {
                 lastFailure = null
-                refreshFindings()
+                refresh()
                 introduce()
                 if (opened.compareAndSet(false, true) && AutoImport.isOn(project)) importOnOpening()
             }
@@ -184,6 +188,14 @@ class HarnessService(private val project: Project) : Disposable {
 
     // ---------- findings ----------
 
+    private fun refresh() {
+        refreshFindings()
+        server.request("initialize").result.whenComplete { result, error ->
+            if (error != null) log.info("Cannot read the sources of the config: ${error.message}")
+            else sources = result.asJsonObject.getAsJsonArray("sourceRoots").map { it.asString }
+        }
+    }
+
     private fun refreshFindings() {
         val run = findingsRun.incrementAndGet()
         server.request("findings/list").result.whenComplete { result, error ->
@@ -217,7 +229,7 @@ class HarnessService(private val project: Project) : Disposable {
             event is VFilePropertyChangeEvent && event.propertyName == VirtualFile.PROP_NAME -> listOf(event.oldPath, event.newPath)
             else -> listOf(event.path)
         }
-        return paths.any { path -> relative(path)?.let(HarnessFiles::isHarnessFile) ?: false }
+        return paths.any { path -> relative(path)?.let { HarnessFiles.isHarnessFile(it, sources) } ?: false }
     }
 
     private fun scheduleReload() {

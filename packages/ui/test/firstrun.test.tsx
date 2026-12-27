@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type {
   ContextResult,
+  Finding,
   ImportResultMessage,
   InitializeResult,
 } from "@daedalyze/server/protocol";
@@ -9,6 +10,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { App } from "../src/App.tsx";
 import { FirstRunScreen, importedText } from "../src/screens/firstrun/index.tsx";
 import { guessOf, NotFoundScreen, whatIsMissing } from "../src/screens/notfound/index.tsx";
+import { useFix } from "../src/shell/fixState.ts";
+import { NoHarness } from "../src/shell/NoHarness.tsx";
+import { useNew } from "../src/shell/newState.ts";
 import { useUi } from "../src/store.ts";
 import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
 
@@ -104,6 +108,32 @@ describe("First run", () => {
     const init = recorded<InitializeResult>("initialize");
     renderWith(<FirstRunScreen />, fakeTransport({ initialize: () => ({ ...init, vendors: [] }) }));
     expect(await screen.findByRole("heading", { name: "No agent setup here yet" })).toBeTruthy();
+  });
+
+  it("offers to add a harness of the user's own, found or named", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    const found: Finding = {
+      source: "lint",
+      code: "sources/undeclared-directory",
+      level: "info",
+      message: ".ai/ looks like a harness",
+      fixes: [
+        { title: "Describe", kind: "choice", patch: { ops: [{ op: "describe", dir: ".ai" }] } },
+      ],
+    };
+    renderWith(
+      <NoHarness />,
+      fakeTransport({
+        initialize: () => ({ ...init, vendors: [] }),
+        "findings/list": () => ({ findings: [found], counts: { error: 0, warn: 0, info: 1 } }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add it…" }));
+    expect(useFix.getState().row?.findings[0]?.code).toBe(found.code);
+    fireEvent.click(screen.getByRole("button", { name: "Add your own directory" }));
+    expect(useNew.getState().start).toMatchObject({ kind: "source" });
+    useFix.setState({ row: undefined });
+    useNew.setState({ start: undefined });
   });
 
   it("writes the imported sessions and their dates", () => {

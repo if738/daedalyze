@@ -44,6 +44,8 @@ export interface LintFinding {
   related?: string[];
   /** For `references/unresolved`: the field with the names. */
   field?: string;
+  /** For `sources/undeclared-directory`: the directory. */
+  directory?: string;
   /**
    * What a finding of the policy is about, whatever the component is called: a
    * package, an address, a permission. An exception names it, and a change of
@@ -213,6 +215,7 @@ const sourceRule = (
           ...(d.vendor ? { vendor: d.vendor } : {}),
           ...(nodeId ? { nodeId } : {}),
           ...(d.level ? { level: d.level } : {}),
+          ...(d.directory ? { directory: d.directory } : {}),
         },
       ];
     });

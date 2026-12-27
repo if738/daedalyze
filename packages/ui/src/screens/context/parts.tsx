@@ -1,8 +1,8 @@
 /** Small parts the Context screen and the item page share. */
 import type { ComponentResult, Finding } from "@daedalyze/server/protocol";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo } from "react";
 import { useRpc } from "../../api.ts";
-import { Button, Icon, kindStyle } from "../../ui/index.ts";
+import { Icon, kindStyle } from "../../ui/index.ts";
 import { useLoadout } from "./state.ts";
 
 /** A node of the IR, as the protocol gives it. */
@@ -107,38 +107,6 @@ export function MiniCard({
     </button>
   ) : (
     <div {...props}>{body}</div>
-  );
-}
-
-/** Copies a text and says so for 1.5 s; hidden where there is no clipboard. */
-export function CopyButton({ text, what }: { text: string; what: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
-  if (!clipboard) return null;
-  return (
-    <>
-      <Button
-        kind="secondary"
-        size="sm"
-        title={`Copy the ${what}`}
-        onClick={() =>
-          void clipboard.writeText(text).then(
-            () => setCopied(true),
-            () => {},
-          )
-        }
-      >
-        {copied ? "Copied" : "Copy"}
-      </Button>
-      <span role="status" className="sr-only">
-        {copied ? `Copied the ${what}` : ""}
-      </span>
-    </>
   );
 }
 

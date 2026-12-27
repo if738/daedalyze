@@ -68,6 +68,27 @@ const type = (label: RegExp, value: string) =>
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
 
+describe("the form for a directory of one's own", () => {
+  it("shows the entry of the config for the typed directory and writes it", async () => {
+    const { transport, sent } = server();
+    useNew.getState().open({ kind: "source" });
+    renderWith(<NewDialog />, transport);
+    await screen.findByRole("dialog", { name: "Add your own directory" });
+    expect(button("Show the change").disabled).toBe(true);
+    type(/^Directory/, " tools/bot ");
+    fireEvent.click(button("Show the change"));
+    await waitFor(() => expect(button("Write").disabled).toBe(false));
+    expect(sent("edit/preview")).toEqual([{ ops: [{ op: "describe", dir: "tools/bot" }] }]);
+    type(/^Directory/, "tools/other");
+    expect(button("Write").disabled).toBe(true);
+    type(/^Directory/, "tools/bot");
+    fireEvent.click(button("Write"));
+    await waitFor(() => expect(useNew.getState().start).toBeUndefined());
+    expect(sent("edit/apply")).toHaveLength(1);
+    expect(useUi.getState().route).toBe("structure");
+  });
+});
+
 describe("the form for a new component", () => {
   it("opens from the top bar, shows the files, writes them and goes to the component", async () => {
     const { transport, sent } = server();

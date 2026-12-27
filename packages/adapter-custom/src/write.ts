@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import {
   asStringList,
+  CONFIG_FILE,
   changedLines,
   countLines,
   type FileEdit,
@@ -14,6 +15,7 @@ import {
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { isMap, isNode, isScalar, isSeq, parseDocument, type Scalar, stringify } from "yaml";
 import { fieldAt } from "./data.ts";
+import { describeDirectory } from "./describe.ts";
 import { MENTION_FIELDS, normalizeKey } from "./mentions.ts";
 
 type Relink = Extract<IRPatchOp, { op: "relink" }>;
@@ -138,15 +140,28 @@ function refusal(ir: HarnessIR, node: IRNode, op: Relink): string | null {
 }
 
 /**
- * The one change of a custom source that is written: a name in a list of
- * references that leads nowhere, in the frontmatter of a Markdown file. What
- * else the files mean is known only to those who made the layout.
+ * What is written for custom sources: the entry of the config that describes a
+ * directory, and a name in a list of references that leads nowhere, in the
+ * frontmatter of a Markdown file. What else the files mean is known only to
+ * those who made the layout.
  */
 export const write: NonNullable<HarnessAdapter["write"]> = async (ir, patch, repo) => {
   const refused: WriteRefusal[] = [];
   const texts = new Map<string, { before: string; after: string }>();
+  /** The config with the directories described so far. */
+  let config: { before: string | null; after: string | null } | undefined;
   for (const [index, op] of patch.ops.entries()) {
     const refuse = (reason: string) => refused.push({ op: index, reason });
+    if (op.op === "describe") {
+      if (!config) {
+        const before = (await readText(repo.root, CONFIG_FILE))?.replace(/\r\n/g, "\n") ?? null;
+        config = { before, after: before };
+      }
+      const after = await describeDirectory(repo, config.after, op.dir, ir.vendors);
+      if (typeof after === "string") config.after = after;
+      else refuse(after.cannot);
+      continue;
+    }
     if (op.op !== "relink") {
       refuse(
         `components of a custom source cannot be edited, only the names in their references${"id" in op ? ` (${op.id})` : ""}`,
@@ -187,6 +202,13 @@ export const write: NonNullable<HarnessAdapter["write"]> = async (ir, patch, rep
   }
   if (refused.length > 0) return { refused };
   const edits: FileEdit[] = [];
+  if (config && config.after !== null) {
+    const edit =
+      config.before === null
+        ? { file: CONFIG_FILE, create: config.after }
+        : changedLines(CONFIG_FILE, config.before, config.after);
+    if (edit) edits.push(edit);
+  }
   for (const [file, { before, after }] of texts) {
     if (parseFrontmatter(before).body !== parseFrontmatter(after).body)
       return { refused: [{ op: 0, reason: `the text of ${file} would change` }] };

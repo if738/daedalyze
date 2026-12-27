@@ -213,6 +213,7 @@ export function WriteFoot({
   close,
   show,
   deletes = false,
+  applies = false,
 }: {
   change: ChangeState;
   /** Something was typed that the preview does not show yet. */
@@ -222,8 +223,15 @@ export function WriteFoot({
   show?: { form: string; text: string; disabled: boolean };
   /** The button says so, in red. */
   deletes?: boolean;
+  /** The change is a fix: it is applied, not written. */
+  applies?: boolean;
 }) {
   const { shown, write, writable } = change;
+  const [verb, busy] = deletes
+    ? ["Delete", "Deleting…"]
+    : applies
+      ? ["Apply", "Applying…"]
+      : ["Write", "Writing…"];
   const asks = useRef<HTMLButtonElement>(null);
   // The button is off once the preview is there: the focus goes on to what is to be read, never to Write.
   useEffect(() => {
@@ -237,7 +245,7 @@ export function WriteFoot({
     <footer className="dz-fixfoot">
       <KeyHint
         keys={[
-          [["Ctrl", "Enter"], dirty ? "show the change" : deletes ? "delete" : "write"],
+          [["Ctrl", "Enter"], dirty ? "show the change" : verb.toLowerCase()],
           [["Esc"], "close"],
         ]}
       />
@@ -263,13 +271,7 @@ export function WriteFoot({
         aria-keyshortcuts="Control+Enter"
         className={deletes ? "dz-danger" : ""}
       >
-        {deletes
-          ? write.isPending
-            ? "Deleting…"
-            : "Delete"
-          : write.isPending
-            ? "Writing…"
-            : "Write"}
+        {write.isPending ? busy : verb}
       </Button>
     </footer>
   );

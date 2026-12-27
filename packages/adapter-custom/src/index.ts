@@ -3,6 +3,7 @@ import {
   asString,
   asStringList,
   CONFIG_FILE,
+  type DaedalyzeConfig,
   type Detection,
   defaultResolveContext,
   type ExtractedRule,
@@ -75,7 +76,7 @@ export const adapter: HarnessAdapter = {
     traceImport: false,
     headlessRun: false,
     mcpMock: false,
-    // Only names in references; see write.ts.
+    // Only the description of a directory and names in references; see write.ts.
     write: true,
   },
   detect,
@@ -97,6 +98,15 @@ export const adapter: HarnessAdapter = {
   write,
   resolveContext: defaultResolveContext,
 };
+
+/** Directories of the repository that the sources describe, `""` for all of it; not those in the home directory. */
+export const sourceRoots = (config: DaedalyzeConfig): string[] => [
+  ...new Set(
+    customSources(config)
+      .filter((source) => !inHome(source))
+      .map(rootOf),
+  ),
+];
 
 async function detect(repo: RepoRef, layers: LayerSet = ["project"]): Promise<Detection | null> {
   if ((await readText(repo.root, CONFIG_FILE)) === null) return null;

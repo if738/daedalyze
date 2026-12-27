@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- A harness of your own, such as `.ai/`, can be added from the panel: **Add it…** where it is named, or **New**, **Own directory** for any
+  directory. You see the change of `.daedalyze/config.yaml` before it is written, and the panel refreshes when these files change.
+- The Fix queue says how a fix is applied: **Fix…** shows the change, **Apply** writes it. Findings without a fix have **Open file** and
+  **Copy for agent**.
+- Fixed: on Context the kind of a component lay over its name.
+- The extension starts in a repository that has only `.ai/`, `.agents/` or `.daedalyze/config.yaml`.
+
 ## 0.4.1 (2026-12-26)
 
 - Nothing new in the extension: this version changes the GitHub Action and the command line.

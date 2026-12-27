@@ -2,6 +2,7 @@ import type { NewFile, NewFileKind } from "@daedalyze/server/protocol";
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { KindIcon } from "../ui/primitives.tsx";
 import { CreateBody, useVendors } from "./CreateBody.tsx";
+import { DescribeBody } from "./DescribeBody.tsx";
 import { KIND_HINT, MADE_KINDS, madeIcon, madeLabel } from "./kinds.ts";
 import { type NewStart, useNew } from "./newState.ts";
 import { HookBody, ServerBody } from "./RunBody.tsx";
@@ -34,7 +35,7 @@ interface BodyProps {
   onWritten: (status: string) => void;
 }
 
-/** A file, a hook, a server, or a workflow of several agents. */
+/** A file, a hook, a server, a workflow of several agents, or a directory that is there already. */
 function NewForm({ start, onWritten }: BodyProps) {
   const [kind, setKind] = useState(start.kind);
   // The choice is in every form: when one takes the place of another, it keeps the focus.
@@ -50,6 +51,7 @@ function NewForm({ start, onWritten }: BodyProps) {
     />
   );
   if (kind === "workflow") return <WorkflowBody kindPicker={kindPicker} onWritten={onWritten} />;
+  if (kind === "source") return <DescribeBody kindPicker={kindPicker} onWritten={onWritten} />;
   if (kind === "hook") return <HookBody kindPicker={kindPicker} onWritten={onWritten} />;
   if (kind === "mcpServer") return <ServerBody kindPicker={kindPicker} onWritten={onWritten} />;
   return <FileBody kind={kind} kindPicker={kindPicker} start={start} onWritten={onWritten} />;
@@ -57,7 +59,9 @@ function NewForm({ start, onWritten }: BodyProps) {
 
 /** Kinds with one form between them. */
 const formOf = (kind: NewStart["kind"]): string =>
-  kind === "workflow" || kind === "hook" || kind === "mcpServer" ? kind : "file";
+  kind === "workflow" || kind === "source" || kind === "hook" || kind === "mcpServer"
+    ? kind
+    : "file";
 
 function KindPicker({
   kind,

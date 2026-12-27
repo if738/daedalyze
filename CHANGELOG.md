@@ -52,6 +52,14 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   can bring it back, and offers to delete it for the other vendors too.
 - Soft shadows under panels, and a little light at the current screen, the main button, what is live and the nodes of the graph. With more contrast
   asked for in the system there is neither.
+- A harness of your own, such as `.ai/`, can be added from the UI: Daedalyze names the directory it found and writes the entry of
+  `.daedalyze/config.yaml` after you have seen it. **New**, **Own directory** does the same for any directory. `ai/`, `agentic/`, `harness/`, and
+  skills and agents at the root of the repository are noticed too.
+- The Fix queue says how a fix is applied: **Fix…** shows the change, **Apply** writes it. For a finding without a fix **Copy for agent** copies it as
+  a task for your coding agent, and an IDE has **Open file**.
+- Context says so when only a harness of your own was read, instead of "No agent found".
+- The IDE extensions start in a repository with `.ai/`, `.agents/` or `.daedalyze/config.yaml` and refresh when a file of your own harness changes.
+- Fixed: in the IDE themes the kind of a component lay over its name on Context.
 - Fixed: words of a level were written "Not Loaded" and "I Info"; now "Not loaded" and "i Info".
 
 ## 0.4.1 (2026-12-26)

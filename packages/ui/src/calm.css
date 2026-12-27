@@ -297,7 +297,8 @@
 }
 :root:not([data-theme="daedalyze"]) .ld-card.dz-blade {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) minmax(0, 210px) 88px;
+  /* The first column holds the longest kind, "MCP server"; a wider font of the editor widens it. */
+  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr) minmax(0, 210px) 88px;
   grid-template-areas:
     "kind name use price"
     "flag why  use price"
@@ -783,7 +784,7 @@
 }
 @media (max-width: 900px) {
   :root:not([data-theme="daedalyze"]) .ld-card.dz-blade {
-    grid-template-columns: 50px minmax(0, 1fr) 76px;
+    grid-template-columns: minmax(92px, max-content) minmax(0, 1fr) 76px;
     grid-template-areas:
       "kind name price"
       "flag why  price"
@@ -793,6 +794,18 @@
   }
   :root:root .dz-tiles.ld-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* No room for a column of its own: the kind goes above the name. */
+@media (max-width: 480px) {
+  :root:not([data-theme="daedalyze"]) .ld-card.dz-blade {
+    grid-template-columns: max-content minmax(0, 1fr) 76px;
+    grid-template-areas:
+      "kind flag price"
+      "name name price"
+      "why  why  price"
+      "body body body"
+      "use  use  use";
   }
 }
 @media (max-width: 600px) {

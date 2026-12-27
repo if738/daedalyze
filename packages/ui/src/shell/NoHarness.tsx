@@ -6,15 +6,37 @@ import { starterText } from "@daedalyze/server/starter";
 import { useState } from "react";
 import { useReload, useRpc } from "../api.ts";
 import { Button, EmptyState, PageHeader } from "../ui/index.ts";
+import { useQueueRows } from "./data.ts";
+import { fixesOf, useFix } from "./fixState.ts";
 import { useNew } from "./newState.ts";
 
 const FIRST = { kind: "instruction", name: "CLAUDE.md" } as const;
 const STARTER = starterText(FIRST);
+const UNDECLARED = "sources/undeclared-directory";
 
 /** No adapter found a harness; false until the server has answered. */
 export function useNoHarness(): boolean {
   const init = useRpc("initialize");
   return init.data !== undefined && init.data.vendors.length === 0;
+}
+
+/** Directories that look like a harness of the user's own: one press away from being read. */
+function Found() {
+  const { all } = useQueueRows();
+  const found = all.filter((r) => r.findings.some((f) => f.code === UNDECLARED));
+  return found.map((row) => (
+    <EmptyState
+      key={row.id}
+      icon="document"
+      title="There is a harness of your own here"
+      hint={`${row.detail}. One entry in the config changes that; you see it before it is written.`}
+      actions={
+        fixesOf(row).length > 0 && (
+          <Button onClick={() => useFix.getState().open(row)}>Add it…</Button>
+        )
+      }
+    />
+  ));
 }
 
 export function NoHarness() {
@@ -30,6 +52,7 @@ export function NoHarness() {
           title="No agent setup here yet"
           meta="Daedalyze shows what coding agents load in a repository. It found nothing to show in this one."
         />
+        <Found />
         <EmptyState
           icon="instruction"
           title="Start with one instruction file"
@@ -81,7 +104,14 @@ export function NoHarness() {
             Copilot CLI and Cursor: their files in <code>.github/</code> and <code>.cursor/</code>
           </li>
           <li>
-            Any other layout: the sources in <code>.daedalyze/config.yaml</code>
+            Any other layout: the sources in <code>.daedalyze/config.yaml</code>.{" "}
+            <button
+              type="button"
+              className="dz-link dz-textbtn"
+              onClick={() => useNew.getState().open({ kind: "source" })}
+            >
+              Add your own directory
+            </button>
           </li>
         </ul>
         <p className="dz-start-note">

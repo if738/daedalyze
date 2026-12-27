@@ -12,6 +12,7 @@ import type { ContextSummary, SessionDetail } from "@daedalyze/server/protocol";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { keyOf, useLogsRead, useReload, useRpc, useTransport } from "../../api.ts";
+import { CopyButton } from "../../components.tsx";
 import { formatNumber, plural, shortId } from "../../format.ts";
 import { agentLabel, vendorLabel } from "../../labels.ts";
 import { AgentRail, AgentRailToggle } from "../../shell/AgentRail.tsx";
@@ -25,6 +26,7 @@ import {
 import { FixQueue, FixQueueBar } from "../../shell/FixQueue.tsx";
 import { Frame } from "../../shell/Frame.tsx";
 import { NoHarness, useNoHarness } from "../../shell/NoHarness.tsx";
+import { useNew } from "../../shell/newState.ts";
 import { countToFix, rowConcerns } from "../../shell/queueModel.ts";
 import { NotInFilesNote, UserLayerNote } from "../../shell/UserLayer.tsx";
 import { type ContextRef, useUi } from "../../store.ts";
@@ -64,11 +66,50 @@ import {
   sortLines,
   thresholdSnippet,
 } from "./model.ts";
-import { CopyButton, useFindingsByNode, useNodes } from "./parts.tsx";
+import { useFindingsByNode, useNodes } from "./parts.tsx";
 import { BenchShelf, GhostShelf, GrowthTable, HookShelf, LinkedShelf } from "./shelves.tsx";
 import { type ItemsView, LIMIT_ID, useLoadout } from "./state.ts";
 import { ItemCards, type ItemsModel, measuredOn, RankList, Treemap, WhatIfBox } from "./views.tsx";
 import "./loadout.css";
+
+/** Nothing is loaded at start; a harness of the user's own is read all the same, and says so. */
+function NoAgent() {
+  const init = useRpc("initialize");
+  const ir = useRpc("workspace/ir");
+  const showScreen = useUi((s) => s.showScreen);
+  const own = (init.data?.vendors ?? []).find((v) => v.adapter === "custom")?.vendors ?? [];
+  const add = (
+    <Button
+      kind={own.length > 0 ? "secondary" : "primary"}
+      onClick={() => useNew.getState().open({ kind: "instruction", name: "CLAUDE.md" })}
+    >
+      Create CLAUDE.md
+    </Button>
+  );
+  if (own.length === 0)
+    return (
+      <EmptyState
+        icon="instruction"
+        title="No agent found"
+        hint="The harness has no instruction file yet (CLAUDE.md, AGENTS.md). Add one, then reload."
+        actions={add}
+      />
+    );
+  const count = (ir.data?.nodes ?? []).filter((n) => own.includes(n.vendor)).length;
+  return (
+    <EmptyState
+      icon="document"
+      title={`Your own harness is read: ${own.join(", ")}`}
+      hint={`${plural(count, "component")}, but no agent loads them by itself, so nothing is counted at session start. Agents read these files when CLAUDE.md or AGENTS.md points at them.`}
+      actions={
+        <>
+          <Button onClick={() => showScreen("structure")}>See it in Structure</Button>
+          {add}
+        </>
+      }
+    />
+  );
+}
 
 /** Sessions of a vendor read for "vs first call" (their first model call). */
 const FIRST_CALL_SESSIONS = 12;
@@ -118,11 +159,7 @@ function AgentContext() {
         ) : isPending ? (
           <Loading what="agents" />
         ) : !agent ? (
-          <EmptyState
-            icon="instruction"
-            title="No agent found"
-            hint="The harness has no instruction file yet (CLAUDE.md, AGENTS.md). Add one, then reload."
-          />
+          <NoAgent />
         ) : missing ? (
           <UnknownAgent agent={agent} first={agents[0]} />
         ) : (

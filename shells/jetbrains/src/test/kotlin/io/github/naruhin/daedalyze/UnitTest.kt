@@ -84,8 +84,16 @@ class HarnessFilesTest {
             ".cursorrules", ".cursor/rules/a.mdc", "a/.cursor/mcp.json", ".github/copilot-instructions.md", ".github/skills/x/SKILL.md"))
             assertTrue(yes, HarnessFiles.isHarnessFile(yes))
         for (no in listOf("", "README.md", "a/.mcp.json", "node_modules/x/CLAUDE.md", ".git/AGENTS.md", ".daedalyze/cache/t.db", "../CLAUDE.md",
-            ".cursor/environment.json", ".github/workflows/ci.yml"))
+            ".cursor/environment.json", ".github/workflows/ci.yml", "team/agents/a.md"))
             assertFalse(no, HarnessFiles.isHarnessFile(no))
+    }
+
+    @Test
+    fun `knows the directories that the config describes`() {
+        for (yes in listOf("team", "team/agents/a.md", "CLAUDE.md")) assertTrue(yes, HarnessFiles.isHarnessFile(yes, listOf("team")))
+        for (no in listOf("teams/a.md", "a/team/a.md", "team/node_modules/a.md")) assertFalse(no, HarnessFiles.isHarnessFile(no, listOf("team")))
+        assertTrue(HarnessFiles.isHarnessFile("docs/a.md", listOf("")))
+        assertFalse(HarnessFiles.isHarnessFile("src/a.kt", listOf("")))
     }
 
     @Test

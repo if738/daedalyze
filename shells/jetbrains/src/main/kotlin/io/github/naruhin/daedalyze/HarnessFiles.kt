@@ -7,11 +7,12 @@ import java.nio.file.Path
 /** Which files belong to the harness, and which reported files may be opened: as in shells/vscode/src/{watch,paths}.ts. */
 object HarnessFiles {
     /** Entries of a project root that show it has a harness. */
-    val MARKERS = listOf("CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".mcp.json", ".cursor", ".cursorrules", ".github/copilot-instructions.md")
+    val MARKERS = listOf("CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".agents", ".ai", ".daedalyze/config.yaml", ".mcp.json", ".cursor",
+        ".cursorrules", ".github/copilot-instructions.md")
 
     private val EXCLUDED = Regex("""(^|/)(node_modules|\.git)(/|$)""")
     private val INSTRUCTION = Regex("""(^|/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md|GEMINI\.md)$""")
-    private val DIRECTORY = Regex("""(^|/)(\.claude|\.codex|\.agents)(/|$)""")
+    private val DIRECTORY = Regex("""(^|/)(\.claude|\.codex|\.agents|\.ai)(/|$)""")
 
     /** Directories that hold more than the harness: only the places the adapters of Cursor and Copilot CLI read. */
     private val SHARED = Regex(
@@ -21,10 +22,17 @@ object HarnessFiles {
     )
     private val CACHE = Regex("""^\.daedalyze/cache(/|$)""")
 
-    /** Whether a change of this project-relative path (with `/`) can change the harness. */
-    fun isHarnessFile(path: String): Boolean = when {
+    /** What a source of the config can read, when it describes the whole project. */
+    private val READABLE = Regex("""\.(mdc?|markdown|ya?ml|jsonc?|toml)$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Whether a change of this project-relative path (with `/`) can change the harness.
+     * [sources] are the directories that the config describes (`sourceRoots` of the server), "" for the whole project.
+     */
+    fun isHarnessFile(path: String, sources: List<String> = emptyList()): Boolean = when {
         path.isEmpty() || path.startsWith("../") || EXCLUDED.containsMatchIn(path) || CACHE.containsMatchIn(path) -> false
         path == ".mcp.json" || path == ".cursorrules" || path == ".daedalyze" || path.startsWith(".daedalyze/") -> true
+        sources.any { if (it.isEmpty()) READABLE.containsMatchIn(path) else path == it || path.startsWith("$it/") } -> true
         else -> INSTRUCTION.containsMatchIn(path) || DIRECTORY.containsMatchIn(path) || SHARED.containsMatchIn(path)
     }
 

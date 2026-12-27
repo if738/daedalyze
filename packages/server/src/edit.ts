@@ -77,7 +77,11 @@ async function editsIn(
       continue;
     }
     const vendor =
-      op.op === "create" ? op.vendor : harness.ir.nodes.find((n) => n.id === op.id)?.vendor;
+      op.op === "create"
+        ? op.vendor
+        : op.op === "describe"
+          ? "custom"
+          : harness.ir.nodes.find((n) => n.id === op.id)?.vendor;
     if (vendor === undefined) {
       const reason = `no component ${"id" in op ? op.id : ""} in the harness`;
       refused.push({ op: index, reason });

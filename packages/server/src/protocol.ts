@@ -86,6 +86,11 @@ export interface InitializeResult {
   launchDir: string;
   layers: string[];
   roots: string[];
+  /**
+   * Directories that the sources of the config describe, without those of the home directory;
+   * `""` is the whole repository. An IDE shell watches them besides the files of the vendors.
+   */
+  sourceRoots: string[];
   vendors: VendorInfo[];
   /** How tokens are counted: a local estimate or the provider API. */
   tokens: { method: "local" | "api"; id: string };
