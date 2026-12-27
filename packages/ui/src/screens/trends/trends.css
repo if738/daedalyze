@@ -14,12 +14,12 @@
 }
 .tr-count {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .tr-note {
   margin: 8px 0;
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-muted);
 }
 
@@ -41,7 +41,7 @@
   margin-bottom: 8px;
 }
 .tr-name {
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg-2);
 }
 .tr-value {
@@ -49,12 +49,12 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 8px;
-  font-size: 20px;
+  font-size: var(--dz-text-xl);
   font-weight: 600;
   color: var(--dz-fg);
 }
 .tr-value small {
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   font-weight: 400;
   color: var(--dz-muted);
 }
@@ -72,7 +72,7 @@
   position: absolute;
   left: 0;
   width: 34px;
-  font-size: 10.5px;
+  font-size: var(--dz-text-2xs);
   line-height: 1;
   text-align: right;
   color: var(--dz-muted);
@@ -83,7 +83,7 @@
   display: flex;
   justify-content: space-between;
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 .tr-grid {
@@ -104,18 +104,18 @@
   stroke-dasharray: 6 4;
 }
 .tr-line {
-  stroke: var(--dz-chart-1);
+  stroke: var(--dz-series);
   stroke-width: 2;
   stroke-linecap: round;
 }
 .tr-dot {
-  fill: var(--dz-chart-1);
+  fill: var(--dz-series);
   stroke: var(--dz-bg);
   stroke-width: 2;
 }
 .tr-dot[data-few] {
   fill: var(--dz-bg);
-  stroke: var(--dz-chart-1);
+  stroke: var(--dz-series);
 }
 .tr-dot[data-active] {
   r: 5.5px;
@@ -125,7 +125,7 @@
   flex-wrap: wrap;
   gap: 6px 20px;
   margin-top: 16px;
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .tr-legend span {
@@ -139,7 +139,7 @@
 .tr-key-few {
   width: 9px;
   height: 9px;
-  border: 2px solid var(--dz-chart-1);
+  border: 2px solid var(--dz-series);
   border-radius: 50%;
 }
 .tr-key-mark {
@@ -161,7 +161,7 @@
 .tr-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   font-variant-numeric: tabular-nums;
 }
 .tr-table :is(th, td) {
@@ -175,7 +175,7 @@
   text-align: left;
 }
 .tr-table thead :is(th, td) {
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .tr-table small {
@@ -223,14 +223,14 @@
 .tr-title {
   display: block;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .tr-meta {
   display: block;
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .tr-commit[aria-pressed="true"] .tr-meta {
@@ -238,20 +238,20 @@
 }
 .tr-compared h3 {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--dz-text-md);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .tr-why {
   margin: 14px 0 6px;
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg);
 }
 .tr-caveats {
   margin: 0;
   padding-left: 18px;
   list-style: disc;
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg-2);
 }
 .tr-caveats li {
@@ -260,7 +260,7 @@
 }
 .tr-files {
   margin: 14px 0 0;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
   overflow-wrap: anywhere;
 }

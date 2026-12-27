@@ -8,7 +8,6 @@ import {
   buildModel,
   carrierOf,
   filterModel,
-  HEAT,
   heatColor,
   heatOf,
   heatWidth,
@@ -39,9 +38,6 @@ const model = (perVendor?: number) =>
     ...(perVendor ? { perVendor } : {}),
   });
 const treeOf = (m = model()) => mapTree(m, structure(), (i) => i.name);
-
-const rgb = (hex: string) =>
-  `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(" ")})`;
 
 describe("Usage map model", () => {
   it("knows an agent of the vendor's CLI from one missing in the config", () => {
@@ -185,17 +181,16 @@ describe("Usage map model", () => {
     );
   });
 
-  it("colours from blue over green and yellow to red on a log scale", () => {
+  it("colours from dim to strong in one hue on a log scale", () => {
     expect(heatOf(0, 100)).toBe(0);
     expect(heatOf(5, 0)).toBe(0);
     expect(heatOf(100, 100)).toBe(1);
     expect(heatOf(10, 100)).toBeGreaterThan(0.5);
     expect(heatOf(10, 100)).toBeLessThan(heatOf(50, 100));
-    expect(heatColor(0)).toBe(rgb(HEAT[0]));
-    expect(heatColor(1 / 3)).toBe(rgb(HEAT[1]));
-    expect(heatColor(2 / 3)).toBe(rgb(HEAT[2]));
-    expect(heatColor(1)).toBe(rgb(HEAT[3]));
-    expect(heatColor(7)).toBe(rgb(HEAT[3]));
+    expect(heatColor(0)).toContain("var(--dz-heat-hi) 0%");
+    expect(heatColor(0.5)).toContain("var(--dz-heat-hi) 50%");
+    expect(heatColor(1)).toContain("var(--dz-heat-hi) 100%");
+    expect(heatColor(7)).toBe(heatColor(1));
     expect(heatWidth(0)).toBeLessThan(heatWidth(1));
   });
 
@@ -280,7 +275,7 @@ describe("Usage map screen", () => {
     const wire = (from: string, id: string) =>
       map.querySelector(`[data-wire="${from}>n:${id}"]`) as Element;
     // The hottest wire of the left side: delegations to code-reviewer.
-    expect(wire("claude-code:main", CC_REVIEWER).getAttribute("stroke")).toBe(rgb(HEAT[3]));
+    expect(wire("claude-code:main", CC_REVIEWER).getAttribute("stroke")).toBe(heatColor(1));
     expect(wire("claude-code:main", CC_MD).hasAttribute("data-cold")).toBe(false);
     // Hot wires are drawn over the cool ones.
     const paths = [...map.querySelectorAll("[data-wire]")].map((p) => p.getAttribute("data-wire"));

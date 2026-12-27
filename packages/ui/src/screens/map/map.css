@@ -3,7 +3,7 @@
  * node buttons over an SVG of wires; a lit node traces its wires in red and
  * dims the rest. The filter row, legend and table are in ui/lists.css.
  * Colours from the --dz-* tokens, except the heat scale of the wires
- * (blue, green, yellow, red), which is data and the same in every theme.
+ * (--dz-heat-lo to --dz-heat-hi): one hue, brighter is more.
  */
 .dz-wires {
   overflow-x: auto;
@@ -46,7 +46,7 @@
   opacity: 0.07;
 }
 .dz-wlab {
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   fill: var(--dz-fg-2);
   font-variant-numeric: tabular-nums;
 }
@@ -62,7 +62,7 @@
   position: absolute;
   top: 14px;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-accent-text);
   white-space: nowrap;
 }
@@ -114,7 +114,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 400;
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
 }
 
 .dz-wn-agent {
@@ -128,12 +128,12 @@
 }
 .dz-wn-agent::before {
   width: 4px;
-  background: var(--dz-accent);
+  background: var(--k);
 }
 .dz-wn-agent b {
   max-width: 100%;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   line-height: 1.15;
 }
 .dz-wn-agent span {
@@ -141,7 +141,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 
@@ -160,7 +160,7 @@
 }
 .dz-wn-body {
   flex: none;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
   white-space: nowrap;
 }
@@ -168,7 +168,7 @@
   flex: none;
   min-width: 34px;
   text-align: right;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   font-weight: 700;
   color: var(--dz-fg-2);
   font-variant-numeric: tabular-nums;
@@ -195,7 +195,7 @@
 }
 .dz-wn-session span {
   flex: none;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 
@@ -212,7 +212,7 @@
   font-family: var(--dz-font);
   font-style: normal;
   font-weight: 400;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 
@@ -243,7 +243,7 @@
   gap: 6px;
 }
 .dz-mband {
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   font-weight: 600;
   fill: var(--dz-muted);
 }
@@ -262,7 +262,7 @@
 .dz-wn-chev {
   flex: none;
   width: 10px;
-  font-size: 10px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 .dz-wn-group[aria-expanded="true"] {
@@ -275,7 +275,7 @@
   flex: none;
   padding: 0 5px;
   border-left: 3px solid var(--heat);
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   font-weight: 600;
   color: var(--dz-fg-2);
   font-variant-numeric: tabular-nums;

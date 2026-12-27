@@ -26,7 +26,7 @@
   display: none;
 }
 :root:root .dz-h {
-  font-size: 14px;
+  font-size: var(--dz-text-md);
 }
 /* A chip that is not a button is a fact: it must not look like one to press. */
 :root:root span.dz-chip {
@@ -38,12 +38,12 @@
 /* ---------- controls: fills instead of frames ---------- */
 
 :root:root .dz-hero h1 {
-  font-size: 26px;
+  font-size: var(--dz-text-2xl);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 :root:root .dz-big .dz-val {
-  font-size: 34px;
+  font-size: var(--dz-text-3xl);
   letter-spacing: -0.025em;
 }
 :root:root .dz-tile .dz-tile-v,
@@ -218,7 +218,7 @@
 }
 :root:root .dz-qi .dz-imp {
   font-weight: 400;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 :root:root .dz-qi .dz-fix {
@@ -340,7 +340,7 @@
 :root:not([data-theme="daedalyze"]) .ld-card .ld-price {
   grid-area: price;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--dz-text-lg);
 }
 :root:not([data-theme="daedalyze"]) .ld-card .ld-price small {
   margin: 0;
@@ -348,12 +348,12 @@
 :root:not([data-theme="daedalyze"]) .ld-card .ld-nm {
   grid-area: name;
   padding: 0;
-  font-size: 14px;
+  font-size: var(--dz-text-md);
 }
 :root:not([data-theme="daedalyze"]) .ld-card .ld-why {
   grid-area: why;
   padding: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
 }
 :root:not([data-theme="daedalyze"]) .ld-card .ld-body {
   grid-area: body;
@@ -365,7 +365,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
 }
 :root:not([data-theme="daedalyze"]) .ld-card .ld-use[data-tone="muted"] {
   font-style: normal;
@@ -381,7 +381,7 @@
   grid-area: body;
   justify-self: start;
   padding: 0;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-fg-2);
   background: none;
   transform: none;
@@ -494,7 +494,7 @@
   display: grid;
   padding-block: 6px;
   border-bottom: 1px solid var(--dz-border-strong);
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
   background: var(--dz-bg);
 }
@@ -528,7 +528,7 @@
   background: currentColor;
 }
 :root:root .sx-when b {
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
 }
 :root:root .sx-kda {
   display: grid;
@@ -541,7 +541,7 @@
 }
 :root:root .sx-kda b {
   font-weight: 400;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
 }
 :root:root .sx-row .sx-kda small {
   display: none;
@@ -701,7 +701,7 @@
 :root:root .rl-h {
   padding: 0;
   border: 0;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg);
 }
 :root:root .rl-list > li {

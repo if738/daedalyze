@@ -25,7 +25,7 @@
 
 .ld-note {
   margin: 6px 0 0;
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-muted);
 }
 
@@ -40,13 +40,13 @@
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--dz-ok) 45%, var(--dz-border));
   background: color-mix(in srgb, var(--dz-ok) 6%, var(--dz-bg));
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg-2);
 }
 .ld-wtag {
   padding: 1px 8px;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-bg);
   background: var(--dz-fg-2);
 }
@@ -55,7 +55,7 @@
 }
 .ld-sav {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-ok);
 }
 .ld-was {
@@ -79,7 +79,7 @@
 }
 .ld-capfoot {
   margin: 0 0 6px;
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   line-height: 1.7;
   color: var(--dz-fg-2);
 }
@@ -92,7 +92,7 @@
   border-left: 3px solid var(--dz-warn);
   border-radius: var(--dz-radius);
   background: color-mix(in srgb, var(--dz-warn) 6%, transparent);
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   line-height: 1.7;
   color: var(--dz-fg-2);
 }
@@ -101,7 +101,7 @@
   padding: 10px 12px;
   border: 1px solid var(--dz-border-strong);
   background: var(--dz-panel);
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg-2);
 }
 .ld-snippet p {
@@ -121,7 +121,7 @@
   border: 1px solid var(--dz-border-strong);
   background: var(--dz-input);
   font-family: var(--dz-mono);
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-fg);
   user-select: text;
 }
@@ -151,7 +151,7 @@
   align-items: center;
   gap: 6px 12px;
   padding: 9px 12px;
-  font-size: 13.5px;
+  font-size: var(--dz-text-md);
   line-height: 1.5;
 }
 .ld-hl + .ld-hl {
@@ -164,7 +164,7 @@
 /* "Getting started": one line with the next step; all of them unfold under it. */
 .ld-guide {
   margin: -12px 0 26px;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
 }
 .ld-guide-row {
   display: flex;
@@ -196,7 +196,7 @@
   align-items: center;
   gap: 6px 12px;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   line-height: 1.5;
 }
 .ld-step + .ld-step {
@@ -218,7 +218,7 @@
   height: 16px;
   border: 1px solid var(--dz-border-strong);
   border-radius: 4px;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   line-height: 1;
 }
 .ld-step[data-done] .ld-step-box {
@@ -284,17 +284,17 @@
   margin-left: auto;
   text-align: right;
   font-weight: 600;
-  font-size: 16.5px;
+  font-size: var(--dz-text-lg);
   line-height: 1.2;
   color: var(--dz-fg);
 }
 .ld-slot[data-big] .ld-price {
-  font-size: 24px;
+  font-size: var(--dz-text-2xl);
 }
 .ld-price small {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   font-weight: 400;
   color: var(--dz-muted);
 }
@@ -303,20 +303,20 @@
   padding: 4px 14px 0 16px;
   overflow: hidden;
   font-weight: 600;
-  font-size: 16px;
+  font-size: var(--dz-text-lg);
   line-height: 1.2;
   overflow-wrap: anywhere;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 .ld-slot[data-big] .ld-nm {
-  font-size: 20px;
+  font-size: var(--dz-text-xl);
 }
 .ld-why {
   display: -webkit-box;
   padding: 3px 14px 0 16px;
   overflow: hidden;
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -327,7 +327,7 @@
 }
 .ld-body {
   padding: 4px 14px 0 16px;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-fg-2);
 }
 .ld-use {
@@ -338,7 +338,7 @@
   margin-top: auto;
   padding: 8px 14px 10px 16px;
   border-top: 1px solid color-mix(in srgb, var(--dz-fg) 6%, transparent);
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-fg-2);
 }
 .ld-use[data-tone="muted"] {
@@ -382,7 +382,7 @@
   right: 12px;
   padding: 2px 8px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-bg);
   background: var(--dz-fg-2);
   transform: rotate(-6deg);
@@ -396,7 +396,7 @@
   gap: 3px;
   padding: 1px 7px 2px;
   font-weight: 600;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   white-space: nowrap;
   color: #1a1400;
   background: var(--dz-warn);
@@ -423,7 +423,7 @@
   gap: 8px 16px;
   margin: 0 0 10px;
   padding: 14px 16px;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg-2);
 }
 .ld-whatif.dz-blade[data-on] {
@@ -431,7 +431,7 @@
   --fill: color-mix(in srgb, var(--dz-ok) 5%, var(--dz-panel));
 }
 .ld-whatif b {
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg);
 }
 .ld-acts {
@@ -460,12 +460,12 @@
   border-bottom: 0;
 }
 .ld-rank-i {
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-muted);
 }
 .ld-rank-nm {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   text-align: left;
   color: var(--dz-fg);
   overflow-wrap: anywhere;
@@ -479,7 +479,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 8px;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .ld-rank-sub [data-dead] {
@@ -504,11 +504,11 @@
 .ld-rank-tok {
   text-align: right;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
 }
 .ld-rank-tok small {
   display: block;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   font-weight: 400;
   color: var(--dz-muted);
 }
@@ -522,7 +522,7 @@
   border: 1px solid var(--dz-ok);
   background: color-mix(in srgb, var(--dz-ok) 8%, transparent);
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   white-space: nowrap;
   color: var(--dz-fg);
   cursor: pointer;
@@ -607,25 +607,25 @@
   display: block;
   overflow: hidden;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .ld-tm span {
   font-weight: 600;
-  font-size: 16.5px;
+  font-size: var(--dz-text-lg);
 }
 .ld-tm [data-sm] {
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
 }
 .ld-tm em {
   display: block;
   font-style: normal;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-fg-2);
 }
 .ld-tm .ld-tm-tiny {
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-fg-2);
 }
 .ld-tm[data-dead] {
@@ -673,7 +673,7 @@
 .ld-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
 }
 .ld-table th,
 .ld-table td {
@@ -684,7 +684,7 @@
 }
 .ld-table th {
   font-weight: 600;
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .ld-table .ld-r {
@@ -730,7 +730,7 @@
   display: -webkit-box;
   overflow: hidden;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   line-height: 1.1;
   overflow-wrap: break-word;
   -webkit-line-clamp: 2;
@@ -738,19 +738,19 @@
 }
 .ld-mini .ld-mini-r {
   grid-row: span 2;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   text-align: right;
   color: var(--dz-fg-2);
 }
 .ld-mini .ld-mini-r small {
   font-family: var(--dz-font);
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 .ld-mini .ld-mini-s {
   grid-column: 2;
   overflow: hidden;
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dz-muted);
@@ -811,7 +811,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
   cursor: pointer;
 }
@@ -842,13 +842,13 @@
 }
 .ld-ikind {
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--k);
 }
 .ld-ihero h1 {
   margin: 2px 0 8px;
   font-weight: 600;
-  font-size: 20px;
+  font-size: var(--dz-text-xl);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -898,25 +898,25 @@
 }
 .ld-costlist b {
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: var(--dz-text-lg);
   line-height: 1.2;
   color: var(--dz-fg);
 }
 .ld-costlist small {
   flex: none;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .ld-costlist span span {
   margin-left: 4px;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dz-fg-2);
 }
 .dz-tile-v.ld-status {
-  font-size: 24px;
+  font-size: var(--dz-text-2xl);
 }
 .ld-status[data-tone="ok"] {
   color: var(--dz-ok);
@@ -953,16 +953,16 @@
 }
 .ld-ucell b {
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: var(--dz-text-lg);
   line-height: 1.2;
   color: var(--k);
 }
 .ld-ucell span {
   font-family: var(--dz-mono);
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
 }
 .ld-ucell small {
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 .ld-ucell[data-zero] {
@@ -1039,7 +1039,7 @@
   display: flex;
   justify-content: space-between;
   padding: 4px 2px 0;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 
@@ -1080,30 +1080,30 @@ button.ld-row:focus-visible {
 }
 .ld-row-n {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
 }
 .ld-row-n small {
   margin-left: 6px;
   font-family: var(--dz-font);
   font-weight: 400;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .ld-row-s {
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .ld-row-v {
   grid-row: span 2;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   text-align: right;
 }
 .ld-row-v small {
   margin-left: 4px;
   font-family: var(--dz-font);
   font-weight: 400;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 .ld-row-bar {
@@ -1125,13 +1125,13 @@ button.ld-row:focus-visible {
   align-items: center;
 }
 .ld-twin-cx {
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   text-align: center;
   color: var(--dz-muted);
 }
 .ld-twin-cx b {
   display: block;
-  font-size: 20px;
+  font-size: var(--dz-text-xl);
 }
 .ld-twin-cx[data-same] {
   color: var(--dz-ok);
@@ -1150,7 +1150,7 @@ button.ld-row:focus-visible {
     color-mix(in srgb, var(--dz-fg) 2%, transparent) 0 4px,
     transparent 4px 10px
   );
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   text-align: center;
   color: var(--dz-muted);
 }
