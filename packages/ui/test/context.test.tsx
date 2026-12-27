@@ -67,6 +67,35 @@ const hero = () => screen.getByRole("heading", { level: 1 }).closest("header") a
 const items = () => screen.findByRole("list", { name: "Items loaded at session start" });
 
 describe("Context screen", () => {
+  it("says when the size of an MCP server was measured, and how to measure one", async () => {
+    const report = recorded<ContextResult>("context/get", MAIN);
+    const others = report.report.lines.filter((l) => l.kind !== "mcpServer");
+    const [line] = others;
+    if (!line) throw new Error("no line");
+    const server = {
+      ...line,
+      nodeId: "claude-code:mcpServer:project:db",
+      kind: "mcpServer" as const,
+    };
+    const known = {
+      tokens: 900,
+      size: { origin: "observed" as const, at: "2026-12-20T12:00:00Z" },
+    };
+    const lines = (more: object) => ({
+      ...report,
+      report: {
+        ...report.report,
+        lines: [...others, { ...server, name: "db", ...more }],
+      },
+    });
+    renderWith(<ContextScreen />, fakeTransport({ "context/get": () => lines({ tokens: null }) }));
+    expect(await screen.findByText("dz budget --measure-mcp")).toBeTruthy();
+    cleanup();
+    renderWith(<ContextScreen />, fakeTransport({ "context/get": () => lines(known) }));
+    expect(await within(await items()).findByText(/size measured 2026-12-20/)).toBeTruthy();
+    expect(screen.queryByText("dz budget --measure-mcp")).toBeNull();
+  });
+
   it("says what is in no file, and asks for no sessions it cannot read", async () => {
     const init = recorded<InitializeResult>("initialize");
     const vendors = init.vendors.map((v) => ({

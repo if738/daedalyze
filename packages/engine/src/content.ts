@@ -43,7 +43,7 @@ const LISTED = new Set<IRNode["kind"]>(["skill", "agent", "command", "instructio
  * - `full` of Markdown nodes: the body without frontmatter (frontmatter is
  *   configuration, not prompt), cut to the node's line range when the node
  *   covers only part of its file.
- * - MCP servers: `null`; tool schemas are only known from `tools/list`.
+ * - MCP servers: `null`; tool schemas are only known from `tools/list` (`BudgetOptions.measured`).
  * - Hooks, permissions, plugins, tools: `null`; never context by themselves.
  */
 export async function nodeText(

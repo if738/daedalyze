@@ -13,6 +13,12 @@
   path of the repository, the vendor, the date, and for each hook, MCP server and other command its name, its file, a digest, and the paths and digests
   of the scripts it names. The commands themselves and the values of variables are not kept. A trial (`--patch`, `--without`) makes a git worktree in `trials/` of the same directory. The command
   removes it when the session never started, or after you said yes; otherwise it stays until you remove it.
+- `dz budget --measure-mcp` is the other exception: it starts the MCP servers of the repository on your machine, without a sandbox, or
+  connects to their addresses, to ask for their list of tools. It shows first what will start, with which variables, and asks; without the flag nothing
+  starts. A server gets the variables its config names and a few that programs need, such as `PATH`, not your whole environment. No
+  tool is called, and the program is stopped after the answer or after a minute. Kept in `mcp-sizes.json` in the cache directory: a digest of
+  the config, the date, the number of tools and their size in tokens. The names and texts of the tools are not kept. Servers in your
+  home directory are not started. With `--tokens api` the texts of the tools go to the token counter of the provider, as other texts do.
 - Your personal files (`~/.claude`, `~/.codex`, `~/.agents`) are read only when you ask: `--user` on the command
   line, **Count personal settings** in the browser (until `dz ui` stops), or the setting of the IDE. Files with
   credentials are never opened.

@@ -216,7 +216,7 @@ export function reportMarkdown(report: Report, options: { linkBase?: string } = 
     ...more(findings.length, MAX_LISTED, "dz lint"),
   ];
   const limitText = (c: CrossedLimit): string =>
-    `${who(c.vendor, c.agent)} starts with ${count(c.tokens)} tokens, ${count(c.tokens - c.threshold)} over the ${c.level === "error" ? "limit" : "warning threshold"} of ${count(c.threshold)}${c.before ? "; it was over before this change too" : ""}`;
+    `${c.server === undefined ? `${who(c.vendor, c.agent)} starts with ${count(c.tokens)} tokens` : `the tools of MCP server ${code(c.server)} (${text(vendorName(c.vendor))}) take ${count(c.tokens)} tokens`}, ${count(c.tokens - c.threshold)} over the ${c.level === "error" ? "limit" : "warning threshold"} of ${count(c.threshold)}${c.before ? "; it was over before this change too" : ""}`;
 
   // ---------- what the parts below say ----------
 

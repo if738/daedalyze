@@ -62,6 +62,7 @@ import {
 import { validateDataset } from "@daedalyze/runner";
 import type { SessionSummary, SourceFile, TraceStore } from "@daedalyze/store";
 import { customReach, usedBySource } from "./custom-budget.ts";
+import { knownSize, readMcpSizes, serverDigest, sharedServerOf } from "./mcp-sizes.ts";
 import type { ChangedFile } from "./protocol.ts";
 
 /**
@@ -411,6 +412,8 @@ export const agentsOf = (ir: HarnessIR): IRNode[] =>
 export interface BudgetSelection {
   vendor?: string;
   agent?: string;
+  /** The repository this harness is another state of: the sizes of its MCP servers hold here too. */
+  measuredIn?: string;
 }
 
 export interface VendorReport {
@@ -431,6 +434,8 @@ export async function budgetReports(
 ): Promise<VendorReport[]> {
   const budgets = budgetConfig(harness.config);
   const reader = new SourceReader(harness.repo);
+  const sizes = await readMcpSizes();
+  const root = options.measuredIn ?? harness.repo.root;
   // Each vendor is its own session; `custom` sources are only read when told to.
   const parts = [...harness.parts, ...(options.vendor ? harness.apart : [])].filter(
     (part) =>
@@ -470,6 +475,13 @@ export async function budgetReports(
         counter,
         budgets,
         reader,
+        measured: (node, loaded) => {
+          if (node.kind !== "mcpServer") return undefined;
+          const shared = sharedServerOf(part.adapter, node);
+          return "server" in shared
+            ? knownSize(sizes, serverDigest(root, shared.server), counter.id, loaded)
+            : undefined;
+        },
       });
       reports.push({ vendor: part.adapter.id, report });
     }

@@ -2,7 +2,7 @@
 
 import { formatNumber } from "@daedalyze/server/words";
 
-export { formatNumber, shortTokens } from "@daedalyze/server/words";
+export { dayOf, formatNumber, shortTokens } from "@daedalyze/server/words";
 
 /** `12 345` tokens, `≈12 345` for a local estimate, `?` when unknown. */
 export function formatTokens(n: number | null | undefined, approximate = false): string {

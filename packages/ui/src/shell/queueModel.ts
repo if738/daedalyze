@@ -105,6 +105,9 @@ export function titleOf(f: Finding, nameOf: (nodeId: string) => string | undefin
   if (f.code === "trace/unknown-component" && ghost)
     return `Not in config: ${ghost[1]} ${ghost[2]}`;
   if (f.source === "budget") {
+    const server = f.agent === undefined && f.nodeId ? nameOf(f.nodeId) : undefined;
+    if (server)
+      return `Over the ${f.level === "error" ? "fail" : "warn"} limit: tools of ${server}`;
     const who = f.agent ? f.agent : "Main agent";
     return `Over the ${f.level === "error" ? "fail" : "warn"} limit: ${who}`;
   }
@@ -187,7 +190,7 @@ function rowOf(
       : `${formatNumber(impact.tokens)} tok once`;
   } else if (topic === "tokens" && f.code === "trace/never-used") {
     display = "? tok";
-    impactTitle = "Size unknown: MCP tool schemas need tools/list from the running server";
+    impactTitle = "Size unknown: only the running server knows it. dz budget --measure-mcp asks it";
     reason = "size unknown · loaded at every start, never used";
     // After the rows whose cost is known: there is nothing to compare it with.
     score = -1;

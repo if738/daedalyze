@@ -76,7 +76,7 @@ const nameOf = (nodeId: string): string => nodeId.split(":").slice(3).join(":");
 
 /** The message of a finding as a sentence of its own; a budget names its agent. */
 function sentence(f: Finding): string {
-  if (f.source !== "budget") return upper(f.message);
+  if (f.source !== "budget" || f.agent === undefined) return upper(f.message);
   const vendor = f.vendor ? ` (${f.vendor})` : "";
   return `${f.agent ? `Agent ${f.agent}` : "Main agent"}${vendor}: ${f.message}`;
 }
@@ -99,8 +99,8 @@ const codesOf = (findings: readonly Finding[]): string[] => [
 function targetOf(findings: readonly Finding[]): HighlightTarget {
   const [only, ...others] = findings;
   if (only && others.length === 0) {
-    if (only.source === "budget" && only.vendor)
-      return { to: "context", vendor: only.vendor, agent: only.agent ?? null };
+    if (only.source === "budget" && only.vendor && only.agent !== undefined)
+      return { to: "context", vendor: only.vendor, agent: only.agent };
     if (only.nodeId) return { to: "component", nodeId: only.nodeId };
   }
   return { to: "queue", codes: codesOf(findings) };
@@ -166,10 +166,7 @@ function budget(found: readonly Finding[]): Highlight | undefined {
   return {
     code: "budget",
     level: "warn",
-    text:
-      found.length === 1
-        ? sentence(first)
-        : `${plural(found.length, "context")} are over their token budget`,
+    text: found.length === 1 ? sentence(first) : `${found.length} token budgets are exceeded`,
     target: targetOf(found),
   };
 }

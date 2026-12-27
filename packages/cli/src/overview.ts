@@ -206,7 +206,9 @@ export function overviewText(overview: Overview, terminal: Terminal = PLAIN): st
     for (const { row, budget } of crossed)
       page.level(
         budget.level,
-        `${row.name}, ${vendorName(budget.vendor)}${budget.agent ? `, agent ${budget.agent}` : ""}: ${count(budget.tokens)} tokens at start, over ${count(budget.threshold)}`,
+        budget.nodeId
+          ? `${row.name}, ${vendorName(budget.vendor)}: ${budget.message}`
+          : `${row.name}, ${vendorName(budget.vendor)}${budget.agent ? `, agent ${budget.agent}` : ""}: ${count(budget.tokens)} tokens at start, over ${count(budget.threshold)}`,
       );
   }
   if (unread.length > 0) {

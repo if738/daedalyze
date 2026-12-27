@@ -164,7 +164,7 @@ export interface Finding {
   sessions?: (SessionRef & { eventIndex?: number })[];
   /** For `trace/never-used`: the sessions it was looked for in. */
   searched?: number;
-  /** For budget findings: the vendor and agent (`null`: main agent). */
+  /** For budget findings: the vendor and agent (`null`: main agent; absent: about one MCP server). */
   vendor?: string;
   agent?: string | null;
   /** What the finding costs, for ranking the Fix queue; absent when not known. */

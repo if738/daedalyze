@@ -71,3 +71,10 @@ export function shortPath(path: string, max = 30): string {
   }
   return `…/${out}`;
 }
+
+/** The day of an ISO time where the reader is, as `2026-12-27`. */
+export function dayOf(iso: string): string {
+  const at = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+}

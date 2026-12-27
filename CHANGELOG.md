@@ -33,6 +33,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   and whether a Codex hook waits for your approval. Rules are in the file only as digests. `--hide-personal` leaves out the values of your
   settings too. Files of older versions are still read, and the output says what they lack; an older Daedalyze refuses a new file.
 - The README shows `dz run --base`: whether a change of the harness made the work better or worse.
+- `dz budget --measure-mcp` tells how much context the tools of an MCP server take. It starts the servers of the repository, or connects to them, and
+  asks for their list of tools; it shows what will run first, and asks. No tool is called. The size is kept with its date, so Context and the other reports
+  show it too. Without the flag nothing is started.
+- `mcp_schema_tokens_per_server` in `budgets` is checked now, for servers whose size was measured.
 
 ## 0.4.1 (2026-12-26)
 

@@ -53,6 +53,7 @@ import { registerInitCommand } from "./init.ts";
 import { type LaunchHooks, registerLaunchCommand } from "./launch.ts";
 import { mechanicalFixes } from "./lint-fix.ts";
 import { registerLiveCommand } from "./live.ts";
+import { type Measured, type MeasureHooks, measureServers } from "./measure.ts";
 import { registerNewCommand } from "./new.ts";
 import { registerOptimizeCommand } from "./optimize.ts";
 import { registerOverviewCommand } from "./overview.ts";
@@ -74,6 +75,7 @@ import {
   budgetView,
   linkedTokens,
   lintView,
+  measuredText,
   notInFiles,
   scanView,
 } from "./views.ts";
@@ -188,7 +190,7 @@ function budgetText(reports: { vendor: string; report: BudgetReport }[], nothing
       const tokens = line.tokens === null ? "?" : String(line.tokens);
       const share = line.share === undefined ? "" : shareText(line.share);
       const rank = line.rank === undefined ? "" : `#${line.rank}`;
-      const flags = `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}`;
+      const flags = `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}${measuredText(line)}`;
       out.push(
         `  ${padStart(tokens, 6)} ${padStart(share, 4)} ${padStart(rank, 4)}  ${pad(line.kind, 11)} ${pad(line.name, 40)} ${flags}`,
       );
@@ -198,7 +200,9 @@ function budgetText(reports: { vendor: string; report: BudgetReport }[], nothing
       .join(", ");
     out.push(`  by kind: ${kinds || "none"}`);
     if (report.unknown.length > 0) {
-      out.push(`  unknown size: ${report.unknown.length} (MCP tool schemas need tools/list)`);
+      out.push(
+        `  unknown size: ${report.unknown.length} (MCP tool schemas; budget --measure-mcp asks the servers)`,
+      );
     }
     const { linked = [] } = report;
     if (linked.length > 0) {
@@ -260,6 +264,8 @@ export interface ProgramHooks {
   model?: ModelFn;
   /** The machine, the questions and the start of `launch`. */
   launch?: Partial<LaunchHooks>;
+  /** The machine and the question of `budget --measure-mcp`. */
+  measure?: Partial<MeasureHooks>;
 }
 
 export function program(
@@ -379,10 +385,17 @@ export function program(
     .option("--model <id>", "model whose tokenizer --tokens api uses")
     .option("--no-cache", "do not use the token cache")
     .option("--base <ref>", "show the change against a git ref, e.g. main")
+    .option(
+      "--measure-mcp",
+      "start the MCP servers of the repository and ask for the size of their tools; shows what will run and asks",
+    )
+    .option("--yes", "with --measure-mcp: do not ask before the servers are started")
     .action(
       async (
         path: string,
         options: CommonOptions & {
+          measureMcp?: boolean;
+          yes?: boolean;
           vendor?: string;
           agent?: string;
           tokens: string;
@@ -393,6 +406,15 @@ export function program(
       ) => {
         const harness = await loadHarness(harnessOptions(path, options));
         const counter = counterFor(options);
+        let measured: Measured[] | undefined;
+        if (options.measureMcp) {
+          if (options.format === "json" && !options.yes)
+            throw new UsageError(
+              "--measure-mcp with --format json needs --yes: it starts the MCP servers without asking",
+            );
+          const yes = options.yes === true;
+          measured = await measureServers(harness, options, counter, io, yes, hooks.measure);
+        } else if (options.yes) throw new UsageError("--yes goes with --measure-mcp");
         const reports = await budgetReports(harness, options, counter);
         if (options.agent && reports.length === 0) {
           throw new UsageError(`agent ${options.agent} is not found`);
@@ -403,14 +425,19 @@ export function program(
           try {
             // Same options on both sides; the user layer is not part of the ref.
             const baseHarness = await loadHarness(harnessOptions(base.dir, options));
-            const baseReports = await budgetReports(baseHarness, options, counter, true);
+            const { vendor, agent } = options;
+            const selection = { vendor, agent, measuredIn: harness.repo.root };
+            const baseReports = await budgetReports(baseHarness, selection, counter, true);
             delta = { ref: base.ref, commit: base.commit, ...budgetDelta(baseReports, reports) };
           } finally {
             base.cleanup();
           }
         }
         await saveCounter(counter);
-        if (options.format === "json") io.stdout(json(delta ? { reports, delta } : { reports }));
+        if (options.format === "json")
+          io.stdout(
+            json({ reports, ...(delta ? { delta } : {}), ...(measured ? { measured } : {}) }),
+          );
         else if (io.terminal)
           io.stdout(
             delta

@@ -10,6 +10,7 @@ export * from "./generate.ts";
 export * from "./grade.ts";
 export * from "./import.ts";
 export * from "./judge.ts";
+export * from "./mcp-tools.ts";
 export * from "./mine.ts";
 export * from "./mocks.ts";
 export * from "./model.ts";

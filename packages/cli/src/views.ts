@@ -6,6 +6,7 @@
 import { basename } from "node:path";
 import {
   type AcceptedFinding,
+  type BudgetLine,
   type BudgetReport,
   type CoverageReport,
   type DriftItem,
@@ -17,6 +18,7 @@ import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import {
   ADAPTERS,
   type BudgetDelta,
+  dayOf,
   type SessionListItem,
   SHARE_OF,
   shareText,
@@ -151,6 +153,10 @@ export const linkedTokens = (lines: NonNullable<BudgetReport["linked"]>): number
 export const notInFiles = (vendor: string): string | undefined =>
   ADAPTERS.find((adapter) => adapter.id === vendor)?.notInFiles;
 
+/** When the size is from a running server and not from a file. */
+export const measuredText = ({ size }: Pick<BudgetLine, "size">): string =>
+  size ? `, measured ${dayOf(size.at)}` : "";
+
 export function budgetView(
   reports: readonly { vendor: string; report: BudgetReport }[],
   terminal: Terminal,
@@ -174,7 +180,7 @@ export function budgetView(
           { text: kindName(line.kind), tone: line.kind },
           { text: line.name, flex: true },
           dim(
-            `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}`,
+            `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}${measuredText(line)}`,
           ),
         ]),
     );
@@ -206,7 +212,7 @@ export function budgetView(
   if (reports.length > 0) notes.push(`%: ${SHARE_OF}.`);
   if (reports.some((r) => r.report.unknown.length > 0))
     notes.push(
-      "?: the size of MCP tool schemas is known only to the running server, so no share counts them.",
+      `?: the size of MCP tool schemas is known only to the running server, so no share counts them. ${program()} budget --measure-mcp asks it.`,
     );
   if (counter) notes.push(counter.method === "local" ? ESTIMATE : `Counts from ${counter.id}.`);
   page.note(...(notes.length > 0 ? notes : [nothing]));
