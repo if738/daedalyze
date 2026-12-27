@@ -105,9 +105,5 @@ export function editShared(text: string, change: MetadataChange): TextEdit {
   // The editor of the kit takes the fences away with the last key.
   const isLast = value === null && Object.keys(header.data).every((name) => name === key);
   if (!header.broken && !isLast) return editFrontmatter(text, change);
-  return editHeader(
-    text,
-    key,
-    value === null || typeof value === "string" ? value : value.join(", "),
-  );
+  return editHeader(text, key, Array.isArray(value) ? value.join(", ") : (value as string | null));
 }

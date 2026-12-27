@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { HarnessIR, HookNode, IRNode } from "@daedalyze/ir";
 import {
   applyEdits,
+  type FormattingOptions,
   type JSONPath,
   modify,
   type ParseError,
@@ -73,7 +74,7 @@ export type TextPlace = "lines" | "body" | FieldPlace;
 export interface FieldPlace extends Omit<MetadataChange, "value"> {
   edit: (text: string, change: MetadataChange) => TextEdit;
   /** The value as the vendor stores it. Default: as given. */
-  value?: string | readonly string[] | null;
+  value?: MetadataChange["value"];
 }
 
 type Cannot = { cannot: string };
@@ -521,13 +522,29 @@ export async function patchEdits(
 }
 
 /** Deletes the values at `paths` from JSON or JSONC. */
-function withoutJson(before: string, paths: readonly JSONPath[]): string {
+function withoutJson(before: string, paths: readonly JSONPath[]): TextEdit {
   // Later array items first, so the indices of the earlier ones still hold.
   const ordered = [...paths].sort((a, b) => compareJsonPaths(b, a));
   let text = before;
-  for (const path of ordered)
-    text = applyEdits(text, modify(text, path, undefined, { formattingOptions: FORMAT }));
-  return text;
+  for (const path of ordered) text = cutJson(text, path, FORMAT);
+  return readJson(before) !== undefined && readJson(text) === undefined
+    ? { cannot: "it cannot be taken out without touching the rest of the file" }
+    : text;
+}
+
+/** Deletes one value, and the comma after it where the library leaves that behind. */
+function cutJson(text: string, path: JSONPath, formattingOptions: FormattingOptions): string {
+  const after = applyEdits(text, modify(text, path, undefined, { formattingOptions }));
+  if (readJson(after) !== undefined) return after;
+  const errors: ParseError[] = [];
+  parseJsonc(after, errors, { allowTrailingComma: true });
+  const comma = errors.find(({ offset }) => after[offset] === ",")?.offset;
+  if (comma === undefined) return after;
+  const rest = after.slice(comma + 1);
+  // With the line it stood on, if nothing else is there.
+  const alone = /(?:\r?\n)[ \t]*$/.exec(after.slice(0, comma));
+  const cut = alone && /^[ \t]*\r?\n/.test(rest) ? alone.index : comma;
+  return after.slice(0, cut) + rest;
 }
 
 /**
@@ -579,6 +596,40 @@ export function addToJson(
   return isDeepStrictEqual(readJson(after, strict), expected)
     ? mark + after
     : { cannot: "it cannot be added without touching the rest of the file" };
+}
+
+/**
+ * Sets the value at `path` in JSON or JSONC, or deletes it with null. Everything
+ * else stays, comments too.
+ */
+export function setInJson(
+  text: string,
+  path: readonly (string | number)[],
+  value: MetadataChange["value"],
+): TextEdit {
+  const data = readJson(text);
+  if (data === undefined) return { cannot: "it is not valid JSON" };
+  const expected = structuredClone(data);
+  let parent: Record<string | number, unknown> = expected;
+  for (const key of path.slice(0, -1)) {
+    const next = parent[key];
+    if (next === null || typeof next !== "object")
+      return { cannot: `there is no ${path.slice(0, -1).join(".")} in it` };
+    parent = next as Record<string | number, unknown>;
+  }
+  const last = path.at(-1) as string | number;
+  if (isDeepStrictEqual(parent[last], value ?? undefined)) return text;
+  if (value === null) delete parent[last];
+  else parent[last] = value;
+  const indent = /^(?:\t| +)(?=")/m.exec(text)?.[0] ?? "  ";
+  const formattingOptions = { insertSpaces: indent !== "\t", tabSize: indent.length };
+  const after =
+    value === null
+      ? cutJson(text, [...path], formattingOptions)
+      : applyEdits(text, modify(text, [...path], value, { formattingOptions }));
+  return isDeepStrictEqual(readJson(after), expected)
+    ? after
+    : { cannot: `${last} cannot be changed without touching the rest of the file` };
 }
 
 /**

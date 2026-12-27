@@ -19,7 +19,7 @@ import {
 import type { AgentNode, Edge, IRNode } from "@daedalyze/ir";
 import { headerOf, isOptional, VENDOR, type Version } from "./common.ts";
 import type { Config, Doc } from "./config.ts";
-import { isDenied, type Rule, rulesIn } from "./permissions.ts";
+import { isDenied, type Rule, rulesIn, toolsIn } from "./permissions.ts";
 
 /**
  * Agents as OpenCode finds them (code of 2.6.7 and 1.19.6, compared with both,
@@ -194,6 +194,9 @@ export async function agentsOf(
     const model = modelOf(data.model);
     if (description) winner.description = description;
     if (model) winner.model = model;
+    const limits = parts.filter((part) => rulesIn(part.data).length > 0);
+    const tools = limits.length === 1 && limits[0] ? toolsIn(limits[0].data) : undefined;
+    if (tools) winner.tools = tools;
     // Version 1 offers a subagent the others only when a rule speaks of them.
     const hearsNone =
       version === 1 &&
@@ -295,7 +298,7 @@ async function ofDir(
 }
 
 /** The keys that define agents; where a name stands under two, the last one counts. */
-const KEYS = { 1: ["agents", "agent", "mode"], 2: ["agent", "mode", "agents"] };
+export const KEYS = { 1: ["agents", "agent", "mode"], 2: ["agent", "mode", "agents"] };
 
 async function ofDoc(
   doc: Doc,
@@ -368,7 +371,11 @@ export const handsOn: NonNullable<HarnessAdapter["handsOn"]> = (from, to) => {
   if (from.kind === "agent" && from.ext?.startsNone)
     return { can: "no", reason: "OpenCode does not let this subagent start another one" };
   if (from.kind === "agent" ? isDeniedTo(to, from.name) : to.ext?.deniedToMain)
-    return { can: "no", reason: "the permissions deny it" };
+    return {
+      can: "no",
+      reason: "the permissions deny it",
+      ...(from.kind === "agent" && from.tools ? { tools: [...from.tools, "task"] } : {}),
+    };
   return from.kind === "agent"
     ? { can: "yes", reason: "a subagent may start others, up to a limit of depth" }
     : { can: "yes", reason: "the main agent may start any subagent that its permissions allow" };

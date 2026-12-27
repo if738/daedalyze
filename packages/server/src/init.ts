@@ -176,6 +176,11 @@ async function plan(options: HarnessOptions, init: InitOptions): Promise<InitPla
   if (!best) throw new Error("no vendor");
   if (best.refused.length > 0) return { refused: best.refused };
   const { ops, notes, losses, limited } = best;
+  const own = await withPatch(harness, options, { ops }, async (h) => ownFilesOf(h));
+  for (const { id } of "result" in own ? adapters.filter((a) => !own.result.includes(a.id)) : [])
+    notes.push(
+      `every file for ${id} here is one that others read too, so it counts as used here only once it has one of its own; until then choose it by hand (--vendor ${id})`,
+    );
   const plan = { change: { ops } as Change, vendors: wanted, notes, losses, asked: [], held: [] };
   if (!blueprint || !init.blueprint) return plan;
 

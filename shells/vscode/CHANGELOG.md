@@ -4,6 +4,7 @@
 
 - OpenCode: its instructions, skills, agents, commands, MCP servers and plugins are shown, for version 2 or, with `versions: { opencode: 1 }` in
   `.daedalyze/config.yaml`, for version 1. Its sessions are not read yet.
+  They can be created, edited and carried over to and from other tools, except hooks, which are code of a plugin there.
 - Components can be created, changed, deleted and copied for Cursor too, in `.cursor/`. It follows the documentation; no running Cursor has read the
   result.
 - A harness of your own, such as `.ai/`, can be added from the panel: **Add it…** where it is named, or **New**, **Own directory** for any

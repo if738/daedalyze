@@ -16,13 +16,15 @@ const IN_COMMANDS = [
  */
 export const ownParts: NonNullable<HarnessAdapter["ownParts"]> = (node, text) => {
   const weaker = node.ext?.mergedFields;
+  // Agents of other tools are subagents anyway.
+  const isSubagent = node.kind === "agent" && node.ext?.mode === "subagent";
   return {
     fields: [
       ...fieldsOutsideIR(node, TEXT),
       // The names of tools are a map here, which the IR has no place for.
       ...(node.kind === "agent" && isMap(node.raw, "tools") ? ["tools"] : []),
       ...(Array.isArray(weaker) ? weaker.map(String) : []),
-    ],
+    ].filter((field) => field !== "mode" || !isSubagent),
     syntax: node.kind === "command" ? matchesIn(text, IN_COMMANDS) : [],
   };
 };

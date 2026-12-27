@@ -111,7 +111,11 @@ const isOff = ({ enabled, disabled }: Json): boolean =>
 const isServer = (value: Json): boolean =>
   ["type", "enabled"].some((key) => value[key] !== undefined && !isRecord(value[key]));
 
-function inDoc({ mcp }: Json, version: Version): Map<string, { path: string[]; entry: Json }> {
+/** The servers of a config, and where each one is. */
+export function inDoc(
+  { mcp }: Json,
+  version: Version,
+): Map<string, { path: string[]; entry: Json }> {
   const old = new Map<string, { path: string[]; entry: Json }>();
   const native = new Map<string, { path: string[]; entry: Json }>();
   if (!isRecord(mcp)) return old;

@@ -6,13 +6,16 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 ## Unreleased
 
 - OpenCode is read too: its instructions, skills, agents, commands, MCP servers and plugins, with `--user` also those of `~/.config/opencode` and of an
-  organization. `scan`, `lint`, `budget`, `drift`, the web UI and the IDEs show them. Its sessions are not read, and nothing is written for it yet.
+  organization. `scan`, `lint`, `budget`, `drift`, the web UI and the IDEs show them. Its sessions are not read yet.
+- The harness of OpenCode can be changed: `dz new`, `edit`, `transfer`, `handoff` and `init`, and the same in the web UI and the IDEs. `dz launch opencode`
+  starts it after the checks, the policy checks its permissions, and `dz snapshot` compares its model and permissions. Hooks are code there and are not written.
+- Fixed: taking the only entry out of an object that ends with a trailing comma left a comma behind, and the config could no longer be read.
 - Cursor can be changed too: `dz new`, `dz init` with its blueprints, `dz edit`, `dz handoff`, `dz transfer` in both directions, and the same in the web UI and the
   IDEs. Rules are written as `.cursor/rules/*.mdc`, hooks and MCP servers in the words of Cursor (`preToolUse`, `${env:NAME}`). It follows the
   documentation; no running Cursor has read the result.
 - The policy and `dz snapshot` take in the permissions in the files of Cursor, `.cursor/permissions.json` and `.cursor/sandbox.json`. What is set in the app is
   in no file, and `policy/not-checked` says so.
-- `dz budget --measure-mcp` asks the MCP servers of Cursor as well.
+- `dz budget --measure-mcp` asks the MCP servers of Cursor and OpenCode as well.
 - `dz init` with a blueprint says when an agent that only reads is taken from the file of another tool, whose list of tools may not count.
 - OpenCode 1 and 2 load the same files in different ways, and no file says which one you use. Version 2 is taken; for version 1 write
   `versions: { opencode: 1 }` into `.daedalyze/config.yaml`.

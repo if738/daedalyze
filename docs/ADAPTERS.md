@@ -217,7 +217,18 @@ given by an address, and what plugins add from code or a package.
 
 Known gaps: the settings of a project that version 2 keeps in `~/.config/opencode/project/`; in version 1 `OPENCODE_CONFIG_DIR` adds a directory, and here
 it takes the place of the usual one; `OPENCODE_CONFIG` and `OPENCODE_CONFIG_CONTENT`; managed settings in a macOS profile; the code of
-plugins from npm. Components cannot be edited or created for OpenCode, and its sessions are not read yet.
+plugins from npm. Its sessions are not read yet.
+
+What is written for OpenCode, tried with both versions:
+
+- Skills go to `.opencode/skills/<name>/SKILL.md`, agents and commands to `.opencode/agents` and `.opencode/commands`, an MCP server into the config that
+  is there, or a new `opencode.json`. What a config defines is changed in place, with its comments and trailing commas.
+- A new agent gets `mode: subagent`, without which version 2 would not offer it to the model.
+- The tools of an agent are a list of permission rules, `"*": deny` and then `allow` for each one, which both versions read. An agent with
+  other rules of its own is not changed: that would drop what somebody decided.
+- A model is named with its provider, `anthropic/claude-opus-5-6`.
+- Refused, with the reason: hooks, which are code of a plugin; path patterns for an instruction; a local layer, which OpenCode does not have; a text
+  that is in the file `{file:…}` names.
 
 Codex itself does not tell some things, so no adapter can show them: when a running session waits for a permission or an
 answer, when hooks run, and which directory an open session belongs to before its first prompt. Coverage lists hooks of

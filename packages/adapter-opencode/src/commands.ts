@@ -24,7 +24,8 @@ import type { Config, Doc } from "./config.ts";
  * none. Of one name the last place wins.
  */
 const COMMAND_DIRS = ["command", "commands"] as const;
-const KEYS = { 1: ["commands", "command"], 2: ["command", "commands"] };
+/** The keys that define commands; of a name under both the last one counts. */
+export const KEYS = { 1: ["commands", "command"], 2: ["command", "commands"] };
 
 const isValid = (data: Json, version: Version, inFile: boolean): boolean =>
   ["description", "agent"].every((key) => isOptional(data, key, "string")) &&
