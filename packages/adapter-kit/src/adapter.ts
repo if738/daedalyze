@@ -54,6 +54,8 @@ export interface MovedHome {
 /** An environment variable that names another place for the directory of a vendor. */
 export interface HomeVariable {
   name: string;
+  /** The directory is this one below the value of the variable: `opencode` of `XDG_CONFIG_HOME`. */
+  below?: string;
   /** The directory it stands for, relative to the home: `.codex`. */
   directory: string;
   /** Files next to that directory which move into it. */
@@ -779,7 +781,7 @@ export interface HarnessFiles {
 }
 
 export interface HarnessAdapter {
-  /** Vendor id: "claude-code", "codex", "copilot-cli", "cursor", ... */
+  /** Vendor id: "claude-code", "codex", "copilot-cli", "cursor", "opencode", ... */
   id: string;
   /** Semver range of the vendor CLI this adapter was verified against. */
   upstream: string;
@@ -804,8 +806,11 @@ export interface HarnessAdapter {
    */
   builtins?: VendorBuiltins;
 
-  /** How the user moves the vendor's directory out of the home; for `RepoRef.movedHome`. */
-  homeVariable?: HomeVariable;
+  /**
+   * How the user moves the vendor's directory out of the home; for `RepoRef.movedHome`.
+   * Of several for one directory the first that is set counts.
+   */
+  homeVariable?: HomeVariable | readonly HomeVariable[];
 
   /**
    * System directory an organization deploys configuration to, for

@@ -1,0 +1,13 @@
+{
+  "mcp": {
+    "audit": {
+      "type": "remote",
+      "url": "https://audit.example.com/mcp"
+    }
+  },
+  "agent": {
+    "helper": {
+      "description": "Helps, by the rules of the company"
+    }
+  }
+}

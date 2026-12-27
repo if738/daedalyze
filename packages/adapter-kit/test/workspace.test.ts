@@ -27,6 +27,7 @@ describe("discoverRoots", () => {
     expect(await discoverRoots(workspace)).toEqual([".", "shop-api", "shop-web"]);
     expect(await discoverRoots({ root: join(fixtures, "basic/repo") })).toEqual([".", "src/api"]);
     expect(await discoverRoots({ root: join(fixtures, "cursor/repo") })).toEqual([".", "apps/web"]);
+    expect(await discoverRoots({ root: join(fixtures, "opencode-user/repo") })).toEqual(["."]);
   });
 
   it("takes directories shared with other tools only for files of a harness", async () => {
@@ -128,6 +129,10 @@ describe("home directory guard", () => {
     ".cursor/projects/p/agent-transcripts/x/x.jsonl",
     ".cursor/plugins/cache/x/plugin.json",
     ".cursor/skills-cursor/x/SKILL.md",
+    ".local/share/opencode/auth.json",
+    ".local/share/opencode/opencode.db",
+    ".local/state/opencode/service.json",
+    ".cache/opencode/models.json",
     ".ssh/config",
     ".config/gh/hosts.yml",
     ".npmrc",
@@ -143,6 +148,8 @@ describe("home directory guard", () => {
       ".claude/settings.json",
       ".claude/plugins/installed_plugins.json",
       ".cursor/mcp.json",
+      ".config/opencode/opencode.json",
+      ".opencode/skills/x/SKILL.md",
       ".cursor/skills/x/SKILL.md",
       ".cursor/plugins/local/x/plugin.json",
     ]) {

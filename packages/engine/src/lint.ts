@@ -139,7 +139,8 @@ function strings(value: unknown, path = ""): [string, string][] {
   return [];
 }
 
-const VARIABLE = /^\s*(?:\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_]+%)\s*$/;
+const VARIABLE =
+  /^\s*(?:\$\{[^}]+\}|\{(?:env|file):[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_]+%)\s*$/;
 
 /** `curl ... | sh`, `wget -O- ... | bash`, `iwr ... | iex`, `bash <(curl ...)`. */
 const REMOTE_EXEC = [
@@ -231,6 +232,7 @@ const NOT_LOADED: Record<string, string> = {
   excluded: "Its excludeAgent leaves this agent out; take the field away if that is not meant.",
   "pattern-outside-directory":
     "Its patterns start from the root of the repository; write the directory in front of them.",
+  "too-large": "OpenCode 2 leaves out files over 512 KB; keep the file short.",
   "not-in-editor":
     "The editor does not read this directory; set the rule in the app, or move it into the repository.",
 };
@@ -282,9 +284,8 @@ export const LINT_RULES: readonly LintRule[] = [
               {
                 ...at(node),
                 message: `${node.kind === "hook" ? "hook" : "MCP server"} ${node.name} has a literal secret at ${hits.join(", ")}`,
-                recommendation:
-                  // biome-ignore lint/suspicious/noTemplateCurlyInString: shell variable syntax, shown literally
-                  "Read the secret from an environment variable (${VAR}) and rotate the exposed one.",
+                // biome-ignore lint/suspicious/noTemplateCurlyInString: shell variable syntax, shown literally
+                recommendation: `Read the secret from an environment variable (${node.vendor === "opencode" ? "{env:VAR}" : "${VAR}"}) and rotate the exposed one.`,
               },
             ];
       });

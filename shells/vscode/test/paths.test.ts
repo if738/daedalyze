@@ -117,6 +117,8 @@ describe("resolveSource (POSIX)", () => {
     expect(resolve("~/.agents/skills/x/SKILL.md")).toBe("/home/me/.agents/skills/x/SKILL.md");
     expect(resolve("~/.cursor/mcp.json")).toBe("/home/me/.cursor/mcp.json");
     expect(resolve("~/.copilot/agents/a.md")).toBe("/home/me/.copilot/agents/a.md");
+    expect(resolve("~/.config/opencode/AGENTS.md")).toBe("/home/me/.config/opencode/AGENTS.md");
+    expect(resolve("~/.opencode/agent/a.md")).toBe("/home/me/.opencode/agent/a.md");
     expect(resolve("~/.claude/CLAUDE.md", false)).toBeUndefined();
   });
 
@@ -136,6 +138,11 @@ describe("resolveSource (POSIX)", () => {
       "~/.copilot/config.json",
       "~/.copilot/agents/../config.json",
       "~/.cursor/cli-config.json",
+      "~/.config/gh/hosts.yml",
+      "~/.config/opencode",
+      "~/.config/opencode/token.json",
+      "~/.config/opencode/../gh/hosts.yml",
+      "~/.local/share/opencode/auth.json",
       "~/.cursor/projects/x/agent-transcripts/a/a.jsonl",
       "~//etc/passwd",
     ]) {
@@ -161,6 +168,19 @@ describe("a user layer that variables move", () => {
     expect(
       resolveSource({ workspace: "/work/repo", moved: roots.moved }, "~/.codex/x.md", path.posix),
     ).toBeUndefined();
+  });
+});
+
+describe("the directory of OpenCode", () => {
+  it("is moved by either of two variables", () => {
+    const at = (env: Record<string, string>) => movedUserLayer(env, "/work")[".config/opencode"];
+    const xdg = { XDG_CONFIG_HOME: "/xdg" };
+    expect(at(xdg)).toBe(path.resolve("/xdg/opencode"));
+    expect(at({ ...xdg, OPENCODE_CONFIG_DIR: "/own" })).toBe(path.resolve("/own"));
+    const roots = { workspace: "/w", home: "/home/me", moved: { ".config/opencode": "/own" } };
+    expect(resolveSource(roots, "~/.config/opencode/agents/a.md", path.posix)).toBe(
+      "/own/agents/a.md",
+    );
   });
 });
 

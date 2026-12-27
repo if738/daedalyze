@@ -31,6 +31,11 @@ export const DaedalyzeConfig = z.looseObject({
     })
     .prefault({}),
   sources: z.array(z.looseObject({ adapter: z.string().min(1) })).default([]),
+  /**
+   * By vendor id, the version of the vendor the repository is used with. Only for
+   * vendors whose versions in use load the same files in different ways.
+   */
+  versions: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
   extends: z.string().optional(),
 });
 export type DaedalyzeConfig = z.infer<typeof DaedalyzeConfig>;

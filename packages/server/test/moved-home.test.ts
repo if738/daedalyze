@@ -19,6 +19,7 @@ import {
   type HarnessOptions,
   homeOf,
   homeRef,
+  homeVariablesOf,
   loadHarness,
   movedHomeOf,
   traceState,
@@ -148,9 +149,23 @@ describe("vendor directories that variables move", () => {
       ".claude": { path: resolve("work") },
       ".claude.json": { path: resolve("work/.claude.json"), file: true },
     });
-    const declared = ADAPTERS.flatMap(({ homeVariable: v }) => (v ? [[v.name, v.directory]] : []));
-    expect(Object.fromEntries(declared)).toEqual(VARIABLES);
+    const declared = ADAPTERS.flatMap((adapter) =>
+      homeVariablesOf(adapter).map((v) => [v.name, v.directory]),
+    );
+    expect(Object.fromEntries(declared)).toEqual({
+      ...VARIABLES,
+      OPENCODE_CONFIG_DIR: ".config/opencode",
+      XDG_CONFIG_HOME: ".config/opencode",
+    });
     expect(homeRef("given")).toEqual({ homeDir: resolve("given") });
+  });
+
+  it("may be two for one directory: the first that is set counts", () => {
+    const moved = (path: string) => ({ ".config/opencode": { path: resolve(path) } });
+    expect(movedHomeOf({ XDG_CONFIG_HOME: "xdg" })).toEqual(moved("xdg/opencode"));
+    expect(movedHomeOf({ XDG_CONFIG_HOME: "xdg", OPENCODE_CONFIG_DIR: "own" })).toEqual(
+      moved("own"),
+    );
   });
 
   it("name the files of a session as the harness does", () => {

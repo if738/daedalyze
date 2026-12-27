@@ -50,6 +50,7 @@
     "@daedalyze/adapter-cursor": "workspace:*",
     "@daedalyze/adapter-custom": "workspace:*",
     "@daedalyze/adapter-kit": "workspace:*",
+    "@daedalyze/adapter-opencode": "workspace:*",
     "@daedalyze/engine": "workspace:*",
     "@daedalyze/ir": "workspace:*",
     "@daedalyze/runner": "workspace:*",

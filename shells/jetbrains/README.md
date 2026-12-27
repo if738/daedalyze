@@ -4,7 +4,7 @@ See what your coding agents load, what they actually use, and what is broken in 
 
 The plugin shows the Daedalyze UI in a tool window and the findings as an inspection in the editor.
 It analyses the open project (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.github/`, `.mcp.json`) and the
-session logs of Claude Code, Codex and GitHub Copilot CLI on your machine. The files of Cursor (`.cursor/`) are read too, its sessions are not.
+session logs of Claude Code, Codex and GitHub Copilot CLI on your machine. The files of Cursor (`.cursor/`) and OpenCode (`.opencode/`) are read too, their sessions are not.
 
 ## Requirements
 
@@ -27,7 +27,7 @@ session logs of Claude Code, Codex and GitHub Copilot CLI on your machine. The f
   environment of the IDE and costs money.
 - **Trends** shows past sessions week by week, and before and after a commit that changed the harness.
 - `Ctrl+K` (`⌘K`) in the tool window opens its command palette, `?` a glossary and the keys.
-- **Settings → Tools → Daedalyze**: theme, your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor`), path of Node.js.
+- **Settings → Tools → Daedalyze**: theme, your personal files (`~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor`, `~/.config/opencode`), path of Node.js.
 - **Settings → Editor → Inspections → Daedalyze** turns the findings in the editor off.
 
 Changes of harness files are picked up when the IDE sees them: at once for its own edits, on

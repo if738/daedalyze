@@ -419,7 +419,7 @@ vendor on its own. Below are the commits that changed its harness. `--weeks` tak
   other commits to the harness. To know whether a change of the harness helps, run the same tasks on both: `dz run --base <ref>`.
 - Under five sessions a week or a side is marked **few**: one long session can move its values.
 - A merge counts as one commit, at the time of the merge. Changes you did not commit and your personal files leave no mark.
-- Import new sessions first with `dz trace import`. Sessions of Cursor are not read, so it has no trends.
+- Import new sessions first with `dz trace import`. Sessions of Cursor and OpenCode are not read, so they have no trends.
 
 ## Budget
 
@@ -433,7 +433,7 @@ vendor on its own. Below are the commits that changed its harness. `--weeks` tak
   or a minute it is stopped.
 - The size stays known, with its date, until the config of the server changes. Measure again after an update of the server. Where the agent loads
   schemas on demand, as Claude Code does without `alwaysLoad`, only the names of the tools count.
-- Not asked, with the reason: servers from your home directory, plugins and Cursor, and those that need a header or a login in the browser.
+- Not asked, with the reason: servers from your home directory, of plugins, of Cursor and of OpenCode, and those that need a header or a login in the browser.
 - Context and the page of a component show the same shares, and `--format json` has them as `share` (0 to 1) and `rank`.
 
 ## Several repositories
@@ -509,7 +509,7 @@ Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 3 differences
   the names and leaves out the values of your settings.
 - The version of a vendor CLI is that of the newest imported session, so run `dz trace import` first.
 - The model and the permissions are those the files give. What you choose for one session, by an option or a variable, is in no file. For Copilot
-  CLI only its settings count, not what you have approved. For Cursor and your own harness nothing is known, and the output says so.
+  CLI only its settings count, not what you have approved. For Cursor, OpenCode and your own harness nothing is known, and the output says so.
 - A file of Daedalyze 0.4.1 or older has no model and no permissions. It is still read, and the output says what was not compared.
 - A difference is a fact, no proof of why an agent acted otherwise.
 

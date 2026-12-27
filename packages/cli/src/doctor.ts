@@ -25,7 +25,13 @@ import {
   imageSpec,
   missingCredentials,
 } from "@daedalyze/runner";
-import { hintConfig, movedHomeOf, type SandboxHooks, traceState } from "@daedalyze/server";
+import {
+  hintConfig,
+  homeVariablesOf,
+  movedHomeOf,
+  type SandboxHooks,
+  traceState,
+} from "@daedalyze/server";
 import { inspectStore, type StoreKind, storeLocations, TraceStore } from "@daedalyze/store";
 import type { Command } from "commander";
 import {
@@ -232,11 +238,14 @@ function harnessChecks({ vendors, diagnostics, errors, failure }: Found): Check[
 
 /** Where the user layer of a vendor is read from, and what says so. */
 function homeCheck(
-  { id, homeVariable: variable }: HarnessAdapter,
+  adapter: HarnessAdapter,
   used: boolean,
   home: string | undefined,
   { env }: Machine,
 ): Check[] {
+  const { id } = adapter;
+  const variables = homeVariablesOf(adapter);
+  const variable = variables.find(({ name }) => env[name]) ?? variables[0];
   if (!variable) return [];
   const moved = home ? undefined : movedHomeOf(env)[variable.directory]?.path;
   if (!used && !moved) return [];

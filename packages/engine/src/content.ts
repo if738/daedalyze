@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import {
   HOME_PREFIX,
+  jsonOf,
   type LoadedItem,
   managedDiskPath,
   parseFrontmatter,
@@ -43,6 +44,8 @@ const LISTED = new Set<IRNode["kind"]>(["skill", "agent", "command", "instructio
  * - `full` of Markdown nodes: the body without frontmatter (frontmatter is
  *   configuration, not prompt), cut to the node's line range when the node
  *   covers only part of its file.
+ * - The text of an agent may be in a file its definition names (`ext.textFile`),
+ *   and in a string of a JSON or TOML file (`ext.textAt`).
  * - MCP servers: `null`; tool schemas are only known from `tools/list` (`BudgetOptions.measured`).
  * - Hooks, permissions, plugins, tools: `null`; never context by themselves.
  */
@@ -70,14 +73,17 @@ export async function nodeText(
     default:
       break;
   }
-  const text = await reader.read(node.source.file);
+  const other = node.ext?.textFile;
+  const file = typeof other === "string" ? other : node.source.file;
+  const text = await reader.read(file);
   if (text === null) return null;
   // Prose held in a JSON or TOML string: the adapter says where, line ranges cannot.
   if (node.kind === "rule" && /\.(?:json|toml)$/.test(node.source.file)) return node.text;
   if (Array.isArray(node.ext?.textAt))
-    return node.source.file.endsWith(".toml")
+    return file.endsWith(".toml")
       ? valueAt(node.raw, node.ext.textAt)
       : textAt(text, node.ext.textAt);
+  if (file !== node.source.file) return file.endsWith(".md") ? parseFrontmatter(text).body : text;
   const lines = text.split("\n");
   const [start, end] = node.source.range;
   const whole = start <= 1 && end >= lines.length - (text.endsWith("\n") ? 1 : 0);
@@ -92,13 +98,7 @@ function valueAt(data: unknown, path: unknown[]): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function textAt(json: string, path: unknown[]): string | null {
-  try {
-    return valueAt(JSON.parse(json), path);
-  } catch {
-    return null;
-  }
-}
+const textAt = (json: string, path: unknown[]): string | null => valueAt(jsonOf(json), path);
 
 /** Applies a vendor limit from `LoadedItem.truncate` to a text. */
 export function truncateText(text: string, limit: LoadedItem["truncate"]): string {

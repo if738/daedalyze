@@ -4,18 +4,18 @@
  * cannot express the exclusions).
  */
 export const HARNESS_GLOB =
-  "{**/CLAUDE.md,**/CLAUDE.local.md,**/AGENTS.md,**/AGENTS.override.md,**/GEMINI.md,.cursorrules,.mcp.json,**/.claude,**/.claude/**,**/.codex,**/.codex/**,**/.agents,**/.agents/**,**/.ai,**/.ai/**,**/.cursor,**/.cursor/**,**/.grok/**,**/.github,**/.github/**,.daedalyze,.daedalyze/**}";
+  "{**/CLAUDE.md,**/CLAUDE.local.md,**/AGENTS.md,**/AGENTS.override.md,**/GEMINI.md,**/CONTEXT.md,**/opencode.json,**/opencode.jsonc,.cursorrules,.mcp.json,**/.claude,**/.claude/**,**/.codex,**/.codex/**,**/.agents,**/.agents/**,**/.ai,**/.ai/**,**/.opencode,**/.opencode/**,**/.cursor,**/.cursor/**,**/.grok/**,**/.github,**/.github/**,.daedalyze,.daedalyze/**}";
 
 const EXCLUDED = /(^|\/)(node_modules|\.git)(\/|$)/;
 const INSTRUCTION =
-  /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md|GEMINI\.md)$/;
+  /(^|\/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md|GEMINI\.md|CONTEXT\.md|opencode\.jsonc?)$/;
 /**
  * The harness directories and everything in them. Nested directories count too:
  * skills of a subdirectory load when a file there is touched. The directory
  * itself matters as well: deleting or renaming a whole folder is reported as one
  * event for the folder, without its children.
  */
-const DIRECTORY = /(^|\/)(\.claude|\.codex|\.agents|\.ai)(\/|$)/;
+const DIRECTORY = /(^|\/)(\.claude|\.codex|\.agents|\.ai|\.opencode)(\/|$)/;
 /** Directories that hold more than the harness: only the places the adapters of Cursor and Copilot CLI read. */
 const SHARED =
   /(^|\/)(\.cursor|\.github|\.cursor\/(rules|skills|agents|commands)(\/.*)?|\.cursor\/(hooks|mcp)\.json|\.grok\/(skills|agents)(\/.*)?|\.github\/(instructions|agents|skills|hooks|copilot)(\/.*)?|\.github\/(copilot-instructions\.md|mcp\.json))$/;

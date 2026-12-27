@@ -5,6 +5,11 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- OpenCode is read too: its instructions, skills, agents, commands, MCP servers and plugins, with `--user` also those of `~/.config/opencode` and of an
+  organization. `scan`, `lint`, `budget`, `drift`, the web UI and the IDEs show them. Its sessions are not read, and nothing is written for it yet.
+- OpenCode 1 and 2 load the same files in different ways, and no file says which one you use. Version 2 is taken; for version 1 write
+  `versions: { opencode: 1 }` into `.daedalyze/config.yaml`.
+- Fixed: `{env:NAME}` and `{file:path}` in an MCP server, which are references, were reported by `security/secret-in-config` as a literal secret.
 - Fixed: a scenario run that ended on a timeout counted as free, so a series of them could go past `--max-cost` and `max_cost_usd`. It
   counts now by its tokens, by past runs, or by all that was left of the limit.
 - `dz run`, `dz runs`, `dz prove`, `dz optimize --verify`, the pull request comment and the Tests screen say when the cost of a run is not known,

@@ -81,10 +81,11 @@ class HarnessFilesTest {
     @Test
     fun `knows the files of the harness`() {
         for (yes in listOf("CLAUDE.md", "a/AGENTS.md", ".mcp.json", ".claude", "a/.claude/skills/x/SKILL.md", ".codex/config.toml", ".daedalyze/config.yaml",
-            ".cursorrules", ".cursor/rules/a.mdc", "a/.cursor/mcp.json", ".github/copilot-instructions.md", ".github/skills/x/SKILL.md"))
+            ".cursorrules", ".cursor/rules/a.mdc", "a/.cursor/mcp.json", ".github/copilot-instructions.md", ".github/skills/x/SKILL.md",
+            "a/opencode.jsonc", ".opencode/agents/a.md", "lib/CONTEXT.md"))
             assertTrue(yes, HarnessFiles.isHarnessFile(yes))
         for (no in listOf("", "README.md", "a/.mcp.json", "node_modules/x/CLAUDE.md", ".git/AGENTS.md", ".daedalyze/cache/t.db", "../CLAUDE.md",
-            ".cursor/environment.json", ".github/workflows/ci.yml", "team/agents/a.md"))
+            ".cursor/environment.json", ".github/workflows/ci.yml", "team/agents/a.md", ".opencode/node_modules/a/index.js"))
             assertFalse(no, HarnessFiles.isHarnessFile(no))
     }
 
@@ -110,14 +111,19 @@ class HarnessFilesTest {
             Files.createDirectories(home.resolve(".cursor"))
             Files.writeString(home.resolve(".cursor/mcp.json"), "{}")
             Files.writeString(home.resolve(".cursor/cli-config.json"), "{}")
+            Files.createDirectories(home.resolve(".config/opencode"))
+            Files.writeString(home.resolve(".config/opencode/AGENTS.md"), "x")
+            Files.writeString(home.resolve(".config/opencode/token.json"), "{}")
+            Files.writeString(home.resolve(".config/other.json"), "{}")
 
             assertNotNull(HarnessFiles.resolve(root, null, "CLAUDE.md"))
             assertNotNull(HarnessFiles.resolve(root, home, "~/.cursor/mcp.json"))
+            assertNotNull(HarnessFiles.resolve(root, home, "~/.config/opencode/AGENTS.md"))
             assertNotNull(HarnessFiles.resolve(root, home, "~/.claude/CLAUDE.md"))
             assertNull(HarnessFiles.resolve(root, null, "~/.claude/CLAUDE.md"))
             for (bad in listOf("", ".", "missing.md", "../secret.txt", "/etc/passwd", "C:\\x", "\\\\host\\x", "a\u0000b",
                 "~/.claude/.credentials.json", "~/.claude/.CREDENTIALS.json", "~/.claude/../work/secret.txt", "~/work/secret.txt", "~",
-                "~/.cursor/cli-config.json"))
+                "~/.cursor/cli-config.json", "~/.config/opencode/token.json", "~/.config/other.json", "~/.config/opencode/../other.json"))
                 assertNull(bad, HarnessFiles.resolve(root, home, bad))
 
             // The usual place does not count where a variable names another one.
@@ -129,6 +135,8 @@ class HarnessFilesTest {
             assertEquals(work.resolve("settings.json"), HarnessFiles.resolve(root, home, "~/.claude/settings.json", moved))
             assertNull(HarnessFiles.resolve(root, home, "~/.claude/CLAUDE.md", moved))
             assertNull(HarnessFiles.resolve(root, home, "~/.claude/.credentials.json", moved))
+            val own = mapOf("XDG_CONFIG_HOME" to work.toString(), "OPENCODE_CONFIG_DIR" to "")
+            assertEquals(mapOf(".config/opencode" to work.resolve("opencode")), HarnessFiles.moved(own, root))
         } finally {
             home.toFile().deleteRecursively()
         }

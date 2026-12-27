@@ -16,6 +16,7 @@ import {
   foldShared,
   type HarnessAdapter,
   HOME_PREFIX,
+  type HomeVariable,
   homePathOf,
   type LayerSet,
   linkReferences,
@@ -32,6 +33,7 @@ import {
   toPosix,
   type VendorBuiltins,
 } from "@daedalyze/adapter-kit";
+import { adapter as opencode } from "@daedalyze/adapter-opencode";
 import {
   type AcceptedFinding,
   type BindOptions,
@@ -71,7 +73,14 @@ import type { ChangedFile } from "./protocol.ts";
  */
 
 /** Built-in adapters. Third-party adapters load only from explicit config (phase 1+). */
-export const ADAPTERS: readonly HarnessAdapter[] = [claudeCode, codex, copilotCli, cursor, custom];
+export const ADAPTERS: readonly HarnessAdapter[] = [
+  claudeCode,
+  codex,
+  copilotCli,
+  cursor,
+  opencode,
+  custom,
+];
 
 /** An error of configuration or environment: exit code 3, JSON-RPC error `ConfigError`. */
 export class UsageError extends Error {}
@@ -130,20 +139,29 @@ function managedDirsOf(options: HarnessOptions): Record<string, string> {
  */
 export function movedHomeOf(env: NodeJS.ProcessEnv = process.env): Record<string, MovedHome> {
   return Object.fromEntries(
-    ADAPTERS.flatMap(({ homeVariable: variable }): [string, MovedHome][] => {
-      const value = variable && env[variable.name];
-      if (!variable || !value) return [];
-      const path = resolve(value);
-      return [
-        [variable.directory, { path }],
-        ...(variable.files ?? []).map((name): [string, MovedHome] => [
-          name,
-          { path: join(path, name), file: true },
-        ]),
-      ];
-    }),
+    ADAPTERS.flatMap((adapter): [string, MovedHome][] =>
+      homeVariablesOf(adapter)
+        // The first one that is set has the last word.
+        .toReversed()
+        .flatMap(({ name, below = "", directory, files = [] }): [string, MovedHome][] => {
+          const value = env[name];
+          if (!value) return [];
+          const path = resolve(value, below);
+          return [
+            [directory, { path }],
+            ...files.map((file): [string, MovedHome] => [
+              file,
+              { path: join(path, file), file: true },
+            ]),
+          ];
+        }),
+    ),
   );
 }
+
+/** The variables that move something of a vendor out of the home, the strongest first. */
+export const homeVariablesOf = ({ homeVariable }: HarnessAdapter): readonly HomeVariable[] =>
+  homeVariable === undefined ? [] : [homeVariable].flat();
 
 /** The home of this machine, or the given one as it is: the variables say nothing about that. */
 export const homeRef = (home?: string): Pick<RepoRef, "homeDir" | "movedHome"> =>

@@ -1,0 +1,36 @@
+{
+  "name": "@daedalyze/adapter-opencode",
+  "version": "0.4.1",
+  "description": "Daedalyze adapter for OpenCode",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naruhin/daedalyze.git",
+    "directory": "packages/adapter-opencode"
+  },
+  "homepage": "https://github.com/naruhin/daedalyze#readme",
+  "bugs": "https://github.com/naruhin/daedalyze/issues",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@daedalyze/adapter-kit": "workspace:*",
+    "@daedalyze/ir": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.15"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "model": "anthropic/claude-opus-5-6",
+  "instructions": [
+    "~/notes/tone.md"
+  ],
+  "provider": {
+    "local": {
+      "options": {
+        "apiKey": "not-to-be-shown-provider"
+      }
+    }
+  },
+  "agent": {
+    "helper": {
+      "model": "local/small",
+      "request": {
+        "headers": {
+          "Authorization": "not-to-be-shown-agent"
+        }
+      }
+    }
+  },
+  "mcp": {
+    "private": {
+      "type": "local",
+      "command": [
+        "npx",
+        "server",
+        "--api-key",
+        "not-to-be-shown-argument"
+      ],
+      "environment": {
+        "API_KEY": "not-to-be-shown-environment",
+        "OTHER": "{env:OTHER_KEY}"
+      }
+    },
+    "remote": {
+      "type": "remote",
+      "url": "https://user:not-to-be-shown-url@mcp.example.com/x?key=not-to-be-shown-query",
+      "headers": {
+        "Authorization": "Bearer {env:REMOTE_KEY}"
+      }
+    }
+  },
+  "plugin": [
+    "git+https://user:not-to-be-shown-plugin@example.com/plugin.git",
+    [
+      "opencode-wakatime",
+      {
+        "key": "not-to-be-shown-option"
+      }
+    ]
+  ]
+}

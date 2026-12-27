@@ -2,10 +2,13 @@
 
 ## Unreleased
 
+- OpenCode: its instructions, skills, agents, commands, MCP servers and plugins are shown, for version 2 or, with `versions: { opencode: 1 }` in
+  `.daedalyze/config.yaml`, for version 1. Its sessions are not read yet.
 - A harness of your own, such as `.ai/`, can be added from the panel: **Add it…** where it is named, or **New**, **Own directory** for any
   directory. You see the change of `.daedalyze/config.yaml` before it is written, and the panel refreshes when these files change.
 - The Fix queue says how a fix is applied: **Fix…** shows the change, **Apply** writes it. Findings without a fix have **Open file** and
   **Copy for agent**.
+- Fixed: `{env:NAME}` in an MCP server of OpenCode is a reference and no longer reported as a secret.
 - Fixed: on Context the kind of a component lay over its name.
 - The extension starts in a repository that has only `.ai/`, `.agents/` or `.daedalyze/config.yaml`.
 

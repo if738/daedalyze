@@ -55,6 +55,8 @@ export const USER_LAYER_DIRS: readonly string[] = [
   ".agents",
   ".copilot",
   ".cursor",
+  ".config/opencode",
+  ".opencode",
 ];
 
 /** Files in those directories that are never opened: credentials. */
@@ -65,12 +67,18 @@ const USER_LAYER_ONLY: Readonly<Record<string, RegExp>> = {
   ".copilot":
     /^\.copilot\/(copilot-instructions\.md$|(settings|mcp-config)\.json$|(instructions|skills|agents|hooks|installed-plugins)\/)/,
   ".cursor": /^\.cursor\/((mcp|hooks)\.json$|(rules|skills|agents|commands|plugins\/local)\/)/,
+  ".config/opencode":
+    /^\.config\/opencode\/((agents\.md|config\.json|opencode\.jsonc?)$|(agents?|commands?|modes?|skills?|plugins?)\/)/,
 };
+
+/** The one of {@link USER_LAYER_DIRS} a path with `/` is in. */
+const userLayerDir = (path: string): string | undefined =>
+  USER_LAYER_DIRS.find((dir) => path.startsWith(`${dir}/`));
 
 /** Case-insensitive: refusing too much is fine on a case-sensitive disk. */
 function isSecret(homeRelative: string): boolean {
   const path = homeRelative.replace(/\\/g, "/").toLowerCase();
-  const only = USER_LAYER_ONLY[path.split("/")[0] ?? ""];
+  const only = USER_LAYER_ONLY[userLayerDir(path) ?? ""];
   return USER_LAYER_SECRETS.includes(path) || (only !== undefined && !only.test(path));
 }
 
@@ -85,11 +93,14 @@ export interface SourceRoots {
 }
 
 /** Variables that move a directory of the user layer, as the adapters declare them. */
-const USER_LAYER_VARIABLES: Readonly<Record<string, string>> = {
-  ".claude": "CLAUDE_CONFIG_DIR",
-  ".codex": "CODEX_HOME",
-  ".copilot": "COPILOT_HOME",
-};
+const USER_LAYER_VARIABLES: readonly { dir: string; name: string; below?: string }[] = [
+  { dir: ".claude", name: "CLAUDE_CONFIG_DIR" },
+  { dir: ".codex", name: "CODEX_HOME" },
+  { dir: ".copilot", name: "COPILOT_HOME" },
+  // Of two for one directory the last that is set counts.
+  { dir: ".config/opencode", name: "XDG_CONFIG_HOME", below: "opencode" },
+  { dir: ".config/opencode", name: "OPENCODE_CONFIG_DIR" },
+];
 
 /** What those variables say; a relative path starts at `cwd`, where the server runs. */
 export function movedUserLayer(
@@ -97,9 +108,9 @@ export function movedUserLayer(
   cwd: string,
 ): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(USER_LAYER_VARIABLES).flatMap(([dir, name]) => {
+    USER_LAYER_VARIABLES.flatMap(({ dir, name, below = "" }) => {
       const value = env[name];
-      return value ? [[dir, nodePath.resolve(cwd, value)]] : [];
+      return value ? [[dir, nodePath.resolve(cwd, value, below)]] : [];
     }),
   );
 }
@@ -111,22 +122,21 @@ export function isUserLayerFile(file: string): boolean {
 
 /**
  * Resolves a `~/…` file against `home`, inside one of {@link USER_LAYER_DIRS}.
- * Returns the resolved path and the directory it must stay in.
+ * Returns the resolved path, the directory it must stay in and its usual name.
  */
 function resolveUserLayer(
   { home, moved }: Pick<SourceRoots, "home" | "moved">,
   file: string,
   api: PathApi,
-): { target: string; dir: string } | undefined {
+): { target: string; dir: string; name: string } | undefined {
   if (!home) return undefined;
   const target = resolveInside(home, file.slice(2), api);
   if (!target) return undefined;
-  const parts = api.relative(api.resolve(home), target).split(/[\\/]/);
-  const first = parts[0] ?? "";
-  if (parts.length < 2 || !USER_LAYER_DIRS.includes(first)) return undefined;
-  if (isSecret(parts.join("/"))) return undefined;
-  const dir = moved?.[first] ?? api.resolve(home, first);
-  return { target: api.resolve(dir, ...parts.slice(1)), dir };
+  const path = api.relative(api.resolve(home), target).replace(/\\/g, "/");
+  const name = userLayerDir(path);
+  if (!name || isSecret(path)) return undefined;
+  const dir = moved?.[name] ?? api.resolve(home, name);
+  return { target: api.resolve(dir, path.slice(name.length + 1)), dir, name };
 }
 
 /**
@@ -167,8 +177,7 @@ export async function resolveSourceReal(
     ]);
     if (!inside(realDir, realTarget, nodePath)) return undefined;
     // A link to the credentials from elsewhere in the same directory.
-    const name = nodePath.basename(resolved.dir);
-    if (isSecret(`${name}/${nodePath.relative(realDir, realTarget)}`)) return undefined;
+    if (isSecret(`${resolved.name}/${nodePath.relative(realDir, realTarget)}`)) return undefined;
     return resolved.target;
   } catch {
     return undefined;
