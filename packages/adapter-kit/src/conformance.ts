@@ -195,8 +195,14 @@ export function writeConformanceSuite(
     writes: readonly string[];
     /** Keys the vendor keeps a field under, where they are not called like it. */
     keys?: Partial<Record<EditField, readonly string[]>>;
+    /** Keys of `ext` that say what other components do to this one, and so may change with them. */
+    derived?: readonly string[];
   },
 ): void {
+  const withoutDerived = <T extends Pick<IRNode, "ext">>(node: T): T => {
+    const ext = Object.entries(node.ext ?? {}).filter(([key]) => !options.derived?.includes(key));
+    return { ...node, ext: ext.length > 0 ? Object.fromEntries(ext) : undefined };
+  };
   describe(`write conformance: ${adapter.id} on fixture "${basename(options.fixture)}"`, () => {
     for (const ending of ["\n", "\r\n"]) {
       it(
@@ -222,7 +228,7 @@ export function writeConformanceSuite(
               const fields: [EditField, EditValue | null][] = [
                 ["description", 'Probe: "quoted" # not a comment'],
                 ["description", null],
-                ["model", "probe-model"],
+                ["model", "probe/model"],
                 ["model", null],
                 ["tools", ["Read", "Probe"]],
                 ["tools", null],
@@ -253,8 +259,14 @@ export function writeConformanceSuite(
                 expect(foreseen, `${label}, before it is written`).toEqual(after);
 
                 // Rules belong to the text around them.
+                // A component defined in several files shows what each of them says.
                 const isPart = (n: IRNode) =>
-                  n.id === id || (n.kind === "rule" && n.source.file === source.file);
+                  n.id === id ||
+                  (n.kind === "rule" && n.source.file === source.file) ||
+                  (n.kind === node.kind &&
+                    n.name === node.name &&
+                    Array.isArray(n.ext?.mergedFrom) &&
+                    n.ext.mergedFrom.includes(source.file));
                 // A file that is there only by an import goes with the import.
                 const brought = new Set(
                   [...before.nodes, ...after.nodes].flatMap((n) =>
@@ -265,7 +277,8 @@ export function writeConformanceSuite(
                   ir.nodes
                     .filter((n) => !isPart(n) && n.source.file !== source.file)
                     .filter((n) => !brought.has(n.source.file))
-                    .map(withoutPlace);
+                    .map(withoutPlace)
+                    .map(withoutDerived);
                 if (op.op !== "remove") expect(others(after), label).toEqual(others(before));
                 else {
                   // What the component stood in for or shadowed may load now, but nothing else goes.
@@ -325,7 +338,7 @@ export function writeConformanceSuite(
                 ...make,
                 kind: "agent",
                 name: "probe-agent",
-                fields: { ...fields, model: "probe" },
+                fields: { ...fields, model: "probe/model" },
               },
               { ...make, kind: "command", name: "probe-command", fields },
               { ...make, kind: "rule", in: instruction?.id ?? "", text: "Never skip the probe" },
@@ -373,8 +386,9 @@ export function writeConformanceSuite(
                 const { op: _, vendor: _v, layer: _l, ...run } = op as Record<string, unknown>;
                 expect(adapter.asRun(made), `${label}, read back`).toEqual({ run, left: [] });
               }
-              const old = after.nodes.filter((n) => known.has(n.id)).map(withoutPlace);
-              expect(old, label).toEqual(before.nodes.map(withoutPlace));
+              const plain = (n: IRNode) => withoutDerived(withoutPlace(n));
+              const old = after.nodes.filter((n) => known.has(n.id)).map(plain);
+              expect(old, label).toEqual(before.nodes.map(plain));
               written.add(`${added[0]?.kind}:create`);
               // The same again is refused: nothing is overwritten.
               expect(await adapter.write?.(after, { ops: [op] }, repo), label).toHaveProperty(

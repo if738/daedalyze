@@ -6,7 +6,10 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 ## Unreleased
 
 - OpenCode is read too: its instructions, skills, agents, commands, MCP servers and plugins, with `--user` also those of `~/.config/opencode` and of an
-  organization. `scan`, `lint`, `budget`, `drift`, the web UI and the IDEs show them. Its sessions are not read, and nothing is written for it yet.
+  organization. `scan`, `lint`, `budget`, `drift`, the web UI and the IDEs show them. Its sessions are not read yet.
+- The harness of OpenCode can be changed: `dz new`, `edit`, `transfer`, `handoff` and `init`, and the same in the web UI and the IDEs. `dz launch opencode`
+  starts it after the checks, the policy checks its permissions, and `dz snapshot` compares its model and permissions. Hooks are code there and are not written.
+- Fixed: taking the only entry out of an object that ends with a trailing comma left a comma behind, and the config could no longer be read.
 - OpenCode 1 and 2 load the same files in different ways, and no file says which one you use. Version 2 is taken; for version 1 write
   `versions: { opencode: 1 }` into `.daedalyze/config.yaml`.
 - Fixed: `{env:NAME}` and `{file:path}` in an MCP server, which are references, were reported by `security/secret-in-config` as a literal secret.

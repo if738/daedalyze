@@ -128,6 +128,8 @@ scenarios to test it. Both show the files first and write once you confirm. File
 - `dz run --dataset chain --dry-run` shows what a test of it does and costs; see [Testing a harness](TESTING.md). A run calls several
   agents, so each case has a limit of its own, 1 to 3 dollars.
 - In the web UI and the IDEs the same is **Workflow** in the form behind **+**, or "New workflow" in the palette (`Ctrl+K`).
+- A file such as `AGENTS.md` belongs to no single tool, so OpenCode does not count as used by it alone. The output says so; `--vendor opencode` shows
+  its view all the same.
 - The texts are a start. Change the names, steps and criteria to what your project needs.
 
 ## Creating
@@ -176,7 +178,7 @@ it becomes a numbered step in the text, for every vendor that has both.
 - To build a chain: `dz new skill`, `dz new agent` for each step, then one `dz handoff` for each. On the Structure screen the same are buttons, also for hooks and MCP servers.
 
 `dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule, agent, hook or MCP server over to `claude-code`,
-`codex` or `copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
+`codex`, `copilot-cli` or `opencode`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
 
 - Lost is what the other vendor would not understand: fields such as `allowed-tools`, pieces of text such as `$ARGUMENTS`, the
   model and the tool list of an agent, files of a skill that are no text.
@@ -191,7 +193,7 @@ it becomes a numbered step in the text, for every vendor that has both.
   package needs its exact version, and one with a secret in its settings is refused. Put the secret into a variable and name that.
 - The event of a hook gets the name the other vendor has for it, or the transfer is refused. Names of tools in a matcher are not
   translated: a matcher that fits no tool there is named as a loss. What a hook is told and what its answer means is up to the vendor, so
-  try the command once.
+  try the command once. OpenCode has no hooks in files, only code of a plugin, so a hook cannot go there or come from there.
 - A server of the same name is replaced, and the output shows both. A hook at the same point stays, and both run.
 - What does not run now, such as a server that is switched off, is refused: the copy would run.
 - After a transfer without losses `dz drift` calls the two the same. In the web UI and the IDEs the buttons are on the Vendors screen.
@@ -206,9 +208,9 @@ your login and its own questions: nothing is added to its context and no permiss
   `--format json` for scripts.
 - **This is no sandbox.** The hooks and MCP servers of the repository run on your machine, as they do when you start the CLI
   yourself. Before the first start of a vendor in a repository the command lists them and asks, with other commands of the settings such as
-  `statusLine` and `apiKeyHelper`. It asks again when one is new or has changed, also when a script of the repository that a hook
+  `statusLine` and `apiKeyHelper`, or the plugins, formatters and language servers of OpenCode. It asks again when one is new or has changed, also when a script of the repository that a hook
   or server names has changed, and says which. What such a script loads itself is not looked at. `--yes` skips the question for one start.
-- Without a vendor it starts the only one the repository has a harness for. `claude`, `codex` and `copilot` work as names too.
+- Without a vendor it starts the only one the repository has a harness for. `claude`, `codex`, `copilot` and `opencode` work as names too.
 - `--launch <dir>` is the directory the CLI starts in. What is after `--` goes to the CLI as it is.
 - `--live` opens the [Live](#screens-of-the-web-ui) screen in the browser. It follows the session as soon as the vendor lists it and
   closes with the CLI. Codex and Copilot CLI are listed once their log is written, which may take until the first prompt.
@@ -344,12 +346,15 @@ policy:
   - **Codex** knows commands, `Bash(git push *)`, and `danger-full-access`, the sandbox switched off. A breach is an `allow` in
     `.codex/rules/*.rules`, or a config without a sandbox that the organization does not forbid. A shared `prefix_rule` with `prompt` or
     `forbidden` settles a command. Rules files are read, not run: one with more than plain rules is `policy/not-checked`.
+  - **OpenCode** allows nearly everything without asking, so a forbidden permission needs a `deny` or `ask` rule under `permission` in `opencode.json`.
+    The last rule that fits counts, those in the header of an agent after the others. Names of Claude Code and of OpenCode both work. Paths
+    outside the repository, and paths for `Grep` and `Glob`, are `policy/not-checked`.
   - **Copilot CLI** takes no permissions from a repository, and those of a person are not read, so it is always `policy/not-checked`.
 - **Required components** are `instruction`, `skill`, `agent`, `command`, `hook`, `mcpServer` or `plugin`, for every tool of the repository or those
   under `vendors: [claude-code]`. A hook is named by the script or program it starts. Local settings do not count.
 
 An exception from `policy/mcp-server` names the package or address as `component`, one from `policy/permission` the allow rule of the settings, such as
-`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, for Codex `"prefix_rule: git push|pull"` or `"sandbox_mode: danger-full-access"`, or the forbidden permission itself where the tool never asks.
+`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, for Codex `"prefix_rule: git push|pull"` or `"sandbox_mode: danger-full-access"`, for OpenCode `"shell(curl *)"`, or the forbidden permission itself where the tool never asks.
 
 **In a pull request** `dz report --base` goes by the rules, exceptions and policy of the base, so a change cannot excuse itself. What it changes
 of them is listed apart and counts once it is merged. To let something new in, merge the exception first.
@@ -509,7 +514,7 @@ Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 3 differences
   the names and leaves out the values of your settings.
 - The version of a vendor CLI is that of the newest imported session, so run `dz trace import` first.
 - The model and the permissions are those the files give. What you choose for one session, by an option or a variable, is in no file. For Copilot
-  CLI only its settings count, not what you have approved. For Cursor, OpenCode and your own harness nothing is known, and the output says so.
+  CLI only its settings count, not what you have approved. For Cursor and your own harness nothing is known, and the output says so.
 - A file of Daedalyze 0.4.1 or older has no model and no permissions. It is still read, and the output says what was not compared.
 - A difference is a fact, no proof of why an agent acted otherwise.
 

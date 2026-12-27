@@ -72,7 +72,10 @@ export function registerTransferCommand(
       .argument("<component>", "id, name or kind:name of a component, or a part of a rule's text"),
     ["text", "json"],
   )
-    .requiredOption("--to <vendor>", "the vendor that gets it: claude-code, codex, copilot-cli")
+    .requiredOption(
+      "--to <vendor>",
+      "the vendor that gets it: claude-code, codex, copilot-cli, opencode",
+    )
     .option("--from <vendor>", "the vendor it is taken from, when several have the name")
     .option("-d, --description <text>", "when to use it, for a component that has none")
     .option("--confirm <id>", "write the change with this preview id, without asking")

@@ -3,7 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { describe, expect, it } from "vitest";
-import { addToJson, applyFileEdits, describeEdit, patchEdits, replaceLines } from "../src/index.ts";
+import {
+  addToJson,
+  applyFileEdits,
+  describeEdit,
+  patchEdits,
+  replaceLines,
+  setInJson,
+} from "../src/index.ts";
 
 describe("file edits", () => {
   it("replace or cut lines and keep line endings", () => {
@@ -108,5 +115,29 @@ describe("a value added to JSON", () => {
     refused("[]");
     refused('{"a": ');
     refused("{} // ours", { strict: true });
+  });
+});
+
+describe("setInJson", () => {
+  const text = '{\n  // Why\n  "a": {\n    "only": 1, // last\n  },\n  "b": [1, 2],\n}\n';
+
+  it("changes one value and keeps comments and trailing commas", () => {
+    expect(setInJson(text, ["a", "only"], "x")).toBe(text.replace("1, //", '"x", //'));
+    expect(setInJson(text, ["a", "more"], { "*": "deny" })).toContain('"*": "deny"');
+    expect(setInJson(text, ["b", 1], "y")).toBe(text.replace("1, 2", '1, "y"'));
+  });
+
+  it("deletes the only entry with its trailing comma", () => {
+    for (const source of [text, text.replaceAll("\n", "\r\n"), '{ "a": { "only": 1, }, }']) {
+      const after = setInJson(source, ["a", "only"], null);
+      expect(after).not.toMatch(/\{\s*,/);
+      expect(typeof after).toBe("string");
+    }
+    expect(setInJson(text, ["a", "none"], null)).toBe(text);
+  });
+
+  it("says what it cannot do", () => {
+    expect(setInJson("{", ["a"], "x")).toHaveProperty("cannot");
+    expect(setInJson(text, ["c", "d"], "x")).toEqual({ cannot: "there is no c in it" });
   });
 });

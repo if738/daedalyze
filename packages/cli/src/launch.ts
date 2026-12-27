@@ -376,7 +376,10 @@ export function registerLaunchCommand(
     .command("launch")
     .description("check the harness, then start the vendor's own CLI in this terminal")
     .usage("[options] [vendor] [path] [-- <arguments of the CLI>]")
-    .argument("[vendor]", "claude-code, codex or copilot-cli; default: the only one used here")
+    .argument(
+      "[vendor]",
+      "claude-code, codex, copilot-cli or opencode; default: the only one used here",
+    )
     .argument("[path]", "repository", ".")
     .argument("[arguments...]", "after --: passed on to the CLI as they are")
     .option("--check", "only the checks: exit code 1 when one of them would stop the start")

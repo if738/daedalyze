@@ -23,11 +23,15 @@ import { commandsOf } from "./commands.ts";
 import { VENDOR, type Version, versionOf } from "./common.ts";
 import { configOf, DIR, dirsOf, FILES, upwards } from "./config.ts";
 import { resolveContext } from "./context.ts";
+import { forbiddenGrants, sessionDefaults } from "./grants.ts";
 import { instructionsOf } from "./instructions.ts";
+import { otherRuns } from "./other-runs.ts";
 import { ownParts } from "./own-parts.ts";
 import { pluginsOf } from "./plugins.ts";
+import { asRun, runs } from "./runs.ts";
 import { serversOf } from "./servers.ts";
 import { SHARED_DIRS, skillBases, skillsOf } from "./skills.ts";
+import { instructionFile, write } from "./write.ts";
 
 export { resolveContext } from "./context.ts";
 
@@ -54,7 +58,7 @@ export const adapter: HarnessAdapter = {
     traceImport: false,
     headlessRun: false,
     mcpMock: false,
-    write: false,
+    write: true,
   },
   detect,
   parse,
@@ -69,8 +73,21 @@ export const adapter: HarnessAdapter = {
   ],
   managedDir,
   resolveContext,
+  forbiddenGrants: async (ir, repo, layers, denied) =>
+    forbiddenGrants(ir, (await settingsOf(repo, layers)).docs, denied),
+  sessionDefaults: async (repo, layers) => sessionDefaults((await settingsOf(repo, layers)).docs),
+  otherRuns: async (ir, repo) => {
+    const config = await settingsOf(repo, DEFAULT_LAYERS);
+    return otherRuns(ir, config.docs, dirsOf(config));
+  },
+  cli: { command: "opencode" },
   handsOn,
   ownParts,
+  write,
+  instructionFile,
+  runs,
+  asRun,
+  readTools: ["read", "glob", "grep"],
   builtins: {
     // Version 1 says bash, task, write and apply_patch where version 2 says
     // shell, subagent, write and patch.
@@ -145,17 +162,27 @@ interface Found {
   diagnostics: SourceDiagnostic[];
 }
 
+const placesOf = (repo: RepoRef, layers: LayerSet) => ({
+  repo: layers.includes("project") ? repoPlace(repo) : null,
+  home: layers.includes("user") ? homePlace(repo) : null,
+  managed: layers.includes("managed") ? managedPlace(repo, VENDOR) : null,
+});
+
+const settingsOf = async (repo: RepoRef, layers: LayerSet) =>
+  configOf(
+    placesOf(repo, layers),
+    repo.root,
+    launchDirOf(repo),
+    versionOf(await readConfig(repo.root)),
+  );
+
 async function collect(repo: RepoRef, layers: LayerSet): Promise<Found> {
   const settings = await readConfig(repo.root);
   const version = versionOf(settings);
   const launch = launchDirOf(repo);
   const own = repoPlace(repo);
-  const home = layers.includes("user") ? homePlace(repo) : null;
-  const places = {
-    repo: layers.includes("project") ? own : null,
-    home,
-    managed: layers.includes("managed") ? managedPlace(repo, VENDOR) : null,
-  };
+  const places = placesOf(repo, layers);
+  const { home } = places;
   const diagnostics: SourceDiagnostic[] = [];
   const lost: OnUnread = (path, target) => diagnostics.push(unreadLink(VENDOR, path, target));
 

@@ -13,10 +13,13 @@ import { extractRules, normalizeRuleText } from "./rules.ts";
 
 export type TextEdit = string | { cannot: string };
 
+/** A table of texts, for a vendor that keeps a field that way; in this order. */
+export type TextTable = Readonly<Record<string, string>>;
+
 export interface MetadataChange {
   key: string;
   /** null deletes the key. */
-  value: string | readonly string[] | null;
+  value: string | readonly string[] | TextTable | null;
   /** The vendor writes this list as `a, b` too: preferred for a new key. */
   commas?: boolean;
 }
@@ -48,7 +51,7 @@ const lineEnd = (text: string, at: number) => {
 
 /** `value` as it stands after `key:`, in the quoting of `like` where that is possible. */
 function render(
-  value: string | readonly string[],
+  value: string | readonly string[] | TextTable,
   like?: { type?: Scalar["type"]; flow?: boolean; padded?: boolean },
 ): string {
   const doc = new Document({ k: value });
@@ -104,7 +107,7 @@ function editYaml(yaml: string, change: MetadataChange): TextEdit {
     if (value === null) return yaml;
     const first = pairs[0];
     const indent = first ? yaml.slice(lineStart(yaml, start(first)), start(first)) : "";
-    const text = change.commas && typeof value !== "string" ? joined(value) : value;
+    const text = change.commas && isList(value) ? joined(value) : value;
     const entry = `${key}:${render(text)}`.replace(/^(?=.)/gm, indent);
     return yaml === "" ? entry : `${yaml}\n${entry}`;
   }
@@ -121,7 +124,7 @@ function editYaml(yaml: string, change: MetadataChange): TextEdit {
   }
 
   let text: string | null = null;
-  if (isSeq(old) && typeof value !== "string") {
+  if (isSeq(old) && isList(value)) {
     const like = isScalar(old.items[0]) ? old.items[0].type : undefined;
     if (!old.flow) text = renderItems(yaml, old, colon, value);
     else {
@@ -136,18 +139,20 @@ function editYaml(yaml: string, change: MetadataChange): TextEdit {
       ? yaml.slice(colon, lineEnd(yaml, colon))
       : "";
     if (/(?:^|\s)#/.test(inside + header)) return { cannot: `${key} has a comment inside` };
-    const plain = typeof value === "string" ? value : isScalar(old) ? joined(value) : value;
+    const plain = isList(value) && isScalar(old) ? joined(value) : value;
     text = render(plain, isScalar(old) && old.type && old.value !== null ? { type: old.type } : {});
   }
   return yaml.slice(0, colon) + text + yaml.slice(end);
 }
+
+const isList = (value: MetadataChange["value"]): value is readonly string[] => Array.isArray(value);
 
 /** `a, b`, or the list itself when an item has a comma of its own. */
 const joined = (items: readonly string[]): string | readonly string[] =>
   items.some((item) => item.includes(",")) ? items : items.join(", ");
 
 const asWritten = (value: unknown): string =>
-  JSON.stringify(Array.isArray(value) ? value : String(value).trim());
+  JSON.stringify(value !== null && typeof value === "object" ? value : String(value).trim());
 
 /** Sets or deletes a key of the YAML frontmatter; the rest of it, comments included, stays. */
 export function editFrontmatter(text: string, change: MetadataChange): TextEdit {
@@ -157,7 +162,7 @@ export function editFrontmatter(text: string, change: MetadataChange): TextEdit 
   const isWanted = (now: unknown) =>
     value === null
       ? now === undefined
-      : [value, typeof value === "string" ? value : value.join(", ")].some(
+      : [value, isList(value) ? value.join(", ") : value].some(
           (v) => asWritten(v) === asWritten(now),
         );
   if (isWanted(before.data[key])) return text;

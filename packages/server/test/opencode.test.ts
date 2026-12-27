@@ -3,7 +3,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { lint, lintConfig, localCounter } from "@daedalyze/engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { budgetReports, HarnessService, loadHarness } from "../src/index.ts";
+import {
+  budgetReports,
+  HarnessService,
+  initPlan,
+  lintHarness,
+  loadHarness,
+  transferPlan,
+} from "../src/index.ts";
 
 const bases: string[] = [];
 afterEach(() => {
@@ -88,5 +95,58 @@ describe("OpenCode", () => {
       ["~/.config/opencode/AGENTS.md", "~/.config/opencode/AGENTS.md"],
       ["Never x", "~/.config/opencode/AGENTS.md"],
     ]);
+  });
+
+  it("gets what others have, in its own words", async () => {
+    const root = repoOf({
+      "CLAUDE.md": "# Shop\n",
+      ".claude/agents/rev.md": "---\nname: rev\ndescription: Reviews\ntools: Read\n---\nLook.\n",
+      ".mcp.json": '{"mcpServers":{"db":{"command":"db","env":{"KEY":"${KEY}"}}}}',
+      "opencode.json": "{}",
+    });
+    const to = (id: string) => transferPlan({ path: root }, { id, to: "opencode" });
+    expect(await to("claude-code:agent:project:rev")).toMatchObject({
+      patch: { ops: [{ op: "create", vendor: "opencode", kind: "agent", name: "rev" }] },
+      losses: [{ what: "tools: Read" }],
+    });
+    expect(await to("claude-code:mcpServer:project:db")).toMatchObject({ losses: [], same: true });
+  });
+
+  it("gives an agent to others with its rights named as lost, but not its being a subagent", async () => {
+    const root = repoOf({
+      "CLAUDE.md": "# Shop\n",
+      ".opencode/agents/a.md":
+        "---\ndescription: x\nmode: subagent\npermission:\n  edit: deny\n---\nText\n",
+    });
+    const id = "opencode:agent:project:a";
+    const plan = await transferPlan({ path: root }, { id, to: "claude-code" });
+    expect(plan).toMatchObject({ losses: [{ what: "permission" }] });
+  });
+
+  it("does not count as used by an AGENTS.md alone, which dz init says", async () => {
+    const plan = await initPlan({ path: repoOf({}) }, { vendors: ["opencode"] });
+    expect(plan).toMatchObject({
+      change: { ops: [{ name: "AGENTS.md" }] },
+      notes: [expect.stringContaining("--vendor opencode")],
+    });
+    const chain = { vendors: ["opencode"], blueprint: "chain" } as const;
+    expect(await initPlan({ path: repoOf({}) }, chain)).toMatchObject({
+      notes: [],
+      held: [expect.stringContaining("opencode: no tool to change files")],
+    });
+  });
+
+  it("is held to the policy", async () => {
+    const config = 'policy:\n  permissions:\n    deny: ["Bash(curl *)"]\n';
+    const found = async (permission: object) => {
+      const root = repoOf({
+        ".daedalyze/config.yaml": config,
+        "opencode.json": JSON.stringify({ permission }),
+      });
+      const { findings } = await lintHarness(await loadHarness({ path: root }));
+      return findings.filter((f) => f.code.startsWith("policy/")).map((f) => f.code);
+    };
+    expect(await found({})).toEqual(["policy/permission"]);
+    expect(await found({ bash: { "curl *": "deny" } })).toEqual([]);
   });
 });
