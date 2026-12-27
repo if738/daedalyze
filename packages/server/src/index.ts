@@ -11,6 +11,7 @@ export * from "./hint-config.ts";
 export * from "./host.ts";
 export * from "./http.ts";
 export { type InitPlan, initPlan } from "./init.ts";
+export { LAYOUT_FILE } from "./layout.ts";
 export * from "./mcp-sizes.ts";
 export * from "./optimize.ts";
 export * from "./protocol.ts";

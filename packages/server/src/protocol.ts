@@ -853,6 +853,29 @@ export interface AskedLink {
   reason: string;
 }
 
+/** Where a node of the graph stands; the middle of the graph is about 0, 0. */
+export interface NodePlace {
+  x: number;
+  y: number;
+}
+
+/**
+ * Places by the key of a node in the graph: `a:` and the key of an agent, `n:` and
+ * the id of a component, `g:` and the path of a group.
+ */
+export type GraphLayout = Record<string, NodePlace>;
+
+export interface LayoutParams {
+  /** What changed; `null` lets a node go. The others keep their places. */
+  nodes: Record<string, NodePlace | null>;
+}
+
+export interface LayoutSaved {
+  layout: GraphLayout;
+  /** Not saved: they are not from a file of the repository. */
+  skipped: string[];
+}
+
 export interface StructureResult {
   vendors: string[];
   agents: StructureAgent[];
@@ -862,6 +885,10 @@ export interface StructureResult {
   sessions: Record<string, number>;
   /** Thresholds of the hints on a session; absent: the config has none, the defaults apply. */
   hints?: HintLimits;
+  /** The places of `.daedalyze/layout.json`; absent without one. */
+  layout?: GraphLayout;
+  /** Why that file is not understood. */
+  layoutProblem?: string;
 }
 
 // ---------- trace import ----------
@@ -1186,6 +1213,7 @@ export interface Methods {
   "component/get": [ComponentParams, ComponentResult];
   "usage/map": [UsageMapParams | undefined, UsageMapResult];
   "structure/get": [StructureParams | undefined, StructureResult];
+  "structure/layout": [LayoutParams, LayoutSaved];
   "trends/get": [TrendsParams | undefined, TrendsResult];
   "trends/compare": [TrendsCompareParams, TrendsCompareResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];

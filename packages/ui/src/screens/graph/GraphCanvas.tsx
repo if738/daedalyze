@@ -1,7 +1,8 @@
 /**
  * The graph on a canvas, in the Obsidian look: round nodes with the icon of
  * their kind, a force layout, zoom with the wheel, pan by dragging the
- * background, drag a node to move it. The colour and the stroke of a link
+ * background, drag a node to move it: it stays there, and the rest of the
+ * layout works around it. The colour and the stroke of a link
  * tell how certain it is: used in the sessions, set by the config, or only
  * possible. Hover lights a node with its links and dims the rest; over a
  * link a tip says what it is. A click selects; a double click opens a group
@@ -28,6 +29,7 @@ import {
 } from "./draw.ts";
 import type { GKey, GroupKey, ShownLink, Strand } from "./hierarchy.ts";
 import { neighbours } from "./hierarchy.ts";
+import { useLayout } from "./layoutState.ts";
 import { LINK_META, LINK_ORDER, RELATIONS, type Relation } from "./links.ts";
 import { LABEL_H, type SimNode, Simulation, seed } from "./sim.ts";
 
@@ -68,6 +70,9 @@ interface Props {
   onSelect: (key: GKey | undefined) => void;
   onOpen: (key: GKey) => void;
   onClose: (group: GroupKey) => void;
+  /** Nodes that somebody put somewhere: the layout works around them. */
+  places: ReadonlyMap<string, Point>;
+  onMove: (key: GKey, to: Point) => void;
   /** Changes when the view should fit everything again. */
   fit: number;
   /**
@@ -120,7 +125,8 @@ export function GraphCanvas(props: Props) {
     const { nodes, links, origin } = props;
     const shownBefore = new Map(s.sim.nodes.map((n) => [n.key, n]));
     const next: SimNode[] = nodes.map((n) => {
-      const known = shownBefore.get(n.key) ?? s.positions.get(n.key);
+      const put = props.places.get(n.key);
+      const known = put ?? shownBefore.get(n.key) ?? s.positions.get(n.key);
       let at = known;
       if (!at) {
         const posOf = (k: string) => shownBefore.get(k) ?? s.positions.get(k);
@@ -149,6 +155,7 @@ export function GraphCanvas(props: Props) {
         y: at.y,
         vx: old?.vx ?? 0,
         vy: old?.vy ?? 0,
+        ...(put ? { fixed: true } : {}),
       };
     });
     const degree = new Map<string, number>();
@@ -191,6 +198,24 @@ export function GraphCanvas(props: Props) {
     wake();
   }, [props.nodes, props.links]);
 
+  // A node was put somewhere, or let go: the others make room.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the places decide
+  useEffect(() => {
+    const s = state.current;
+    let changed = false;
+    for (const n of s.sim.nodes) {
+      if (s.drag?.kind === "node" && s.drag.key === n.key) continue;
+      const put = props.places.get(n.key);
+      if (!!put === !!n.fixed && (!put || (put.x === n.x && put.y === n.y))) continue;
+      changed = true;
+      n.fixed = put !== undefined;
+      if (put) Object.assign(n, put);
+    }
+    if (!changed) return;
+    s.sim.reheat(0.25);
+    wake();
+  }, [props.places]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new fit request
   useEffect(() => {
     const s = state.current;
@@ -213,6 +238,12 @@ export function GraphCanvas(props: Props) {
     if (!el || !cv) return;
     const s = state.current;
     s.colors = readColors(el);
+    useLayout.setState({
+      whereIs: (key) => {
+        const n = s.sim.get(key);
+        return n && { x: n.x, y: n.y };
+      },
+    });
     const measure = () => {
       const w = Math.max(el.clientWidth, 200);
       const h = Math.max(el.clientHeight, 200);
@@ -254,6 +285,7 @@ export function GraphCanvas(props: Props) {
       mo?.disconnect();
       cancelAnimationFrame(s.frame);
       s.frame = 0;
+      useLayout.setState({ whereIs: undefined });
     };
   }, []);
 
@@ -650,8 +682,14 @@ export function GraphCanvas(props: Props) {
           s.drag = undefined;
           if (drag?.kind === "node") {
             const n = s.sim.get(drag.key);
-            if (n) n.fixed = false;
-            if (drag.moved <= 3) s.props.onSelect(drag.key as GKey);
+            if (drag.moved > 3) {
+              s.moved = true;
+              s.follow = false;
+              if (n) s.props.onMove(drag.key as GKey, { x: Math.round(n.x), y: Math.round(n.y) });
+            } else {
+              if (n) n.fixed = s.props.places.has(drag.key);
+              s.props.onSelect(drag.key as GKey);
+            }
           } else if (drag?.kind === "pan" && drag.moved <= 3) s.props.onSelect(undefined);
           wake();
         }}

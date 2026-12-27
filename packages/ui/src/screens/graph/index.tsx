@@ -15,14 +15,17 @@
  */
 import type {
   AskedLink,
+  GraphLayout,
+  LayoutParams,
   StructureItem,
   StructureLink,
   StructureLinkType,
   StructureResult,
 } from "@daedalyze/server/protocol";
 import { visible } from "@daedalyze/server/visible";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useCallback, useMemo, useState } from "react";
-import { useRpc } from "../../api.ts";
+import { useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { agentLabel, kindLabel, nodeDisplayName, vendorLabel } from "../../labels.ts";
 import { Hold } from "../../shell/HandOffDialog.tsx";
@@ -60,6 +63,7 @@ import {
   type Tree,
   type UseStatus,
 } from "./hierarchy.ts";
+import { changesOf, type Place, placesOf, useLayout } from "./layoutState.ts";
 import {
   LINK_META,
   LINK_ORDER,
@@ -206,6 +210,12 @@ export function GraphScreen() {
         : { inside: [], near: [] },
     [tree],
   );
+
+  const saved = query.data?.layout;
+  const moved = useLayout((s) => s.moved);
+  const local = useLayout((s) => s.local);
+  const places = useMemo(() => placesOf(saved, local, moved), [saved, local, moved]);
+  const { move } = useLayout.getState();
 
   // A selection the filters removed is let go.
   const current =
@@ -371,13 +381,16 @@ export function GraphScreen() {
             <Button
               kind="secondary"
               size="sm"
+              title="Every group and node as the graph lays them out by itself"
               onClick={() => {
                 setExpanded(undefined);
+                useLayout.getState().release([...places.keys()], saved);
                 setFit((f) => f + 1);
               }}
             >
               Reset
             </Button>
+            <SaveLayout saved={saved} problem={query.data.layoutProblem} />
           </span>
         )}
         <span className="dz-mcount" role="status">
@@ -421,6 +434,8 @@ export function GraphScreen() {
               }
             }}
             onClose={(key) => setOpen(key, false)}
+            places={places}
+            onMove={move}
             fit={fit}
             source={query.data}
           />
@@ -431,6 +446,10 @@ export function GraphScreen() {
               hidden={hidden}
               open={open}
               links={links}
+              place={places.get(current)}
+              onMove={(to) =>
+                to ? move(current, to) : useLayout.getState().release([current], saved)
+              }
               onOpen={setOpen}
               onReveal={reveal}
               onAdd={add}
@@ -626,6 +645,8 @@ function Details({
   hidden,
   open,
   links,
+  place,
+  onMove,
   onOpen,
   onReveal,
   onAdd,
@@ -637,6 +658,9 @@ function Details({
   hidden: ReadonlySet<StructureLinkType>;
   open: ReadonlySet<GroupKey>;
   links: ReturnType<typeof shownLinks>;
+  /** Where somebody put it; absent while the graph places it. */
+  place: Place | undefined;
+  onMove: (to: Place | null) => void;
   onOpen: (key: GroupKey, on: boolean) => void;
   onReveal: (key: GKey) => void;
   onAdd: (kind: AddKind, vendor: string) => void;
@@ -759,6 +783,7 @@ function Details({
             )}
           </ul>
         </section>
+        {!isOpen && <PlaceControls name={name} nodeKey={nodeKey} place={place} onMove={onMove} />}
       </aside>
     );
   }
@@ -922,7 +947,102 @@ function Details({
           </ul>
         </section>
       ))}
+      <PlaceControls name={name} nodeKey={nodeKey} place={place} onMove={onMove} />
     </aside>
+  );
+}
+
+const STEP = 40;
+const ARROWS = [
+  { text: "←", word: "left", x: -STEP, y: 0 },
+  { text: "↑", word: "up", x: 0, y: -STEP },
+  { text: "↓", word: "down", x: 0, y: STEP },
+  { text: "→", word: "right", x: STEP, y: 0 },
+];
+
+/**
+ * Moves a node without a mouse; dragging it in the graph does the same.
+ * An open group is an area around its members, so it has no place to set.
+ */
+function PlaceControls({
+  name,
+  nodeKey,
+  place,
+  onMove,
+}: {
+  name: string;
+  nodeKey: GKey;
+  place: Place | undefined;
+  onMove: (to: Place | null) => void;
+}) {
+  const at = () => place ?? useLayout.getState().whereIs?.(nodeKey) ?? { x: 0, y: 0 };
+  return (
+    <fieldset className="dz-gplace">
+      <legend>Place in the graph</legend>
+      {ARROWS.map(({ text, word, x, y }) => (
+        <Button
+          key={word}
+          kind="secondary"
+          size="sm"
+          aria-label={`Move ${name} ${word}`}
+          onClick={() => {
+            const from = at();
+            onMove({ x: Math.round(from.x + x), y: Math.round(from.y + y) });
+          }}
+        >
+          {text}
+        </Button>
+      ))}
+      {place && (
+        <Button kind="text" size="sm" onClick={() => onMove(null)}>
+          Let it float
+        </Button>
+      )}
+      <output className="sr-only">
+        {place ? `${name} stands at ${place.x}, ${place.y}` : `The graph places ${name}`}
+      </output>
+    </fieldset>
+  );
+}
+
+/** Writes the places into the repository, on demand: looking around changes no file. */
+function SaveLayout({ saved, problem }: { saved: GraphLayout | undefined; problem?: string }) {
+  const transport = useTransport();
+  const client = useQueryClient();
+  const moved = useLayout((s) => s.moved);
+  const [said, setSaid] = useState("");
+  const save = useMutation({
+    mutationFn: (nodes: LayoutParams["nodes"]) => transport.request("structure/layout", { nodes }),
+    onSuccess: (result, nodes) => {
+      client.setQueriesData<StructureResult>({ queryKey: ["structure/get"] }, (old) =>
+        old ? { ...old, layout: result.layout } : old,
+      );
+      useLayout.getState().written(nodes, result);
+      setSaid(
+        result.skipped.length > 0
+          ? `Saved. ${plural(result.skipped.length, "node")} left out: not from a file of this repository.`
+          : "Layout saved",
+      );
+    },
+  });
+  const waiting = changesOf(saved, moved);
+  const dirty = Object.keys(waiting).length > 0;
+  return (
+    <>
+      {dirty && (
+        <Button
+          size="sm"
+          disabled={save.isPending || problem !== undefined}
+          title={
+            problem ?? "Into .daedalyze/layout.json, for everyone who works in this repository"
+          }
+          onClick={() => save.mutate(waiting)}
+        >
+          Save layout
+        </Button>
+      )}
+      <output className="dz-gsaid">{problem ?? save.error?.message ?? (dirty ? "" : said)}</output>
+    </>
   );
 }
 

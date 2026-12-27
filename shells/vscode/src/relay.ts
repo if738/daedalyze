@@ -28,6 +28,7 @@ export const METHODS = [
   "component/get",
   "usage/map",
   "structure/get",
+  "structure/layout",
   "trends/get",
   "trends/compare",
   "trace/import",
@@ -50,7 +51,7 @@ export const METHODS = [
 
 // Fails to compile when the protocol gains a method that is missing above.
 // `edit/apply` writes files and `runs/start` spends money, but only with the id of a preview or a
-// plan: the UI sends the one it shows.
+// plan: the UI sends the one it shows. `structure/layout` writes one file, `.daedalyze/layout.json`.
 type Missing = Exclude<Method, (typeof METHODS)[number]>;
 const allMethods: [Missing] extends [never] ? true : Missing = true;
 void allMethods;

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { isBuiltin, ReadLog, readOnce } from "@daedalyze/adapter-kit";
+import { isBuiltin, ReadLog, readOnce, WriteError } from "@daedalyze/adapter-kit";
 import {
   bindEvents,
   type CoverageRow,
@@ -65,6 +65,7 @@ import {
   type VendorReport,
 } from "./host.ts";
 import { initPlan } from "./init.ts";
+import { LAYOUT_FILE, LayoutError, readLayout, saveLayout } from "./layout.ts";
 import { LiveSessions } from "./live.ts";
 import { mcpSizesStamp } from "./mcp-sizes.ts";
 import {
@@ -107,6 +108,8 @@ import {
   type IrParams,
   type LabelParams,
   type LayersParams,
+  type LayoutParams,
+  type LayoutSaved,
   type LineUsage,
   type LiveEventsParams,
   type LiveEventsResult,
@@ -819,6 +822,21 @@ export class HarnessService {
     return asRpc(async () => this.runs.cancel(batchId));
   }
 
+  /** Writes where the nodes of the Structure graph stand. The harness stays as it is. */
+  async saveLayout(params: LayoutParams): Promise<LayoutSaved> {
+    try {
+      return await saveLayout(await this.load(), params);
+    } catch (error) {
+      if (error instanceof LayoutError) throw new RpcError(ErrorCodes.ConfigError, error.message);
+      if (error instanceof WriteError)
+        throw new RpcError(
+          ErrorCodes.Stale,
+          `${LAYOUT_FILE} was not written: ${error.code === "stale" ? "it has just changed, or it lies behind a link" : error.message}`,
+        );
+      throw error;
+    }
+  }
+
   /** For whom a new component is, as a patch for `edit/preview`. Writes nothing. */
   createPlan(params: NewComponent): Promise<CreatePlan> {
     return createPlan(this.options, params);
@@ -1359,11 +1377,12 @@ export class HarnessService {
     const harness = await this.load();
     const hints = hintConfig(harness.config);
     const counted = await this.ir({ rules: true });
-    const [reports, index, coverage, counts] = await Promise.all([
+    const [reports, index, coverage, counts, layout] = await Promise.all([
       this.budgets(),
       this.usage(),
       this.coverage(),
       this.vendorSessions(),
+      readLayout(harness.repo.root),
     ]);
     const wanted = (vendor: string) => !params.vendor || vendor === params.vendor;
     const rows = rowIndex(coverage);
@@ -1553,6 +1572,8 @@ export class HarnessService {
       ),
       sessions,
       ...("hints" in harness.config ? { hints } : {}),
+      ...(layout.places.size > 0 ? { layout: Object.fromEntries(layout.places) } : {}),
+      ...(layout.problem ? { layoutProblem: layout.problem } : {}),
     };
   }
 

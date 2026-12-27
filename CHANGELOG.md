@@ -39,6 +39,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `mcp_schema_tokens_per_server` in `budgets` is checked now, for servers whose size was measured.
 - Structure creates hooks and MCP servers too, with the same form and checks as `dz new`; a selected group creates for its vendor. The details of a
   hook or a server say whether the vendor runs it by itself or the model decides.
+- A node of the Structure graph stays where you put it, by mouse or with buttons in its details. **Save layout** writes the places into
+  `.daedalyze/layout.json`, so that a team sees one picture; the harness is not affected.
 
 ## 0.4.1 (2026-12-26)
 
