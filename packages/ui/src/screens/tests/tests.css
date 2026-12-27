@@ -162,6 +162,12 @@
   font-size: var(--dz-text-sm);
   white-space: nowrap;
 }
+@media (max-width: 620px) {
+  .tx-cmd code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
 .tx-filters {
   display: flex;
   flex-wrap: wrap;

@@ -106,7 +106,7 @@
   text-align: left;
   font-weight: 600;
   font-size: var(--dz-text-sm);
-  line-height: 1.3;
+  line-height: 24px;
   color: var(--dz-fg);
   overflow: hidden;
   display: -webkit-box;
@@ -139,7 +139,13 @@
 .dz-vcard-file > * {
   /* Text that is cut with an ellipsis; a box of its own is cut without one. */
   display: inline;
+  /* Room for a finger: padding of an inline box moves nothing. */
+  padding-block: 5px;
   font-size: var(--dz-text-xs);
+}
+/* What stands after the name of the file, such as its Copy button. */
+.dz-vcard-file > * > * + * {
+  margin-left: 6px;
 }
 /* Quiet file links: sans, muted, no underline until hover or focus. */
 .dz-vendors .dz-vcard-file .dz-file.dz-link {

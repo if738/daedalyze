@@ -29,26 +29,32 @@ all caps. The old description is in the git history (`docs/design/redline.md`). 
 | Role                          | Value                                   |
 | ----------------------------- | --------------------------------------- |
 | page `--dz-bg`                | `#141315`                               |
-| rails and header `--dz-panel` | `#19181a`                               |
-| card `--dz-card`              | `#1d1c1f`                               |
-| menu `--dz-raised`            | `#252427`                               |
-| hover `--dz-hover`            | `#232225`                               |
+| rails and header `--dz-panel` | `#1b1a1d`                               |
+| card `--dz-card`              | `#242327`                               |
+| menu `--dz-raised`            | `#2f2d32`                               |
+| hover `--dz-hover`            | `#2b292e`                               |
 | selection `--dz-selected`     | `#43191f`, white text                   |
-| line, border                  | `#2b292d`, `#3d3a40`                    |
-| text, secondary, captions     | `#f4f1ef`, `#cfc9c8`, `#a39c9d`         |
+| line, border                  | `#38353b`, `#4d4951`                    |
+| text, secondary, captions     | `#f4f1ef`, `#cfc9c8`, `#aaa3a4`         |
 | red: mark `--dz-accent`       | `#e8344a`                               |
 | red text `--dz-accent-text`   | `#ff7480`                               |
 | button `--dz-button`          | `#cc2338`, white text                   |
 | link                          | `#f2c6c3`                               |
 | error / warning / info / ok   | `#ff9559` `#f5c75c` `#7cc0f0` `#5fcf98` |
 
-Contrast: captions are at least 5.2:1 and red text at least 5.4:1 on any surface, white on the
-button 5.4:1, the red mark on the page 4.4:1 (the threshold for non-text elements is 3:1).
+Contrast: captions are at least 5.5:1 and red text at least 5.2:1 on any surface, white on the
+button 5.4:1, the red mark on the page 4.4:1 and on a menu 3.3:1 (the threshold for non-text elements is 3:1).
+
+The steps between the surfaces are wide enough to see on an ordinary screen: page, rail, card, menu.
+Charts start with a pale steel (`--dz-chart-1`), never with the red: a line of data is not "here" and not
+"dead weight".
 
 ## Sizes
 
-- Page title 36 px / 700 (30 px in a narrow panel), large number 46 px, metrics 26 px,
-  section 18 px, tabs 17 px, card name 20 and 26 px. Tracking is close to zero.
+- One scale for every theme, `--dz-text-2xs` … `--dz-text-4xl`: 11, 12, 13, 14, 16, 20, 26, 36 and 46 px.
+  No screen sets a size of its own; only a look of Live may.
+- Page title 36 px / 700, large number 46 px, metrics 26 px, section 20 px, tabs 16 px, card name 20
+  and 26 px. Tracking is close to zero.
 - Corner radius 4 px on controls and 6 px on areas; buttons, chips and menus are as in Calm.
 
 ## CSS structure

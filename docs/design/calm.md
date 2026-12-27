@@ -57,7 +57,7 @@ stands out slightly from the page in any editor theme.
    under the cursor. The current tab and the selected segment are gray. Finding levels differ by hue,
    icon and word.
 2. **Sentence case.** No all caps and no condensed font. The system font (SF on macOS, Segoe UI
-   Variable on Windows). The page title is 26 px / 700, large numbers are 22–34 px with tracking
+   Variable on Windows). The page title is 26 px / 700, large numbers are 26–36 px with tracking
    slightly below zero; sections are 14 px / 600.
 3. **Fill instead of a border.** Buttons, chips and search use `--dz-control-fill`. In a high-contrast
    editor theme `--dz-fill-edge` (`--vscode-contrastBorder`) brings the border back.
@@ -80,7 +80,7 @@ on popups and on input fields.
 - **Fix queue.** The first finding comes right below the filters; the keys are below the list; the
   reason for the place in the queue is in the tooltip of the number on the right.
 - **Sessions.** A table with column names; the outcome is a dot and a word.
-- **Vendors.** Two sides of one table. Only differences have color; "same" is in secondary text.
+- **Vendors.** Two sides of one table. A long run of components that only one vendor has is one line until it is opened. Only differences have color; "same" is in secondary text.
 - **Session page.** The header has no card; key moments have no borders, except the current one.
 - **Usage map.** An expanded group is a heading without a border; rows are a fill and a kind stripe.
 - **Navigation.** Four groups in the top bar; the screens of the current group are a row under it, with the gray

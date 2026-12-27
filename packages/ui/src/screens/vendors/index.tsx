@@ -393,7 +393,7 @@ function FoldedRows({
             {rows.length} {what}
           </b>
           <small>
-            {names.join(", ")} and {rows.length - names.length} more
+            {names.join(" · ")} and {rows.length - names.length} more
           </small>
         </span>
         <Button kind="secondary" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>

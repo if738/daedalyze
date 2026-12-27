@@ -421,6 +421,9 @@
 :root:root .ld-ucell[data-zero] b {
   color: var(--dz-bad-text);
 }
+:root:root .dz-char[aria-current="true"] .text-accent-text {
+  color: color-mix(in srgb, var(--dz-bad-text) 80%, var(--dz-fg));
+}
 :root:root .ld-whatif.dz-blade {
   --fill: transparent;
   padding: 4px 0 8px;
@@ -599,7 +602,7 @@
 :root:root .dz-vcard {
   --edge: transparent;
   --fill: transparent;
-  padding: 8px 0;
+  padding: 5px 0;
   border: 0;
   border-radius: 0;
 }
@@ -608,6 +611,9 @@
 }
 :root:root .dz-vconn::before {
   display: none;
+}
+:root:root .dz-vconn {
+  padding: 6px 0;
 }
 :root:root .dz-vconn span {
   padding: 0;

@@ -354,6 +354,10 @@ button {
   outline: 2px solid var(--dz-focus-ring);
   outline-offset: var(--dz-focus-offset);
 }
+/* A heading takes the focus so that a new screen is read out; it is not a control to press. */
+h1[tabindex="-1"]:focus-visible {
+  outline: none;
+}
 
 .sr-only {
   position: absolute;
@@ -1785,9 +1789,6 @@ button.dz-kchip:hover {
 /* The fill of the chosen agent is darker than the page: its small text is stronger too. */
 .dz-char[aria-current="true"] .dz-char-sub {
   color: var(--dz-fg-2);
-}
-.dz-char[aria-current="true"] .dz-char-sub .text-accent-text {
-  color: color-mix(in srgb, var(--dz-accent-text) 80%, var(--dz-fg));
 }
 .dz-char .dz-mini {
   grid-column: 1 / -1;

@@ -148,7 +148,7 @@ function Body({ data }: { data: Tests }) {
         </>
       )}
       <Panel className="tx-run">
-        <SectionHeader title="From a terminal" level={3} aside="the same runs, with more options" />
+        <SectionHeader title="From a terminal" level={2} aside="the same runs, with more options" />
         <p className="tx-note">
           The plan shows the runs, the cost estimate and the sandbox before anything starts.
         </p>

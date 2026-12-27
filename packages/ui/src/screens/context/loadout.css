@@ -341,7 +341,7 @@
 }
 .ld-slot[data-dead] .ld-nm,
 .ld-slot[data-dead] .ld-ctop {
-  opacity: 0.82;
+  opacity: 0.92;
 }
 .ld-slot[data-off] .ld-card.dz-blade {
   --edge: var(--dz-control-border);

@@ -454,7 +454,7 @@
   border-radius: 9px;
   background: var(--dz-raised);
   color: var(--dz-fg);
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   font-weight: 600;
 }
 .lv-doors svg {
