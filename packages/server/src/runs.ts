@@ -230,7 +230,9 @@ function warningsOf(node: RunNode, tools: readonly string[]): string[] {
     (node.event === "pre-tool-use" || node.event === "post-tool-use") &&
     node.matcher &&
     node.matcher !== "*" &&
-    !node.matcher.includes("mcp__") &&
+    !/mcp__|MCP:/.test(node.matcher) &&
+    // Without names the matcher is about something else, such as the text of a command.
+    tools.length > 0 &&
     !tools.some((tool) => fits(node.matcher ?? "", tool))
   )
     warnings.push(

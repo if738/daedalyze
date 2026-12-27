@@ -66,7 +66,8 @@ const USER_LAYER_SECRETS: readonly string[] = [".claude/.credentials.json", ".co
 const USER_LAYER_ONLY: Readonly<Record<string, RegExp>> = {
   ".copilot":
     /^\.copilot\/(copilot-instructions\.md$|(settings|mcp-config)\.json$|(instructions|skills|agents|hooks|installed-plugins)\/)/,
-  ".cursor": /^\.cursor\/((mcp|hooks)\.json$|(rules|skills|agents|commands|plugins\/local)\/)/,
+  ".cursor":
+    /^\.cursor\/((mcp|hooks|permissions|sandbox)\.json$|(rules|skills|agents|commands|plugins\/local)\/)/,
   ".config/opencode":
     /^\.config\/opencode\/((agents\.md|config\.json|opencode\.jsonc?)$|(agents?|commands?|modes?|skills?|plugins?)\/)/,
 };

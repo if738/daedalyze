@@ -267,10 +267,14 @@ export function writeConformanceSuite(
                     n.name === node.name &&
                     Array.isArray(n.ext?.mergedFrom) &&
                     n.ext.mergedFrom.includes(source.file));
-                // A file that is there only by an import goes with the import.
+                // A file that is there only by an import goes with the import, and one left
+                // out for having the same text loads once the texts differ.
+                const here = new Set<unknown>(
+                  before.nodes.flatMap((n) => (n.source.file === source.file ? [n.id] : [])),
+                );
                 const brought = new Set(
                   [...before.nodes, ...after.nodes].flatMap((n) =>
-                    n.ext?.importedOnly ? [n.source.file] : [],
+                    n.ext?.importedOnly || here.has(n.ext?.sameAs) ? [n.source.file] : [],
                   ),
                 );
                 const others = (ir: HarnessIR) =>

@@ -226,9 +226,13 @@ function prepare(
 const missing = (what: string): string | undefined =>
   what === "cwd"
     ? "it starts in a directory of its own, which is not done here"
-    : what.startsWith("header ")
-      ? `its ${what} is not sent here`
-      : undefined;
+    : what === "envFile"
+      ? "it takes variables from a file, which is not read here"
+      : what === "auth"
+        ? "it signs in with an account, which is not done here"
+        : what.startsWith("header ")
+          ? `its ${what} is not sent here`
+          : undefined;
 
 /** Those that a session of the chosen vendors and agents starts with. */
 async function plan(

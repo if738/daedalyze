@@ -58,7 +58,7 @@ describe("dz init", () => {
     const { code, stderr } = await dz("init", repo);
     expect(code).toBe(EXIT.config);
     expect(stderr).toContain("name each vendor: --vendor claude-code");
-    expect((await init(["cursor"])).stderr).toContain("no harness for cursor");
+    expect((await init(["nobody"])).stderr).toContain("no harness for nobody");
   });
 
   it("leaves alone what is there", async () => {
@@ -118,6 +118,21 @@ describe.each(BLUEPRINT_NAMES)("dz init --blueprint %s", (name) => {
     await start(["copilot-cli"], "--blueprint", name);
     const checker = agents.find((a) => a.readOnly)?.name;
     expect(read(`.github/agents/${checker}.agent.md`)).toMatch(/read[\s\S]*search/);
+  });
+
+  it("gives Cursor its own word for an agent that only reads, and says so when it takes that of Claude Code", async () => {
+    const checker = agents.find((a) => a.readOnly)?.name;
+    const both = await init(["cursor", "claude-code"], "--blueprint", name);
+    expect(both.stdout).not.toContain(".cursor/");
+    expect(both.stdout).toContain(
+      `cursor: read-only ${checker}: it reads .claude/agents/${checker}.md itself`,
+    );
+    const { shown } = await start(["cursor"], "--blueprint", name);
+    expect(shown).toContain("cursor: no tool to change files for");
+    expect(read(`.cursor/agents/${checker}.md`)).toContain("\nreadonly: true\n---\n");
+    expect(read(`.cursor/skills/${skill.name}/SKILL.md`)).toContain(`name: ${skill.name}`);
+    const lint = JSON.parse((await dz("lint", repo, "--format", "json")).stdout);
+    expect(lint.findings).toEqual([]);
   });
 
   it("adds a vendor later, and keeps files that were changed", async () => {

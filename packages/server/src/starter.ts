@@ -3,7 +3,7 @@ import type { NewFile } from "./protocol.ts";
 /** `security-checklist` as a heading: `Security checklist`. */
 function titleOf(name: string): string {
   const words = (name.split("/").at(-1) ?? name)
-    .replace(/(?:\.instructions)?\.md$/, "")
+    .replace(/(?:\.instructions)?\.mdc?$/, "")
     .replace(/[-_]+/g, " ")
     .trim();
   return words.charAt(0).toUpperCase() + words.slice(1);

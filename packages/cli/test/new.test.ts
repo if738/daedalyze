@@ -144,7 +144,7 @@ describe("daedalyze new", () => {
     expect(await error("skill", "x", ...WHEN, "--url", "https://x.example")).toMatch(/is for mcp/);
     expect(await error("skill", "deploy")).toMatch(/needs a description/);
     expect(await error("skill", "../x", ...WHEN)).toMatch(/must be a word/);
-    expect(await error("skill", "x", ...WHEN, "--vendor", "cursor")).toMatch(/vendors are claude/);
+    expect(await error("skill", "x", ...WHEN, "--vendor", "nobody")).toMatch(/vendors are claude/);
     expect(await error("skill", "x", ...WHEN, "--set", "description=y")).toMatch(/given twice/);
     expect(await error("instruction", "CLAUDE.md")).toMatch(/there already/);
     expect(await error("instruction", "NOTES.md")).toMatch(/AGENTS\.md/);

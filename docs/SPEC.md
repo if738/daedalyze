@@ -565,7 +565,7 @@ The file is no documented format. The description comes from logs that 1.0.129 w
 
 ### Cursor sessions and runs (research)
 
-The Cursor adapter reads the harness only. What follows was found on 2026-12-26 in the code of `cursor-agent` 2026.12.23 and in the documentation; no session was seen, since that needs an account.
+The Cursor adapter reads and changes the harness only. What follows was found on 2026-12-26 in the code of `cursor-agent` 2026.12.23 and in the documentation; no session was seen, since that needs an account.
 
 **Transcripts are not enough for traces and Live.**
 

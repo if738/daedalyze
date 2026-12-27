@@ -345,7 +345,7 @@ with your login: `claude`, `codex`, `copilot` or `opencode`.
 | Files an organization sets, with `--user`  | ✅          | ✅                                 | ✅                                 | hooks only                          | ✅                                     |
 | Import of past sessions                    | ✅          | ✅, without hook runs              | ✅                                 | —                                   | —                                      |
 | Watching a running session                 | ✅          | ✅, without waits and hook runs    | ✅                                 | —                                   | —                                      |
-| Changing the harness                       | ✅          | ✅                                 | ✅                                 | —                                   | ✅, no hooks                           |
+| Changing the harness                       | ✅          | ✅                                 | ✅                                 | ✅, not tried with a running one    | ✅, no hooks                           |
 | Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model | —                                   | —                                      |
 
 Copilot CLI, Cursor and OpenCode also read the files of other tools, so each counts as a tool of the repository only when a file is

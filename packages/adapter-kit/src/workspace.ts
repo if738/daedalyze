@@ -186,7 +186,7 @@ const SENSITIVE_HOME = [
   /^\.copilot\/(config|permissions-config|providers)\.json$/,
   /^\.copilot\/(session-store\.db|command-history)/,
   /^\.copilot\/(session-state|logs|mcp-oauth-config|mcp-secrets|plugin-data|ide)(\/|$)/,
-  /^\.cursor\/(?!(?:rules|skills|agents|commands|plugins)(?:\/|$)|(?:mcp|hooks)\.json$).+/,
+  /^\.cursor\/(?!(?:rules|skills|agents|commands|plugins)(?:\/|$)|(?:mcp|hooks|permissions|sandbox)\.json$).+/,
   /^\.cursor\/plugins\/(?!local(?:\/|$)).+/,
   // Tokens stand in the database of the sessions too, a password in the state.
   /^\.(?:local\/(?:share|state)|cache)\/opencode(\/|$)/,

@@ -74,7 +74,7 @@ export function registerTransferCommand(
   )
     .requiredOption(
       "--to <vendor>",
-      "the vendor that gets it: claude-code, codex, copilot-cli, opencode",
+      "the vendor that gets it: claude-code, codex, copilot-cli, cursor, opencode",
     )
     .option("--from <vendor>", "the vendor it is taken from, when several have the name")
     .option("-d, --description <text>", "when to use it, for a component that has none")

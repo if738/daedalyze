@@ -34,7 +34,7 @@ export const CLAUDE_SETTINGS = [
 ] as const;
 export const MANAGED_FILE = "hooks.json";
 
-const EVENTS: Record<string, HookEvent> = {
+export const EVENTS: Record<string, HookEvent> = {
   sessionStart: "session-start",
   sessionEnd: "session-end",
   beforeSubmitPrompt: "prompt-submit",
@@ -59,7 +59,7 @@ const EVENTS: Record<string, HookEvent> = {
 };
 
 /** Events of Claude Code, and what Cursor runs their hooks at. */
-const OF_CLAUDE: Record<string, string> = {
+export const OF_CLAUDE: Record<string, string> = {
   PreToolUse: "preToolUse",
   PostToolUse: "postToolUse",
   UserPromptSubmit: "beforeSubmitPrompt",
