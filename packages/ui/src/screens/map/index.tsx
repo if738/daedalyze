@@ -150,7 +150,7 @@ export function MapScreen() {
   const header = (
     <header className="dz-hero">
       <div className="min-w-0">
-        <div className="dz-eyebrow">relationships · wiring</div>
+        <div className="dz-eyebrow">Harness</div>
         <h1 tabIndex={-1}>Usage map</h1>
         <div className="dz-meta max-w-[110ch]">
           Who carries what at session start and what the sessions used, folded into groups: open a

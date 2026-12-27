@@ -64,7 +64,10 @@ stands out slightly from the page in any editor theme.
 4. **Segments as in macOS.** A gray tray, the selected item is raised (`--dz-thumb`, a soft shadow).
 5. **Popups are translucent.** Menus and the command palette have a background blur and a large soft
    shadow; with `prefers-reduced-transparency` and `prefers-contrast: more`, a solid background.
-6. **Rounded corners.** 6 px on small elements, 8 px on buttons, segments and tabs, 10 px on areas,
+6. **Soft shadow, hardly any light.** Panels have `--dz-shadow-box`. The light of the main button and
+   of the nodes of the graph is weaker than in the brand theme; the current screen has none. With
+   `prefers-contrast: more` every shadow and light token of a panel is off.
+7. **Rounded corners.** 6 px on small elements, 8 px on buttons, segments and tabs, 10 px on areas,
    12 px on popups, pills for counters and chips.
 
 ## Rows instead of cards

@@ -1,10 +1,16 @@
 import type { Finding } from "@daedalyze/server/protocol";
 import { Dialog } from "radix-ui";
 import { useId, useState } from "react";
-import { useUi } from "../store.ts";
 import { fixesOf, useFix } from "./fixState.ts";
 import type { QueueRow } from "./queueModel.ts";
-import { ChangeView, onCtrlEnter, useChange, WriteDialog, WriteFoot } from "./writing.tsx";
+import {
+  ChangeView,
+  leaveGone,
+  onCtrlEnter,
+  useChange,
+  WriteDialog,
+  WriteFoot,
+} from "./writing.tsx";
 
 type Fix = NonNullable<Finding["fixes"]>[number];
 
@@ -47,14 +53,8 @@ function FixBody({ row, onWritten }: { row: QueueRow; onWritten: (status: string
     ready: fix !== undefined && (!fix.input || typed !== ""),
     onWritten: (files, shown) => {
       onWritten(`Written: ${files.join(", ")}`);
-      const ui = useUi.getState();
-      const gone = shown?.components.removed.some((c) => c.id === ui.nodeId);
       close(true);
-      // The page of a component that is no more leads back to where it was opened from.
-      if (gone && ui.route === "item") {
-        if (ui.history.length > 0) ui.back();
-        else ui.showScreen("context");
-      }
+      leaveGone(shown);
     },
   });
   const { shown, write, writable } = change;

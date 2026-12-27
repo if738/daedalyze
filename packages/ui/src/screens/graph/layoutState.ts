@@ -25,12 +25,15 @@ interface LayoutState {
   move(key: GKey, to: Place): void;
   release(keys: readonly string[], saved: GraphLayout | undefined): void;
   written(nodes: Moves, result: LayoutSaved): void;
+  /** The nodes are gone: nothing about them is left to save. */
+  forget(keys: readonly string[]): void;
 }
 
 const without = <T>(all: Record<string, T>, keys: readonly string[]): Record<string, T> =>
   Object.fromEntries(Object.entries(all).filter(([key]) => !keys.includes(key)));
 
 export const useLayout = create<LayoutState>((set) => ({
+  forget: (keys) => set((s) => ({ moved: without(s.moved, keys), local: without(s.local, keys) })),
   moved: {},
   local: {},
   move: (key, to) => set((s) => ({ moved: { ...s.moved, [key]: to } })),

@@ -60,7 +60,11 @@ function server(plan: (component: NewFile) => CreatePlan = planOf) {
   return { transport, sent };
 }
 const type = (label: RegExp, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  // The tiles that choose the kind have labels too, such as Command.
+  fireEvent.change(
+    screen.getByLabelText(label, { selector: "select, textarea, input:not([type=radio])" }),
+    { target: { value } },
+  );
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
 
@@ -69,12 +73,14 @@ describe("the form for a new component", () => {
     const { transport, sent } = server();
     renderWith(<App />, transport);
     fireEvent.click(await screen.findByRole("button", { name: "New component" }));
-    const dialog = await screen.findByRole("dialog", { name: "New component" });
+    const dialog = await screen.findByRole("dialog", { name: "New skill" });
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Name")));
     expect(box("Claude Code").checked).toBe(true);
     expect(box("Codex").checked).toBe(true);
     expect(box("Copilot CLI").checked).toBe(false);
 
+    const step = () => dialog.querySelector("[aria-current=step]")?.textContent;
+    expect(step()).toBe("1Fill in");
     expect(button("Show the files").disabled).toBe(true);
     type(/^Name/, " deploy ");
     expect(button("Show the files").disabled).toBe(true);
@@ -86,6 +92,7 @@ describe("the form for a new component", () => {
       { kind: "skill", name: "deploy", fields: { description: "Use when asked to release" } },
     ]);
     expect(dialog.textContent).toContain("+# Deploy");
+    expect(step()).toBe("2Check the files");
     expect(dialog.textContent).toContain("Copilot CLI reads x/SKILL.md too");
     expect(dialog.textContent).toContain("fill in its TODO lines");
     expect(sent("edit/apply")).toEqual([]);
@@ -172,10 +179,10 @@ describe("the form for a new component", () => {
     }) as typeof request;
     renderWith(<App />, transport);
     fireEvent.click(await screen.findByRole("button", { name: "New component" }));
-    fireEvent.change(await screen.findByLabelText("Kind"), { target: { value: "workflow" } });
+    fireEvent.click(await screen.findByRole("radio", { name: "Workflow" }));
     const dialog = await screen.findByRole("dialog", { name: "New workflow" });
     // The other form took the place of the first one.
-    expect(document.activeElement).toBe(screen.getByLabelText("Kind"));
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Workflow" }));
     expect(dialog.textContent).toContain("chain-plannerreads only");
     expect(dialog.textContent).toContain("hands the work to the agents");
     fireEvent.click(screen.getByRole("radio", { name: /^Do and check/ }));
@@ -253,8 +260,8 @@ describe("the form for a new component", () => {
     const { transport, sent } = forRuns({ runs: [RUN], stopped });
     renderWith(<NewDialog />, transport);
     useNew.getState().open();
-    fireEvent.change(await screen.findByLabelText("Kind"), { target: { value: "hook" } });
-    expect(document.activeElement).toBe(screen.getByLabelText("Kind"));
+    fireEvent.click(await screen.findByRole("radio", { name: "Hook" }));
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Hook" }));
     type(/^Only for these tools/, "Bash");
     type(/^When/, "stop");
     // A matcher means nothing at this event, so it is not sent.

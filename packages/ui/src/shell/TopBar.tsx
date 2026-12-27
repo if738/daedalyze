@@ -442,12 +442,14 @@ export function TopBar() {
       </button>
       <button
         type="button"
-        className="dz-iconbtn"
+        className="dz-btn dz-motion dz-newbtn"
+        data-kind="secondary"
         onClick={() => useNew.getState().open()}
         aria-label="New component"
-        title="New component or workflow: a skill, an agent, a command, an instruction, or several agents that work together"
+        title="Create a skill, an agent, a command, an instruction, a hook, an MCP server or a workflow"
       >
         <Icon name="plus" size={16} />
+        <span className="dz-label">New</span>
       </button>
       <div className="dz-top-actions">
         {traces && (

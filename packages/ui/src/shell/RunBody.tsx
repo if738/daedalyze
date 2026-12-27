@@ -43,7 +43,7 @@ export function HookBody({ kindPicker, onWritten }: Props) {
       onWritten={onWritten}
     >
       {kindPicker}
-      <label>
+      <label data-wide="">
         When
         <select value={event} onChange={(e) => setEvent(e.target.value)}>
           {EVENTS.map((e) => (
@@ -121,7 +121,7 @@ export function ServerBody({ kindPicker, onWritten }: Props) {
       onWritten={onWritten}
     >
       {kindPicker}
-      <label>
+      <label data-wide="">
         Name
         <input
           data-autofocus=""

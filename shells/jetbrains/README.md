@@ -36,7 +36,7 @@ returning to the IDE window for edits made elsewhere. **Reload Harness** reads t
 ## Privacy
 
 Everything runs locally, in a Node.js process the plugin starts; there is no telemetry. Only scenarios started on the **Tests** screen call a model. Files of
-the harness change only through **Fix**, **New component**, **Hand work to** and **Copy to**, exactly as you saw and confirmed. The hooks and plugins of the
+the harness change only through **Fix**, **New component**, **Hand work to**, **Copy to** and **Delete**, exactly as you saw and confirmed. The hooks and plugins of the
 project run only inside the Docker sandbox of the scenarios you start; its MCP servers never run. Of session logs it stores
 sizes, digests, names and paths, not the text of prompts or results. The only download is Node.js,
 after you agree to it.

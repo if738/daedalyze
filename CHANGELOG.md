@@ -43,6 +43,16 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   `.daedalyze/layout.json`, so that a team sees one picture; the harness is not affected.
 - Structure works by dragging too: a button dropped on a vendor creates there, and the arrow of a skill or an agent, dragged to an agent, hands
   work on. The usual preview comes before anything is written, and a link that cannot be says why.
+- What can be added stands on a shelf beside the graph: agent, skill, command, instruction, hook and MCP server. Drag a tile and the graph shows which
+  vendors take it, or click it. An empty Structure screen has buttons to create the first file.
+- The form for a new component chooses the kind with tiles, each explained in a sentence, and has two steps, "Fill in" and "Check the files", with
+  their buttons in one row. What is optional is folded. **+** in the top bar is called **New**.
+- Components can be deleted in the web UI and the IDEs: **Delete…** in the details on Structure and on the page of a component, the Delete key, or
+  the bin that shows in the graph while a node is dragged. The dialog first says how often it was used, which texts still point to it, whether git
+  can bring it back, and offers to delete it for the other vendors too.
+- Soft shadows under panels, and a little light at the current screen, the main button, what is live and the nodes of the graph. With more contrast
+  asked for in the system there is neither.
+- Fixed: words of a level were written "Not Loaded" and "I Info"; now "Not loaded" and "i Info".
 
 ## 0.4.1 (2026-12-26)
 

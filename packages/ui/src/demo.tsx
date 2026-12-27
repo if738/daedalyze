@@ -90,11 +90,12 @@ const query = new URLSearchParams(window.location.search);
 const mode: DemoMode | undefined =
   query.get("empty") === "sessions" ? "empty" : query.get("sample") === "dead" ? "dead" : undefined;
 
+const isCall = (method: string, params: unknown) => (c: Recorded) =>
+  c.method === method && JSON.stringify(c.params ?? null) === JSON.stringify(params ?? null);
+
 /** A fresh copy of the recorded answer: same method and params, else the first of the method. */
 const lookup: Lookup = (method, params) => {
-  const same = (c: Recorded) =>
-    c.method === method && JSON.stringify(c.params ?? null) === JSON.stringify(params ?? null);
-  const hit = calls.find(same) ?? calls.find((c) => c.method === method);
+  const hit = calls.find(isCall(method, params)) ?? calls.find((c) => c.method === method);
   return hit ? structuredClone(hit.result) : undefined;
 };
 
@@ -139,7 +140,9 @@ const transport: Transport = {
     }
     if (method === "runs/state") return { batch: null } as never;
     const answer = lookup(method, params);
-    if (WRITES.has(method)) throw new RpcError(-32002, DEMO_ONLY);
+    // The preview of another change would be a lie.
+    if (WRITES.has(method) || (method === "edit/preview" && !calls.some(isCall(method, params))))
+      throw new RpcError(-32002, DEMO_ONLY);
     if (answer === undefined) throw new RpcError(-32002, `demo has no answer for ${method}`);
     return demoAnswer(mode, method, params, answer, lookup) as never;
   },

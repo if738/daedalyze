@@ -22,13 +22,15 @@ The files of Cursor (`.cursor/`) are read too, its sessions are not.
 - **Sessions.** Imported sessions with their outcome and context growth; a session page with a
   context chart synced to the lanes of agents and tools.
 - **Structure.** The whole harness as a graph: what each agent loads, may invoke and may delegate
-  to, and which of those links the sessions used. **Add skill**, **Add agent** and **Hand work to…** build a chain of agents there.
+  to, and which of those links the sessions used. Drag a tile onto the graph to
+  create something there, or a node onto the bin to delete it; **Hand work to…** builds a
+  chain of agents.
 - **Usage map.** Agents, components and sessions, coloured by the tokens they cost.
 - **Trends.** Past sessions week by week, and before and after a commit that changed the harness.
 - **Live.** A session of Claude Code, Codex or Copilot CLI that runs now, on the graph of its harness: calls, failures and
   denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
   session waits for you, ended, may be stuck or is close to a compaction; you choose which. Past sessions can be replayed on the same graph.
-- **New component.** **+** at the top creates a skill, an agent, a command, an instruction, a hook or an MCP server for the vendors of the
+- **New component.** **New** at the top creates a skill, an agent, a command, an instruction, a hook or an MCP server for the vendors of the
   repository, and shows the files before anything is written. **Workflow** in
   the same form makes several agents that share a task.
 - **Vendors.** What differs between the vendors, such as Claude Code and Codex, in the same repository. A component one of them
@@ -50,7 +52,7 @@ choice is yours alone: it is not a setting that a repository could bring along.
 ## Privacy
 
 - Everything runs locally, in a Node.js process the extension starts. No telemetry. Only scenarios started on the **Tests** screen call a model.
-- Files of the harness change only through **Fix**, **New component**, **Hand work to** and **Copy to**, exactly as you saw and confirmed. The hooks and plugins
+- Files of the harness change only through **Fix**, **New component**, **Hand work to**, **Copy to** and **Delete**, exactly as you saw and confirmed. The hooks and plugins
   of the repository run only inside the Docker sandbox of the scenarios you start; its MCP servers never run.
 - Session logs are reduced to sizes, digests, tool and skill names and file paths. The text of
   your prompts and of tool results is not stored.

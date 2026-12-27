@@ -1,7 +1,7 @@
 import { visible } from "@daedalyze/server/visible";
 import { useMutation } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTransport } from "../api.ts";
 import { vendorLabel } from "../labels.ts";
 import { LevelTag } from "../ui/primitives.tsx";
@@ -39,6 +39,7 @@ function TransferBody({
   const close = useTransfer((s) => s.close);
   const [description, setDescription] = useState("");
   // Asked for once, not a query: after writing, the same question has another answer.
+  const form = useId();
   const plan = useMutation({
     mutationFn: (when: string) =>
       transport.request("transfer/plan", { id, to, ...(when ? { description: when } : {}) }),
@@ -120,6 +121,7 @@ function TransferBody({
         )}
         {asks && (
           <form
+            id={form}
             className="dz-newform"
             onSubmit={(e) => {
               e.preventDefault();
@@ -134,18 +136,24 @@ function TransferBody({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </label>
-            <button
-              type="submit"
-              className="dz-btn dz-motion dz-secondary"
-              disabled={!dirty || !wanted || plan.isPending}
-            >
-              Show the files
-            </button>
           </form>
         )}
         <ChangeView change={change} />
       </section>
-      <WriteFoot change={change} dirty={dirty} close={close} />
+      <WriteFoot
+        change={change}
+        dirty={dirty}
+        close={close}
+        {...(asks
+          ? {
+              show: {
+                form,
+                text: "Show the files",
+                disabled: !dirty || !wanted || plan.isPending,
+              },
+            }
+          : {})}
+      />
     </div>
   );
 }

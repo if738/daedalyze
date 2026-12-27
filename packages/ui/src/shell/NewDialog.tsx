@@ -1,7 +1,8 @@
-import { NEW_KINDS, type NewFile, type NewFileKind } from "@daedalyze/server/protocol";
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { kindLabel } from "../labels.ts";
+import type { NewFile, NewFileKind } from "@daedalyze/server/protocol";
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { KindIcon } from "../ui/primitives.tsx";
 import { CreateBody, useVendors } from "./CreateBody.tsx";
+import { KIND_HINT, MADE_KINDS, madeIcon, madeLabel } from "./kinds.ts";
 import { type NewStart, useNew } from "./newState.ts";
 import { HookBody, ServerBody } from "./RunBody.tsx";
 import { VendorPicker } from "./VendorPicker.tsx";
@@ -67,27 +68,33 @@ function KindPicker({
   focus: RefObject<boolean>;
   onPick: (kind: NewStart["kind"]) => void;
 }) {
-  const select = useRef<HTMLSelectElement>(null);
+  const chosen = useRef<HTMLInputElement>(null);
+  const name = useId();
   useEffect(() => {
-    if (focus.current) select.current?.focus();
+    if (focus.current) chosen.current?.focus();
     focus.current = false;
   }, [focus]);
   return (
-    <label>
-      Kind
-      <select
-        ref={select}
-        value={kind}
-        onChange={(e) => onPick(e.target.value as NewStart["kind"])}
-      >
-        {NEW_KINDS.map((k) => (
-          <option key={k} value={k}>
-            {kindLabel(k)}
-          </option>
+    <>
+      <fieldset className="dz-kinds" aria-describedby={`${name}-hint`}>
+        <legend>What to create</legend>
+        {MADE_KINDS.map((k) => (
+          <label key={k} className="dz-kindtile">
+            <input
+              ref={k === kind ? chosen : undefined}
+              type="radio"
+              name={name}
+              value={k}
+              checked={k === kind}
+              onChange={() => onPick(k)}
+            />
+            <KindIcon kind={madeIcon(k)} size={20} />
+            {madeLabel(k)}
+          </label>
         ))}
-        <option value="workflow">Workflow</option>
-      </select>
-    </label>
+      </fieldset>
+      <small id={`${name}-hint`}>{KIND_HINT[kind]}</small>
+    </>
   );
 }
 
@@ -140,7 +147,7 @@ function FileBody({
   return (
     <CreateBody component={component} complete={complete} onWritten={onWritten}>
       {kindPicker}
-      <label>
+      <label data-wide="">
         {instruction ? "Path" : "Name"}
         <input
           data-autofocus=""
@@ -170,18 +177,19 @@ function FileBody({
         </small>
       )}
       {!instruction && <VendorPicker creates={creates} vendors={vendors} onPick={onPick} />}
-      <label data-wide="">
-        Text (optional: without it the file gets a start to fill in)
+      <details>
+        <summary>Text (optional: without it the file gets a start to fill in)</summary>
         <textarea
+          aria-label="Text"
           value={text}
-          rows={5}
+          rows={6}
           spellCheck={false}
           onChange={(e) => setText(e.target.value)}
         />
-      </label>
+      </details>
       {kind === "agent" && (
         <details>
-          <summary>Tools and model</summary>
+          <summary>Tools and model (optional)</summary>
           <label>
             Tools, one per line (all when empty)
             <textarea

@@ -2,14 +2,14 @@ import type { BlueprintInfo, InitParams } from "@daedalyze/server/protocol";
 import { visible } from "@daedalyze/server/visible";
 import { useMutation } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useRpc, useTransport } from "../api.ts";
 import { vendorLabel } from "../labels.ts";
 import { useUi } from "../store.ts";
 import { LevelTag } from "../ui/primitives.tsx";
 import { useNew } from "./newState.ts";
 import { VendorPicker } from "./VendorPicker.tsx";
-import { ChangeView, onCtrlEnter, Problem, useChange, WriteFoot } from "./writing.tsx";
+import { ChangeView, onCtrlEnter, Problem, useChange, WriteFoot, WriteSteps } from "./writing.tsx";
 
 const TITLE: Record<string, string> = {
   chain: "Plan, build, review",
@@ -29,6 +29,7 @@ export function WorkflowBody({
   onWritten: (status: string) => void;
 }) {
   const transport = useTransport();
+  const form = useId();
   const close = useNew((s) => s.close);
   const onMade = useNew((s) => s.start?.onMade) ?? useUi.getState().showNode;
   const init = useRpc("initialize").data;
@@ -82,11 +83,13 @@ export function WorkflowBody({
     <div className="dz-fixin" onKeyDown={onCtrlEnter(submit)}>
       <header className="dz-fixhead">
         <Dialog.Title>New workflow</Dialog.Title>
+        <WriteSteps checking={!dirty && planned !== undefined} />
         <p>Nothing is written before you have seen the files.</p>
       </header>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls has to be reachable by keyboard */}
       <section className="dz-fixscroll" aria-label="New workflow" tabIndex={0}>
         <form
+          id={form}
           className="dz-newform"
           onSubmit={(e) => {
             e.preventDefault();
@@ -120,13 +123,6 @@ export function WorkflowBody({
             </small>
           )}
           <VendorPicker creates={creates} vendors={vendors} onPick={setPicked} />
-          <button
-            type="submit"
-            className="dz-btn dz-motion dz-secondary"
-            disabled={!dirty || !asked || plan.isPending}
-          >
-            Show the files
-          </button>
         </form>
         <div aria-live="polite" ref={answer}>
           {plan.isPending && <p className="dz-fixnote">Working out the files…</p>}
@@ -177,7 +173,12 @@ export function WorkflowBody({
           </p>
         )}
       </section>
-      <WriteFoot change={change} dirty={dirty} close={close} />
+      <WriteFoot
+        change={change}
+        dirty={dirty}
+        close={close}
+        show={{ form, text: "Show the files", disabled: !dirty || !asked || plan.isPending }}
+      />
     </div>
   );
 }

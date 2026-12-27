@@ -197,7 +197,21 @@
   --dz-shadow-pop:
     0 18px 50px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.55)),
     0 2px 8px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35));
-  /* Read by the canvas chart as a number: shadowBlur of the first series. */
+  /*
+   * Depth and light, both quiet: a soft shadow under what is a box of its own, light only at
+   * what is current, live or the one main action. A theme sets how strong; --dz-node-glow is a
+   * number for the canvas of the graph.
+   */
+  --dz-shadow-box:
+    0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.2)),
+    0 6px 18px -8px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
+  --dz-shadow-lift:
+    0 2px 4px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.25)),
+    0 10px 22px -8px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
+  --dz-glow-button: 0 3px 12px -4px color-mix(in srgb, var(--dz-button) 45%, transparent);
+  --dz-glow-button-hover: 0 4px 16px -3px color-mix(in srgb, var(--dz-button) 60%, transparent);
+  --dz-glow-mark: 0 0 transparent;
+  --dz-node-glow: 0.12;
 }
 
 /* In VS Code the scheme of native controls (scrollbars, checkboxes) follows the editor theme. */
@@ -506,6 +520,7 @@ button {
   margin-left: 6px;
   border-radius: 50%;
   background: var(--dz-ok);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--dz-ok) 65%, transparent);
 }
 /* A count next to a screen name: a small pill. */
 .dz-count {
@@ -688,6 +703,10 @@ button {
 .dz-iconbtn[data-state="open"] {
   background: var(--dz-hover);
   color: var(--dz-fg);
+}
+.dz-newbtn {
+  gap: 5px;
+  padding: 0 12px 0 8px;
 }
 .dz-iconbtn:disabled {
   opacity: 0.45;
@@ -957,8 +976,13 @@ button {
     flex: 0 0 40px;
   }
   .dz-search .dz-label,
-  .dz-search .dz-kbd {
+  .dz-search .dz-kbd,
+  .dz-newbtn .dz-label {
     display: none;
+  }
+  .dz-newbtn {
+    width: 30px;
+    padding: 0;
   }
   .dz-frame[data-left][data-right],
   .dz-frame[data-left]:not([data-right]) {
@@ -1122,6 +1146,7 @@ button {
   background: var(--dz-card);
   border: 1px solid var(--dz-border);
   border-radius: var(--dz-radius-lg);
+  box-shadow: var(--dz-shadow-box);
 }
 
 /* Section header: a sentence-case title, a tag, an aside at the right. */
@@ -1318,8 +1343,11 @@ button {
   gap: 4px;
   font-weight: 600;
   font-size: 12px;
-  text-transform: capitalize;
   white-space: nowrap;
+}
+/* Sentence case: the first letter of the word alone, not of every word, and not the mark. */
+.dz-lvl > :not([aria-hidden]):last-child::first-letter {
+  text-transform: uppercase;
 }
 .dz-lvl[data-level="error"] {
   color: var(--dz-error);
@@ -2127,9 +2155,24 @@ button.dz-chip:hover {
   background: var(--dz-button);
   color: var(--dz-button-fg);
 }
+.dz-btn[data-kind="primary"]:not(:disabled) {
+  box-shadow: var(--dz-glow-button);
+}
 .dz-btn[data-kind="primary"]:hover:not(:disabled) {
+  box-shadow: var(--dz-glow-button-hover);
   background: var(--dz-button-hover);
   border-color: var(--dz-button-hover);
+}
+/* Deletes: a quiet red outline that leads to the preview, and the red button below it. */
+.dz-btn.dz-danger[data-kind="secondary"]:hover:not(:disabled) {
+  border-color: var(--dz-dead);
+  background: color-mix(in srgb, var(--dz-dead) 12%, transparent);
+}
+.dz-btn.dz-danger[data-kind="primary"],
+.dz-btn.dz-danger[data-kind="primary"]:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--dz-dead) 78%, black);
+  color: #ffffff;
 }
 .dz-btn[aria-pressed="true"] {
   border-color: var(--dz-accent);
@@ -2319,7 +2362,6 @@ button.dz-stat:hover {
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
-  text-transform: capitalize;
   white-space: nowrap;
 }
 
@@ -2478,6 +2520,79 @@ input[type="radio"]:checked::before {
   font-size: 12px;
   color: var(--dz-muted);
 }
+/* The two steps of a dialog that asks first and then shows. */
+.dz-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--dz-muted);
+}
+.dz-steps li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.dz-steps i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--dz-control-fill);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+}
+.dz-steps [aria-current] {
+  color: var(--dz-fg);
+  font-weight: 600;
+}
+.dz-steps [aria-current] i {
+  background: var(--dz-button);
+  color: var(--dz-button-fg);
+  box-shadow: var(--dz-glow-button);
+}
+/* What to create: a tile for each kind. The radio button is there for the keyboard and for readers. */
+.dz-newform .dz-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+}
+.dz-newform .dz-kinds .dz-kindtile {
+  position: relative;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 4px 7px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius);
+  background: var(--dz-input);
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+.dz-newform .dz-kinds .dz-kindtile:hover {
+  background: var(--dz-hover);
+}
+.dz-newform .dz-kinds .dz-kindtile:has(:checked) {
+  border-color: var(--dz-accent);
+  background: var(--dz-selected);
+  color: var(--dz-selected-fg);
+}
+.dz-newform .dz-kinds .dz-kindtile:has(:focus-visible) {
+  outline: 2px solid var(--dz-accent);
+  outline-offset: 1px;
+}
+.dz-newform .dz-kinds input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
 .dz-newform :is(label, legend, summary) {
   font-size: 12.5px;
   color: var(--dz-fg-2);
@@ -2545,7 +2660,7 @@ input[type="radio"]:checked::before {
   color: var(--dz-fg);
   font-size: 13px;
 }
-.dz-palette .dz-newform label > textarea:not([type]) {
+.dz-palette .dz-newform :is(label, details) > textarea:not([type]) {
   height: auto;
   padding: 6px 8px;
   font-family: var(--dz-mono);
@@ -2834,4 +2949,16 @@ input[type="radio"]:checked::before {
   display: block;
   margin-top: 16px;
   color: var(--dz-fg-2);
+}
+
+/* More contrast asked for: edges do the work, not shadow and light. */
+@media (prefers-contrast: more) {
+  :root:root:root {
+    --dz-shadow-box: none;
+    --dz-shadow-lift: none;
+    --dz-glow-button: none;
+    --dz-glow-button-hover: none;
+    --dz-glow-mark: none;
+    --dz-node-glow: 0;
+  }
 }
