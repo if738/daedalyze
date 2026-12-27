@@ -39,11 +39,11 @@ import {
 } from "../../ui/index.ts";
 import { durationOf, formatDuration } from "../sessions/list.ts";
 import { type Alert, alertsOf, alertsOfWorks } from "./alerts.ts";
-import { AlertPills, DetailLevel, Doors, Finder, Zoom } from "./Controls.tsx";
+import { AlertPills, DetailLevel, Doors, Finder, LookMenu, Zoom } from "./Controls.tsx";
 import { type Detail, lasting, storeDetail, storedDetail } from "./detail.ts";
 import { useLiveFeed } from "./feed.ts";
 import { LiveCanvas, type Move, PART_TOKEN } from "./LiveCanvas.tsx";
-import { LOOKS, type LookInfo, type LookName, storedLook, storeLook } from "./looks/index.ts";
+import { LOOKS, type LookInfo, storedLook, storeLook } from "./looks/index.ts";
 import {
   agentState,
   contextParts,
@@ -78,6 +78,7 @@ import {
 } from "./text.ts";
 import { type Work, worksOf } from "./works.ts";
 import "../graph/graph.css";
+import { MiddleCut } from "../../ui/MiddleCut.tsx";
 import "./live.css";
 
 /** How often the list of running sessions is read while it is on screen. */
@@ -181,7 +182,9 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
       >
         <i className="lv-dot" data-status={s.status} aria-hidden="true" />
         <span className="lv-session-main">
-          <b>{titleOf(s)}</b>
+          <b>
+            <MiddleCut text={titleOf(s)} />
+          </b>
           <small>{facts.join(" · ")}</small>
         </span>
         <span className="lv-session-side">
@@ -346,7 +349,9 @@ function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
             >
               <i className="lv-dot" aria-hidden="true" />
               <span className="lv-session-main">
-                <b>{sessionName(s)}</b>
+                <b>
+                  <MiddleCut text={sessionName(s)} />
+                </b>
                 <small>
                   {sessionFacts(s)} · {shortId(s.sessionId)}
                 </small>
@@ -434,6 +439,7 @@ function Followed({ target }: { target: SessionRef }) {
   return <Session target={target} structure={structure.data} />;
 }
 
+type Pane = "graph" | "details";
 type Side = "feed" | "nodes" | "hints";
 
 function Session({
@@ -457,6 +463,8 @@ function Session({
   const now = player.clock();
   const [selected, setSelected] = useState<NodeKey>();
   const [side, setSide] = useState<Side>("feed");
+  /** Which half a narrow panel shows. */
+  const [pane, setPane] = useState<Pane>("graph");
   const [move, setMove] = useState<Move>();
   const [detail, setDetail] = useState(storedDetail);
   const [look, setLook] = useState(storedLook);
@@ -567,14 +575,22 @@ function Session({
       )}
       {untold && <p className="lv-note">{untold}</p>}
       <Totals feed={player} now={now} />
-      <div className="lv-body">
+      <Segmented<Pane>
+        label="Part of the screen"
+        className="lv-panes"
+        size="sm"
+        value={pane}
+        options={[
+          { value: "graph", label: "Graph" },
+          { value: "details", label: "Context and feed" },
+        ]}
+        onChange={setPane}
+      />
+      <div className="lv-body" data-pane={pane}>
         <div className="lv-graph">
           <div className="lv-tools">
-            <Segmented<LookName>
-              label="Look"
-              size="sm"
-              value={look}
-              options={LOOKS}
+            <LookMenu
+              look={look}
               onChange={(name) => {
                 setLook(name);
                 storeLook(name);
@@ -718,6 +734,13 @@ function useWantedMoment(player: Player, sessionId: string): void {
   }, [ready, wanted, sessionId, player]);
 }
 
+const STATE_SAID: Record<string, string> = {
+  busy: "The session works",
+  idle: "The session waits for you",
+  waiting: "The session asks you",
+  off: "The session ended",
+};
+
 /** What the session does now, in words: the same the canvas shows around the main agent. */
 function StateLine({ feed, now }: { feed: View; now: number }) {
   const { model, session } = feed;
@@ -748,9 +771,13 @@ function StateLine({ feed, now }: { feed: View; now: number }) {
             : "Thinking";
   }
   return (
-    <span className="lv-state" role="status">
+    <span className="lv-state">
       <i className="lv-dot" data-status={status} aria-hidden="true" />
       {text}
+      {/* Said when the state changes, not with every call. */}
+      <span className="sr-only" role="status">
+        {STATE_SAID[status]}
+      </span>
     </span>
   );
 }

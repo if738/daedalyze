@@ -259,6 +259,9 @@
   font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
+.ss-moment[aria-current="true"] .ss-moment-t {
+  color: var(--dz-fg-2);
+}
 .ss-moment-g {
   color: var(--m);
   font-weight: 700;
@@ -993,6 +996,10 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* As one box a long name would be left out whole instead of cut. */
+.rl-name > :is(a, button) {
+  display: inline;
 }
 .rl-link:hover .rl-name {
   text-decoration: underline;

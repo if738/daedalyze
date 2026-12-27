@@ -1085,12 +1085,14 @@ describe("Live screen", () => {
     const { fake } = transport([session()]);
     act(() => useUi.getState().showLive({ vendor: VENDOR, sessionId: "L1" }));
     renderWith(<App />, fake);
-    const looks = await screen.findByRole("radiogroup", { name: "Look" });
-    const names = within(looks).getAllByRole("radio");
-    expect(names.map((n) => n.textContent)).toEqual(LOOKS.map((l) => l.label));
-    expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Blocks");
-    fireEvent.click(within(looks).getByRole("radio", { name: "Neon" }));
-    expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Neon");
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Look: Blocks" }), {
+      key: "Enter",
+    });
+    const looks = await screen.findAllByRole("menuitemradio");
+    expect(looks.map((n) => n.textContent?.replace("✓", ""))).toEqual(LOOKS.map((l) => l.label));
+    expect(looks.filter((l) => l.getAttribute("aria-checked") === "true")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Neon" }));
+    expect(await screen.findByRole("button", { name: "Look: Neon" })).toBeTruthy();
     expect(localStorage.getItem("daedalyze.live.look")).toBe("neon");
     screen.getByText(/a still link = no call now/);
   });

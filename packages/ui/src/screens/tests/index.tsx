@@ -11,7 +11,7 @@ import { useMemo, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { Button } from "../../components.tsx";
 import { plural } from "../../format.ts";
-import { kindLabel, shortDateTime, vendorLabel } from "../../labels.ts";
+import { kindLabel, nodeDisplayName, shortDateTime, vendorLabel } from "../../labels.ts";
 import {
   EmptyState,
   ErrorView,
@@ -194,7 +194,7 @@ function Scenarios({ data }: { data: Tests }) {
         }
       />
       <div className="dz-wtable-wrap">
-        <table className="dz-wtable tx-table">
+        <table className="dz-wtable tx-table tx-scenarios">
           <caption className="sr-only">Scenarios and their mean score per vendor</caption>
           <thead>
             <tr>
@@ -275,7 +275,18 @@ function Scenarios({ data }: { data: Tests }) {
   );
 }
 
+/** Hooks are named by their event and matcher, which the files know and the runs do not. */
+function useNames(): (c: Component) => string {
+  const nodes = useRpc("workspace/ir").data?.nodes;
+  const byId = useMemo(() => new Map((nodes ?? []).map((n) => [n.id, n])), [nodes]);
+  return (c) => {
+    const node = byId.get(c.nodeId);
+    return node ? nodeDisplayName(node) : c.name;
+  };
+}
+
 function Coverage({ data }: { data: Tests }) {
+  const nameOf = useNames();
   const { coverage } = data;
   const [vendor, setVendor] = useState<string>("all");
   const vendors = useMemo(
@@ -351,7 +362,8 @@ function Coverage({ data }: { data: Tests }) {
                       className="dz-link dz-textbtn tx-comp"
                       place={{ route: "item", nodeId: c.nodeId }}
                     >
-                      <KindDot kind={c.kind} /> {c.name}
+                      <KindDot kind={c.kind} />
+                      <span>{nameOf(c)}</span>
                     </PlaceLink>
                     <div className="tx-sub">
                       {kindLabel(c.kind)} · {vendorLabel(c.vendor)}
@@ -395,7 +407,8 @@ function Coverage({ data }: { data: Tests }) {
                   className="dz-link dz-textbtn tx-comp"
                   place={{ route: "item", nodeId: c.nodeId }}
                 >
-                  <KindDot kind={c.kind} /> {c.name}
+                  <KindDot kind={c.kind} />
+                  <span>{nameOf(c)}</span>
                 </PlaceLink>
                 <span className="tx-muted">
                   {kindLabel(c.kind)} · {vendorLabel(c.vendor)} ·{" "}

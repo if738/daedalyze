@@ -123,7 +123,11 @@ export function EventDetail({
       event.type === "instruction.loaded");
   const where = event.source;
   return (
-    <section className="ed" aria-label="Event" aria-live="polite">
+    <section className="ed" aria-label="Event">
+      {/* The event in one line: read as a whole, the fields would take a minute. */}
+      <span className="sr-only" role="status">
+        {`${formatOffset(start, event.ts)}, ${agentName(event.agentPath)}: ${d.text}`}
+      </span>
       <div className="ed-when">
         {[
           formatOffset(start, event.ts),

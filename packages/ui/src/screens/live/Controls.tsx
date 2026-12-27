@@ -5,19 +5,61 @@
  * its words and nodes out of them.
  */
 import type { LiveSessionInfo } from "@daedalyze/server/protocol";
-import { useId, useState } from "react";
+import { DropdownMenu } from "radix-ui";
+import { useId, useMemo, useState } from "react";
 import { kindLabel } from "../../labels.ts";
 import { Icon, KindIcon, Segmented } from "../../ui/index.ts";
 import type { Alert } from "./alerts.ts";
 import { type Detail, find, LEVELS, type Level, visible } from "./detail.ts";
 import type { Move } from "./LiveCanvas.tsx";
-import type { LookInfo } from "./looks/index.ts";
+import { LOOKS, type LookInfo, type LookName } from "./looks/index.ts";
 import { isQuiet, type LiveModel, type NodeKey } from "./model.ts";
 import { isUntold, shortPath } from "./text.ts";
 import { STATE_WORD, type Work } from "./works.ts";
 
 /** Alerts on screen; the others are counted. */
 const ALERTS = 3;
+
+/** How the graph is drawn: one of many, chosen once, so it takes a button and not a row of them. */
+export function LookMenu({
+  look,
+  onChange,
+}: {
+  look: LookName;
+  onChange: (look: LookName) => void;
+}) {
+  const now = LOOKS.find((l) => l.value === look);
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger className="dz-btn" data-kind="secondary" data-size="sm">
+        Look: {now?.label} <span aria-hidden="true">▾</span>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="dz-menu" align="start" sideOffset={4} collisionPadding={8}>
+          <DropdownMenu.RadioGroup
+            value={look}
+            onValueChange={(next) => onChange(next as LookName)}
+            aria-label="Look"
+          >
+            {LOOKS.map((l) => (
+              <DropdownMenu.RadioItem
+                key={l.value}
+                value={l.value}
+                className="dz-menu-item"
+                title={l.title}
+              >
+                <span className="dz-menu-check" aria-hidden="true">
+                  <DropdownMenu.ItemIndicator>✓</DropdownMenu.ItemIndicator>
+                </span>
+                {l.label}
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
 
 export function DetailLevel({
   model,
@@ -123,11 +165,9 @@ export function Finder({
               tabIndex={-1}
               aria-selected={i === at}
               title={n.label}
-              // Before the field loses the focus.
-              onPointerDown={(e) => {
-                e.preventDefault();
-                choose(n.key);
-              }}
+              // The field keeps the focus, else the list is gone before the click.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(n.key)}
             >
               <KindIcon kind={n.kind} size={14} />
               <span>{n.label.includes("/") ? shortPath(n.label, 34) : n.label}</span>
@@ -155,7 +195,22 @@ export function AlertPills({
   alerts: readonly Alert[];
   onShow: (alert: Alert) => void;
 }) {
-  if (alerts.length === 0) return null;
+  // What was said already is not said again, though the minutes in the text go on.
+  const ids = alerts.map((a) => a.id).join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only with a new alert
+  const said = useMemo(() => alerts.map((a) => a.text).join(". "), [ids]);
+  return (
+    <>
+      {/* In the page before the first alert: one that arrives with its text is not read out. */}
+      <span className="sr-only" role="alert">
+        {said}
+      </span>
+      {alerts.length > 0 && <Pills alerts={alerts} onShow={onShow} />}
+    </>
+  );
+}
+
+function Pills({ alerts, onShow }: { alerts: readonly Alert[]; onShow: (alert: Alert) => void }) {
   return (
     <ul className="lv-alerts" data-over="top" aria-label="Needs you">
       {alerts.slice(0, ALERTS).map((a) => (

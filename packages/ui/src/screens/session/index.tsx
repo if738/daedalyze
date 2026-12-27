@@ -38,6 +38,7 @@ import {
   Segmented,
   Term,
 } from "../../ui/index.ts";
+import { useViewChoice } from "../../view.ts";
 import { NotFoundScreen } from "../notfound/index.tsx";
 import { formatDuration } from "../sessions/list.ts";
 import {
@@ -194,10 +195,10 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
     | Extract<TimelineEvent, { type: "session.start" }>
     | undefined;
 
-  const [view, setView] = useState<"chart" | "table">("chart");
-  const [axis, setAxis] = useState<Axis>("time");
-  const [family, setFamily] = useState<string | undefined>(undefined);
-  const [agentKey, setAgentKey] = useState("");
+  const [view, setView] = useViewChoice<"chart" | "table">("view", "chart", ["chart", "table"]);
+  const [axis, setAxis] = useViewChoice<Axis>("axis", "time");
+  const [family, setFamily] = useViewChoice<string>("family", "");
+  const [agentKey, setAgentKey] = useViewChoice<string>("agent", "");
   const [search, setSearch] = useState("");
   const [compact, setCompact] = useState(true);
   const [allMoments, setAllMoments] = useState(false);
@@ -565,8 +566,8 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
               <button
                 type="button"
                 className="dz-chip"
-                aria-pressed={family === undefined}
-                onClick={() => setFamily(undefined)}
+                aria-pressed={family === ""}
+                onClick={() => setFamily("")}
               >
                 All <span className="dz-num">{formatNumber(s.events)}</span>
               </button>
@@ -577,7 +578,7 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
                   className="dz-chip"
                   aria-pressed={family === f.id}
                   title={f.types.join(", ")}
-                  onClick={() => setFamily(family === f.id ? undefined : f.id)}
+                  onClick={() => setFamily(family === f.id ? "" : f.id)}
                 >
                   {f.label} <span className="dz-num">{formatNumber(count(f.types))}</span>
                 </button>
@@ -655,7 +656,7 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
           used={used}
           nameOf={nameOf}
           onSearch={(text) => {
-            setFamily(undefined);
+            setFamily("");
             setSearch(text);
           }}
         />

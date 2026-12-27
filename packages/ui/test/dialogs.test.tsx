@@ -25,7 +25,7 @@ const field = (label: RegExp) =>
     selector: "select, textarea, input:not([type=radio])",
   });
 const type = (label: RegExp, value: string) => fireEvent.input(field(label), { target: { value } });
-const escape = () => fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+const pressEscape = () => fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 describe("leaving a form", () => {
@@ -37,7 +37,7 @@ describe("leaving a form", () => {
 
   it("closes at once while nothing is typed", async () => {
     await open();
-    escape();
+    pressEscape();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -45,14 +45,14 @@ describe("leaving a form", () => {
     await open();
     type(/^Name/, "deploy");
     field(/^Name/).focus();
-    escape();
+    pressEscape();
     const question = await screen.findByRole("alertdialog");
     expect(question.textContent).toContain("lose what you typed");
     press("Keep editing");
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(field(/^Name/).value).toBe("deploy");
     expect(document.activeElement).toBe(field(/^Name/));
-    escape();
+    pressEscape();
     await screen.findByRole("alertdialog");
     press("Discard");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

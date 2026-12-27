@@ -179,7 +179,13 @@ describe("App shell", () => {
     const status = () => screen.getAllByRole("status").find((s) => s.textContent) as HTMLElement;
     expect(screen.getByRole("button", { name: "Importing…" })).toHaveProperty("disabled", true);
     act(() => transport.notify("trace/progress", { vendor: "claude-code", done: 2, total: 5 }));
-    expect(status().textContent).toBe("Importing claude-code logs… 2 / 5");
+    expect(status().textContent).toContain("Importing claude-code logs… 2 / 5");
+    // The count is for the eye: read out with every session it would never end.
+    expect(
+      within(status())
+        .getByText(/2 \/ 5/)
+        .getAttribute("aria-hidden"),
+    ).toBe("true");
     await act(async () =>
       finish({ imported: 3, unchanged: 1, failed: [{ session: "x.jsonl", error: "bad line" }] }),
     );
@@ -700,6 +706,43 @@ describe("places", () => {
       expect(parsePlace(`#${formatPlace(place)}`)).toEqual(place);
       expect(parsePlace(`?${formatPlaceQuery(place)}`)).toEqual(place);
     }
+  });
+
+  it("carries the filters and views of a screen, and nothing else of an address", () => {
+    const view = { vendor: "codex", weeks: "52", view: "table" };
+    expect(formatPlace({ route: "trends", view })).toBe("/trends?vendor=codex&weeks=52&view=table");
+    expect(formatPlace({ route: "map", view: { kinds: "skill,agent" } })).toBe(
+      "/map?kinds=skill,agent",
+    );
+    const session = { vendor: "codex", sessionId: "S1" };
+    const places: Place[] = [
+      { route: "trends", view },
+      { route: "structure", view: { layers: "project,user", hide: "canUse" } },
+      { route: "sessions", view: { outcome: "failures", sort: "peak" } },
+      { route: "session", session, event: 3, view: { axis: "calls" } },
+      { route: "context", context: { vendor: "codex", agent: null }, view: { view: "list" } },
+    ];
+    for (const place of places) expect(parsePlace(`#${formatPlace(place)}`)).toEqual(place);
+    expect(parsePlace("?route=trends&weeks=26")).toEqual({
+      route: "trends",
+      view: { weeks: "26" },
+    });
+    expect(parsePlace("#/trends?theme=dark")).toEqual({ route: "trends" });
+    expect(parsePlace("#/live?view=table")).toEqual({ route: "live" });
+  });
+
+  it("keeps the view within a screen, leaves it behind on the next and finds it on the way back", () => {
+    const ui = useUi.getState();
+    ui.showScreen("trends");
+    ui.setView({ weeks: "52", view: "table" });
+    ui.setView({ view: undefined });
+    expect(useUi.getState()).toMatchObject({ view: { weeks: "52" } });
+    ui.showScreen("map");
+    expect(useUi.getState().view).toBeUndefined();
+    ui.back();
+    expect(useUi.getState()).toMatchObject({ route: "trends", view: { weeks: "52" } });
+    // A filter is no step of its own.
+    expect(useUi.getState().history.map((p) => p.route)).toEqual(["context"]);
   });
 
   it("opens the links of the four-tab UI and names what is missing", () => {

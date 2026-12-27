@@ -48,12 +48,32 @@
 .tx-table th[scope="row"] {
   min-width: 200px;
 }
+/* The scores are what the table is for: in a narrow panel the graders give way to them. */
+@media (max-width: 620px) {
+  .tx-table th[scope="row"] {
+    min-width: 0;
+  }
+  .tx-scenarios :is(th, td):nth-child(3) {
+    display: none;
+  }
+  .tx-table :is(th, td) {
+    padding-inline: 6px;
+  }
+  .tx-scenarios :is(.dz-file, .tx-name) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tx-scenarios .tx-num {
+    white-space: normal;
+  }
+}
 .tx-matrix thead th.tx-num {
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tx-comp {
+.dz-link.tx-comp {
+  text-align: left;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -196,7 +216,7 @@
   margin-top: 4px;
 }
 /* A status as the title of its group: the size of the heading, not of a tag. */
-.tx-section .dz-h .dz-level {
+.tx-section .dz-h .dz-lvl {
   font-size: inherit;
 }
 .tx-table .tx-pick {
@@ -277,4 +297,19 @@
   overflow: auto;
   list-style: none;
   color: var(--dz-fg-2);
+}
+.tx-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius-lg);
+  background: var(--dz-raised);
+  font-size: var(--dz-text-sm);
+}
+.tx-ask > span {
+  flex: 1 1 320px;
 }

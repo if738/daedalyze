@@ -182,6 +182,20 @@
 .lv-graph {
   min-width: 0;
 }
+/* On a phone or in a side bar the two halves take turns: the feed began far below the graph. */
+.lv-panes.lv-panes {
+  display: none;
+}
+@media (max-width: 760px) {
+  .lv-panes.lv-panes {
+    display: inline-flex;
+    margin: 0 8px 8px 0;
+  }
+  .lv-body[data-pane="graph"] > .lv-side,
+  .lv-body[data-pane="details"] > .lv-graph {
+    display: none;
+  }
+}
 .lv-tools {
   display: flex;
   flex-wrap: wrap;
@@ -399,7 +413,8 @@
   white-space: nowrap;
 }
 .lv-alerts :is(i, span) {
-  animation: lv-blink 1.1s ease-in-out infinite;
+  /* Under five seconds (WCAG 2.2.2); the pill itself stays. */
+  animation: lv-blink 1.1s ease-in-out 4;
 }
 @keyframes lv-blink {
   0%,

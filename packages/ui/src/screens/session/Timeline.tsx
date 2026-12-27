@@ -520,7 +520,6 @@ export function TimelineChart({
   }, [curX, g.left, g.width]);
   const bottom = g.lanesTop + model.lanes.length * LANE_H;
   let cursor: ReactNode = null;
-  let announce = "";
   if (cur) {
     const x = g.x(cur);
     const lane = model.laneOfMark.get(cur.i) ?? 0;
@@ -535,7 +534,6 @@ export function TimelineChart({
     const tagW = tag.length * 6.6 + 12;
     const tagX = Math.min(Math.max(x - tagW / 2, g.left), g.width - g.right - tagW);
     const mid = g.lanesTop + lane * LANE_H + 26;
-    announce = `${tag} · ${laneLabel(lane)} · ${markText(cur, nameOf, events.get(cur.i))}${figText ? ` · ${figText}` : ""}`;
     cursor = (
       <g className="tl-cursorg">
         <path className="tl-cursor" d={`M${x} ${g.top - 8}V${bottom}`} />
@@ -620,9 +618,6 @@ export function TimelineChart({
             <span>{markText(hover.mark, nameOf, events.get(hover.mark.i))}</span>
           </div>
         )}
-        <span className="sr-only" aria-live="polite">
-          {announce}
-        </span>
       </div>
     </div>
   );
