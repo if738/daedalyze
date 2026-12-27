@@ -2,7 +2,8 @@
  * What the map of running sessions says about each of them, and which way of showing them
  * was chosen last. Pure but for that choice; no DOM.
  */
-import type { LiveSessionInfo } from "@daedalyze/server/protocol";
+import type { LiveCrew, LiveCrewMember, LiveSessionInfo } from "@daedalyze/server/protocol";
+import { plural } from "../../format.ts";
 import type { Mood } from "./archipelago.ts";
 import { waitText } from "./text.ts";
 import { SESSION_ID } from "./works.ts";
@@ -115,3 +116,20 @@ export function storeView(view: ListView): void {
     // Storage blocked: the choice lasts until the page reloads.
   }
 }
+
+/** Most calls are over before the next look: a component that was called since the last one is open. */
+export function withShort(crew: LiveCrew, before: LiveCrew | undefined): LiveCrew {
+  if (!before) return crew;
+  const uses = new Map(before.members.map((m) => [m.key, m.uses]));
+  // One that was not among the shown ones may have had its calls long ago.
+  const called = (m: LiveCrewMember) =>
+    m.uses > (uses.get(m.key) ?? (before.size > uses.size ? m.uses : 0));
+  return {
+    ...crew,
+    members: crew.members.map((m) => (!m.state && called(m) ? { ...m, state: "open" } : m)),
+  };
+}
+
+/** How much it has called, for the words under it. */
+export const crewText = ({ calls, size }: LiveCrew): string =>
+  calls === 0 ? "no calls yet" : `${plural(calls, "call")} to ${plural(size, "component")}`;

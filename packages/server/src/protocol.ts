@@ -969,6 +969,33 @@ export interface LiveListResult {
   vendors: string[];
 }
 
+/** A component the main agent of a running session has called. */
+export interface LiveCrewMember {
+  /** As in the model of the session. */
+  key: string;
+  kind: string;
+  label: string;
+  /** How often it was called. */
+  uses: number;
+  /** `open`: a call to it runs now, or the subagent works; `held`: the call waits for the user. */
+  state?: "open" | "held";
+}
+
+/** What a running session has called so far: enough for a small picture of it. */
+export interface LiveCrew extends SessionRef {
+  /** Calls so far, those of its subagents too. */
+  calls: number;
+  /** Components the main agent has called. */
+  size: number;
+  /** At most 16 of them: those in use now, then those called most. */
+  members: LiveCrewMember[];
+}
+
+export interface LiveCrewsResult {
+  /** Of the running sessions of the repository that have a log. */
+  crews: LiveCrew[];
+}
+
 export interface LiveEventsParams extends SessionRef {
   /** `cursor` of the last response; omitted: from the start of the session. */
   cursor?: string;
@@ -1260,6 +1287,7 @@ export interface Methods {
   "trends/compare": [TrendsCompareParams, TrendsCompareResult];
   "trace/import": [ImportParams | undefined, ImportResultMessage];
   "live/list": [LiveListParams | undefined, LiveListResult];
+  "live/crews": [Record<string, never> | undefined, LiveCrewsResult];
   "live/limits": [LiveLimitsParams, LiveLimitsResult];
   "live/events": [LiveEventsParams, LiveEventsResult];
   "tests/get": [TestsParams | undefined, TestsResult];

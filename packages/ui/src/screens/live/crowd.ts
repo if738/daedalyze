@@ -1,15 +1,19 @@
 /**
  * The map of running sessions in the world of a look: every session is a main agent, drawn
- * as the look draws one, over the scenery of the look. Blocks has a world of its own for the
- * map (archipelago.ts). The rule of the looks holds: an agent moves while its session works,
- * the scenery while any of them does. A beacon and a sign say the rest, the same in every look.
+ * as the look draws one, over the scenery of the look. Around it stand the components it has
+ * called, larger with more calls. Blocks has a world of its own for the map (archipelago.ts).
+ * The rule of the looks holds: an agent moves while its session works, a component and its
+ * link while a call to it runs, the scenery while any session works. A beacon and a sign say
+ * the rest, the same in every look.
  */
+import type { LiveCrewMember } from "@daedalyze/server/protocol";
 import { icon, type Point } from "../graph/draw.ts";
 import { hash01 } from "../graph/sim.ts";
-import { isCalling, type Mood, type Placed, type World } from "./archipelago.ts";
-import type { LiveColors } from "./LiveCanvas.tsx";
-import { type Drop, type Look, light, type Size, TURN } from "./looks/look.ts";
+import { isCalling, isMoving, type Mood, type Placed, type World } from "./archipelago.ts";
+import { curve, type LiveColors } from "./LiveCanvas.tsx";
+import { curveWay, type Drop, type Look, light, type Size, TURN, type Way } from "./looks/look.ts";
 import { LAMP, lamp, rings } from "./marks.ts";
+import { agentSize, Slots, sizeBy } from "./slots.ts";
 
 /** Only a beacon blinks, maybe for hours. */
 const BEACON_MS = 80;
@@ -20,6 +24,11 @@ const TINTS = 12;
 const STEP = 5;
 /** Radius of an agent with marks of their own size. */
 const USUAL = 58;
+/** Places around an agent, the first ones first: far from each other, and none under the beacon. */
+const AROUND = [5, 15, 10, 0, 7, 13, 2, 12, 3, 14, 4, 11, 1, 9, 6, 8]
+  .map((n) => ((n + 0.5) / 16) * TURN * 0.84 - TURN * 0.17)
+  // They stand on an ellipse: further apart by the angle where it is narrow.
+  .map((angle) => angle + 0.14 * Math.sin(2 * angle));
 
 const SIGNS: Partial<Record<Mood, string>> = {
   permission: "!",
@@ -37,6 +46,15 @@ interface Member extends Point {
   mood: Mood;
   r: number;
   color: string;
+  crew: Mate[];
+}
+
+/** A component the session has called, in its place around the agent. */
+interface Mate extends Point {
+  of: LiveCrewMember;
+  key: string;
+  r: number;
+  color: string;
 }
 
 export class Crowd implements World {
@@ -45,6 +63,7 @@ export class Crowd implements World {
   /** How long each session has worked while the map was open. */
   private readonly spins = new Map<string, number>();
   private readonly tints = new Map<string, number>();
+  private readonly slots = new Slots(AROUND.length);
   private last: number | undefined;
   private busy: number | undefined;
   private flow = 0;
@@ -70,13 +89,19 @@ export class Crowd implements World {
     this.flow += passed * this.busy;
 
     this.tint(places);
+    this.slots.keep(new Set(places.map((s) => s.key)));
     const members = places.map((s) => this.member(s, size));
     ctx.clearRect(0, 0, size.w, size.h);
     ctx.save();
     ctx.translate(size.w / 2, size.h / 2);
     ctx.lineCap = "round";
     for (const m of members) {
-      if (m.mood === "works") this.spins.set(m.key, (this.spins.get(m.key) ?? 0) + passed);
+      if (m.mood === "works") this.spins.set(m.key, this.spin(m.key) + passed);
+      for (const mate of m.crew) {
+        if (mate.of.state === "open") this.spins.set(mate.key, this.spin(mate.key) + passed);
+        this.link(ctx, m, mate, still);
+      }
+      for (const mate of m.crew) this.mate(ctx, m, mate);
       this.agent(ctx, m);
     }
     this.look?.take?.(ctx, size);
@@ -84,7 +109,7 @@ export class Crowd implements World {
     ctx.restore();
     this.under(ctx, size, members);
     if (still) return undefined;
-    if (to > 0 || this.busy > 0) return 0;
+    if (this.busy > 0 || places.some((s) => isMoving(s) && !isCalling(s.mood))) return 0;
     return places.some((s) => isCalling(s.mood)) ? BEACON_MS : undefined;
   }
 
@@ -101,22 +126,105 @@ export class Crowd implements World {
     }
   }
 
-  private member({ key, mood, x, y, w, h }: Placed, size: Size): Member {
+  private spin(key: string): number {
+    return this.spins.get(key) ?? 0;
+  }
+
+  private member({ key, mood, x, y, w, h, crew }: Placed, size: Size): Member {
     const tint = this.tints.get(key) ?? 0;
+    // The beacon stands over it.
+    const p = { x: x - size.w / 2, y: y - size.h / 2 + h * 0.04 };
+    const unit = Math.min(w * 0.15, h * 0.19, 66);
+    const wide = Math.min(w * 0.4, h * 0.72);
+    const members = crew?.members ?? [];
+    const slots = this.slots.of(key, members);
     return {
       key,
       mood,
-      x: x - size.w / 2,
-      // The beacon stands over it.
-      y: y - size.h / 2 + h * 0.07,
-      r: Math.min(w * 0.2, h * 0.27, 84),
+      ...p,
+      r: unit * agentSize(crew?.calls),
       color: this.colors.of({ kind: "agent", tint }),
+      crew: members.flatMap((of, n): Mate[] => {
+        const angle = AROUND[slots[n] ?? -1];
+        if (angle === undefined) return [];
+        return [
+          {
+            of,
+            key: `${key}>${of.key}`,
+            x: p.x + Math.cos(angle) * wide,
+            y: p.y + Math.sin(angle) * h * 0.345,
+            r: unit * sizeBy(of.uses, 0.14, 0.085),
+            color: this.colors.kind(of.kind),
+          },
+        ];
+      }),
     };
+  }
+
+  private link(ctx: Ctx, m: Member, mate: Mate, still: boolean): void {
+    const { look, colors: c } = this;
+    const { key, of } = mate;
+    const open = of.state === "open";
+    const held = of.state === "held";
+    const alpha = (open || held ? 0.95 : 0.32) * (m.mood === "left" ? 0.6 : 1);
+    const st = curve(m, mate);
+    const way = look?.way?.(st, key) ?? curveWay(st);
+    const tone = held ? c.warn : mate.color;
+    const width = sizeBy(of.uses, 0.6, 0.8);
+    ctx.globalAlpha = alpha;
+    const now = this.spin(key);
+    if (look)
+      look.link({
+        ctx,
+        way,
+        key,
+        from: held ? tone : m.color,
+        to: tone,
+        width,
+        alpha,
+        open,
+        warm: held ? 1 : 0,
+        now,
+        px: 1,
+        still,
+      });
+    else line(ctx, way, { color: open || held ? tone : c.link.used, width, open, now });
+    ctx.globalCompositeOperation = "source-over";
+    ctx.lineCap = "round";
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+
+  private mate(ctx: Ctx, m: Member, mate: Mate): void {
+    const { key, r, color, of } = mate;
+    const active = of.state === "open";
+    const alpha = m.mood === "left" ? 0.7 : 1;
+    const body = { ctx, p: mate, r, key, color, active, alpha, px: 1, tones: this.colors };
+    const spin = this.spin(key);
+    if (active) light(ctx, mate, r * 2.6, color, 0.4);
+    const ink = this.look
+      ? this.look.body({
+          ...body,
+          kind: of.kind,
+          main: false,
+          uses: of.uses,
+          lit: m.mood === "left" ? 0.3 : 1,
+          failed: false,
+          spin,
+          now: spin,
+          sun: { x: m.x, y: m.y },
+        })
+      : plain(body);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.setLineDash([]);
+    ctx.globalAlpha = alpha;
+    if (ink) icon(ctx, of.kind, mate.x, mate.y, Math.max(r * 1.05, 9), ink);
+    ctx.globalAlpha = 1;
   }
 
   private agent(ctx: Ctx, m: Member): void {
     const { key, r, color, mood } = m;
-    const spin = this.spins.get(key) ?? 0;
+    const spin = this.spin(key);
     const active = mood === "works";
     const alpha = mood === "left" ? 0.75 : 1;
     if (active) light(ctx, m, r * 2.3, color, 0.32 + 0.1 * Math.sin(spin / 420));
@@ -153,7 +261,7 @@ export class Crowd implements World {
     }
     if (m.mood === "works") {
       // Not every look moves its agent much: two arcs run around it in all of them.
-      const turn = (this.spins.get(m.key) ?? 0) / 520;
+      const turn = this.spin(m.key) / 520;
       ctx.strokeStyle = m.color;
       ctx.lineWidth = 3.4 * u;
       for (const from of [turn, turn + Math.PI]) {
@@ -206,7 +314,23 @@ export class Crowd implements World {
   }
 }
 
-/** The agent of the look Classic, which the canvas of a session draws itself. */
+/** The link of the look Classic. */
+function line(
+  ctx: Ctx,
+  way: Way,
+  { color, width, open, now }: { color: string; width: number; open: boolean; now: number },
+): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  if (open) {
+    ctx.setLineDash([3, 7]);
+    ctx.lineDashOffset = -now / 40;
+  }
+  way.trace(ctx);
+  ctx.stroke();
+}
+
+/** A node of the look Classic, which the canvas of a session draws itself. */
 function plain(b: {
   ctx: Ctx;
   p: Point;
@@ -225,7 +349,7 @@ function plain(b: {
   ctx.fill();
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = Math.min(2.4, r * 0.12);
   ctx.stroke();
   return color;
 }

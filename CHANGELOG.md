@@ -6,7 +6,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 ## Unreleased
 
 - Live shows the running sessions as a map too, in every look of the graph: arcs run around a session while it works, and a
-  beacon calls when it needs you. In Blocks each one is an island with a mill and a lighthouse.
+  beacon calls when it needs you. Around each one stand the tools, MCP servers, skills and subagents it has called, larger
+  with more calls. In Blocks each session is an island with a mill, a lighthouse and a machine for each of them.
+- Live needs much less memory to open a long session: its log is read in parts.
 - The weather on Live says how full the context is, in the looks Blocks, Isles and Night city: it gets dark while the
   context fills up, and a storm comes when a compaction is close. In Blocks a machine whose last call failed smokes red
   until you open it or a later call succeeds.

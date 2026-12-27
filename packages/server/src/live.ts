@@ -13,8 +13,13 @@ import { bindEvents } from "@daedalyze/engine";
 import type { TraceEvent } from "@daedalyze/ir";
 import type { SessionLabel } from "@daedalyze/store";
 import { callText } from "./call-text.ts";
+import { hintConfig } from "./hint-config.ts";
 import { ADAPTERS, builtinsByVendor, type Harness, homeOf, homeRef } from "./host.ts";
+import { crewOf } from "./live-crew.ts";
+import { LiveModel } from "./live-model.ts";
 import type {
+  LiveCrew,
+  LiveCrewsResult,
   LiveEventsParams,
   LiveEventsResult,
   LiveListParams,
@@ -22,6 +27,7 @@ import type {
   LiveSessionInfo,
   SessionRef,
 } from "./protocol.ts";
+import { modelStructure } from "./session-hints.ts";
 
 /** How often a followed log is read while somebody waits for its events. */
 const POLL_MS = 200;
@@ -53,6 +59,8 @@ interface Followed {
   rev: number;
   /** By `seq`, in the order of their last change. */
   events: Map<number, { rev: number; event: TraceEvent; text?: string; run?: RunName }>;
+  /** The events up to a revision, folded; only for who asks what the session has called. */
+  folded?: { model: LiveModel; epoch: string; rev: number; size: number };
   readAt: number;
   reading?: Promise<void>;
   askedAt: number;
@@ -156,6 +164,44 @@ export class LiveSessions {
       sessions,
       vendors: adapters.map((a) => a.id),
     };
+  }
+
+  /** What each running session has called so far. */
+  async crews(): Promise<LiveCrewsResult> {
+    const crews: LiveCrew[] = [];
+    // One after the other: the log of a long session is large when it is read for the first time.
+    for (const { vendor, sessionId, started } of (await this.running()).sessions) {
+      const entry = started ? await this.entry({ vendor, sessionId }) : undefined;
+      if (!entry) continue;
+      await this.read(entry);
+      crews.push(crewOf(await this.fold(entry), entry.info, Date.now()));
+    }
+    return { crews };
+  }
+
+  private async fold(entry: Followed): Promise<LiveModel> {
+    const harness = await this.harness();
+    const { epoch, events, rev } = entry;
+    const known = entry.folded?.epoch === epoch ? entry.folded : undefined;
+    const since = known?.rev ?? 0;
+    const fresh = [...events].filter(([, e]) => e.rev > since);
+    // An event that changed cannot be taken back out of the model: all of them once more.
+    const goesOn = known && known.size + fresh.length === events.size;
+    const model = goesOn
+      ? known.model
+      : new LiveModel(
+          { ...modelStructure(harness), links: [], hints: hintConfig(harness.config) },
+          entry.info.vendor,
+        );
+    model.fold(
+      (goesOn ? fresh : [...events]).map(([seq, { event, run }]) => ({
+        seq,
+        event,
+        ...(run ? { run } : {}),
+      })),
+    );
+    entry.folded = { model, epoch, rev, size: events.size };
+    return model;
   }
 
   /** Events after the cursor; waits up to `waitMs` for the first one. `undefined`: not running. */

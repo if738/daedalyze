@@ -217,7 +217,8 @@ function place(n: LiveNode, home: Point): Point {
 }
 
 /** The curve between two nodes, from rim to rim. */
-function curve(from: Round, to: Round): { a: Point; c: Point; b: Point } {
+/** From rim to rim, a little bent. */
+export function curve(from: Round, to: Round): { a: Point; c: Point; b: Point } {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const d = Math.hypot(dx, dy) || 1;

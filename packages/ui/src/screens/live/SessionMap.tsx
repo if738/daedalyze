@@ -16,8 +16,8 @@ export interface MapIsle extends Isle {
   /** What it does, and since when. */
   state: string;
   facts: string;
-  /** What a click does, when it is not to open the session here. */
-  hint?: string;
+  /** What it has called, or what a click does when it is not to open the session here. */
+  hint?: string | undefined;
   onOpen(): void;
 }
 
@@ -104,9 +104,9 @@ export function SessionMap({ isles, look }: { isles: readonly MapIsle[]; look: L
 }
 
 function worldOf(name: LookName, root: HTMLElement, ctx: CanvasRenderingContext2D): World {
-  if (name === "blocks") return new Archipelago();
   const look = makeLook(name);
-  return new Crowd(look, dressed(liveColors(root, ctx), look));
+  const colors = dressed(liveColors(root, ctx), look);
+  return name === "blocks" ? new Archipelago(colors) : new Crowd(look, colors);
 }
 
 /** The sessions stand where the look has room for a graph; only their words may lie on its scenery. */
@@ -124,13 +124,14 @@ function placesOf(root: HTMLElement, isles: readonly Isle[]): Placed[] {
   const rooms = new Map(
     [...root.querySelectorAll<HTMLElement>("[data-isle]")].map((el) => [el.dataset.isle, el]),
   );
-  return isles.flatMap(({ key, mood }) => {
+  return isles.flatMap(({ key, mood, crew }) => {
     const at = rooms.get(key)?.getBoundingClientRect();
     if (!at) return [];
     return [
       {
         key,
         mood,
+        crew,
         x: at.left - from.left + at.width / 2,
         y: at.top - from.top + at.height / 2,
         w: at.width,

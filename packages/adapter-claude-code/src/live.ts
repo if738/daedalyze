@@ -193,6 +193,9 @@ interface WaitingLog {
   polls: number;
 }
 
+/** Bytes of a log that are taken in at once. */
+const PART = 16 << 20;
+
 class Rewritten extends Error {}
 
 class SessionFollower {
@@ -248,6 +251,17 @@ class SessionFollower {
     return lines;
   }
 
+  /** What is new in a log, part by part: a long session has hundreds of megabytes. */
+  private async take(log: FollowedLog): Promise<void> {
+    for (let more = true; more; ) {
+      const part = await log.tail.read(PART);
+      if (part.rewritten) throw new Rewritten();
+      if (log === this.logs[0]) this.open(part.lines);
+      log.reader.read(part.lines, true);
+      more = part.more;
+    }
+  }
+
   async poll(): Promise<FollowBatch["events"]> {
     const out = new Map<number, TraceEvent>();
     const send = (event: TraceEvent) => {
@@ -259,11 +273,7 @@ class SessionFollower {
       out.set(seq, event);
     };
 
-    for (const log of this.logs) {
-      const lines = await this.lines(log.tail);
-      if (log === this.logs[0]) this.open(lines);
-      log.reader.read(lines, true);
-    }
+    for (const log of this.logs) await this.take(log);
     for (const id of this.ended) {
       const reader = this.byAgent.get(id);
       if (!reader) continue;

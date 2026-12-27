@@ -4,6 +4,8 @@
  * another as time goes on. Only for screenshots and UI work.
  */
 import type {
+  LiveCrewMember,
+  LiveCrewsResult,
   LiveEventsParams,
   LiveEventsResult,
   LiveLimitsResult,
@@ -38,6 +40,59 @@ const FIRST_CONTEXT = 73_600;
 
 /** Milliseconds between two steps while it plays. */
 const STEP_MS = 650;
+
+/** What the sessions of the map have called: from nearly nothing to a long day's work. */
+const CREWS: Record<string, readonly (readonly [kind: string, label: string, uses: number])[]> = {
+  [ID]: [
+    ["tool", "Read", 41],
+    ["tool", "Bash", 24],
+    ["tool", "Edit", 12],
+    ["agent", "code-reviewer", 2],
+    ["skill", "security-checklist", 1],
+    ["mcpServer", "tracker", 5],
+  ],
+  [ASKS]: [
+    ["tool", "Bash", 6],
+    ["command", "release-notes", 1],
+    ["tool", "Read", 4],
+  ],
+  "demo-more-0": [
+    ["tool", "Grep", 310],
+    ["tool", "Bash", 940],
+    ["tool", "Read", 720],
+    ["tool", "Edit", 260],
+    ["agent", "Explore", 18],
+    ["agent", "code-reviewer", 6],
+    ["mcpServer", "tracker", 64],
+    ["mcpServer", "browser", 120],
+    ["skill", "security-checklist", 3],
+    ["tool", "Write", 33],
+    ["command", "release-notes", 2],
+    ["tool", "WebSearch", 14],
+    ["skill", "write-tests", 5],
+    ["mcpServer", "docs", 1],
+    ["tool", "Glob", 21],
+  ],
+  "demo-more-1": [
+    ["tool", "Read", 9],
+    ["mcpServer", "docs", 3],
+  ],
+  "demo-more-2": [
+    ["tool", "Bash", 88],
+    ["tool", "Edit", 30],
+    ["tool", "Read", 52],
+    ["mcpServer", "docs", 8],
+    ["agent", "Explore", 1],
+  ],
+  "demo-more-3": [
+    ["tool", "Read", 16],
+    ["tool", "WebSearch", 7],
+    ["tool", "Grep", 11],
+    ["skill", "security-checklist", 1],
+  ],
+};
+/** Components of the busy ones with an open call, one after another. */
+const CREW_STEP_MS = 3000;
 
 /** The sample as groups of events logged together. */
 function script(): Step[][] {
@@ -282,6 +337,31 @@ export function demoLive(now = Date.now(), full?: number) {
         asks(),
         ...others(),
       ],
+    }),
+    crews: (): LiveCrewsResult => ({
+      crews: Object.entries(CREWS).map(([sessionId, crew]) => {
+        const status =
+          sessionId === ID ? demo().status : sessionId === ASKS ? "waiting" : undefined;
+        const busy = status === "busy" || sessionId === "demo-more-0";
+        const step = Math.floor(Date.now() / CREW_STEP_MS) % crew.length;
+        return {
+          vendor: VENDOR,
+          sessionId,
+          calls: crew.reduce((sum, [, , uses]) => sum + uses, 0),
+          size: sessionId === "demo-more-0" ? 29 : crew.length,
+          members: crew.map(([kind, label, uses], i): LiveCrewMember => {
+            const open = busy && (i === step || (kind === "agent" && i % 2 === 0));
+            const held = status === "waiting" && i === 0;
+            return {
+              key: `${kind}:${label}`,
+              kind,
+              label,
+              uses,
+              ...(open ? { state: "open" } : held ? { state: "held" } : {}),
+            };
+          }),
+        };
+      }),
     }),
     limits: (): LiveLimitsResult => ({
       limits: [

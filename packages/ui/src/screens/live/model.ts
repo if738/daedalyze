@@ -2,27 +2,23 @@
  * What the Live screen asks of the model of a session. The model itself is in
  * the server package, where the CLI and the session page get the same one.
  */
-import type { Call, LiveModel, LiveNode, NodeKey, Run } from "@daedalyze/server/live-model";
+import {
+  type Call,
+  isActive,
+  type LiveModel,
+  type LiveNode,
+  type NodeKey,
+  type Run,
+} from "@daedalyze/server/live-model";
 import type { CompactionLimit, LiveSessionInfo } from "@daedalyze/server/protocol";
 
 export * from "@daedalyze/server/live-model";
-
-/** A subagent without a logged end counts as running this long after its last event. */
-const QUIET_MS = 45_000;
 
 /**
  * `thinking`: works on a reply; `calling`: waits for a tool; `asking`: stopped until
  * the user answers; `idle`: waits for the next prompt.
  */
 export type AgentState = "thinking" | "asking" | "calling" | "idle" | "off";
-
-/** Whether a run still goes on. */
-export function isActive(run: Run, session: LiveSessionInfo | undefined, now: number): boolean {
-  if (!session?.running) return false;
-  if (run.parent === undefined) return true;
-  if (run.returned) return false;
-  return run.pending.size > 0 || now - Date.parse(run.lastAt) < QUIET_MS;
-}
 
 /** Runs of one agent that are all shown; of more only those that go on. */
 const RUNS = 40;

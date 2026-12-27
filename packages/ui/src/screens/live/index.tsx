@@ -7,8 +7,8 @@
  * session that has ended is played from its start on the same screen; one that
  * runs can be paused, wound back and brought to the present again.
  */
-import type { LiveSessionInfo, SessionRef } from "@daedalyze/server/protocol";
-import { useQuery } from "@tanstack/react-query";
+import type { LiveCrew, LiveSessionInfo, SessionRef } from "@daedalyze/server/protocol";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Popover } from "radix-ui";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useRpc, useTransport } from "../../api.ts";
@@ -44,12 +44,14 @@ import { type Detail, lasting, storeDetail, storedDetail } from "./detail.ts";
 import { useLiveFeed } from "./feed.ts";
 import {
   countText,
+  crewText,
   type ListView,
   moodOf,
   roughly,
   statusText,
   storedView,
   storeView,
+  withShort,
 } from "./isles.ts";
 import { LiveCanvas, type Move, PART_TOKEN } from "./LiveCanvas.tsx";
 import { LOOKS, type LookInfo, storedLook, storeLook } from "./looks/index.ts";
@@ -108,6 +110,23 @@ function useLiveList(enabled = true) {
     staleTime: 0,
     refetchInterval: LIST_MS,
   });
+}
+
+/** What the listed sessions have called so far, read as often as the list. */
+function useCrews(): ReadonlyMap<string, LiveCrew> | undefined {
+  const transport = useTransport();
+  const client = useQueryClient();
+  const queryKey = ["live/crews"];
+  return useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const before = client.getQueryData<Map<string, LiveCrew>>(queryKey);
+      const { crews } = await transport.request("live/crews", undefined, signal);
+      return new Map(crews.map((c) => [keyOf(c), withShort(c, before?.get(keyOf(c)))]));
+    },
+    staleTime: 0,
+    refetchInterval: LIST_MS,
+  }).data;
 }
 
 /** The time, a step a second while `on`. */
@@ -287,12 +306,16 @@ function NoticesButton() {
 }
 
 const SAID_BY_ISLANDS = [
+  "a machine = a component it has called; larger, with more boxes = more calls",
+  "a belt with cargo = a call runs",
   "the mill turns = works",
   "the beam goes round, ! or ? = stopped until you answer",
   "the lamp is lit = finished, your turn",
   "dark, zz = your turn for more than an hour",
 ];
 const SAID_BY_AGENTS = [
+  "around it = what it has called most: tools, MCP servers, skills, subagents; larger = more calls",
+  "a moving link = a call runs",
   "arcs run around it = works",
   "a beacon, ! or ? = stopped until you answer",
   "✓ = finished, your turn",
@@ -312,6 +335,7 @@ function MapOfSessions({
   const showLive = useUi((s) => s.showLive);
   const root = useRpc("initialize").data?.root;
   const [look, setLook] = useState(storedLook);
+  const crews = useCrews();
   const isles = [...sessions, ...elsewhere]
     // The oldest first: a new island does not move the others.
     .sort((a, b) => (a.startedAt ?? "").localeCompare(b.startedAt ?? ""))
@@ -319,18 +343,24 @@ function MapOfSessions({
       const away = elsewhere.includes(s);
       const since = s.since ? roughly(now - Date.parse(s.since)) : "";
       const { vendor, sessionId } = s;
+      const crew = crews?.get(keyOf(s));
+      const none = s.started ? undefined : { calls: 0, members: [] };
       return {
         key: keyOf(s),
         mood: moodOf(s, now),
+        crew: crew ?? none,
         title: titleOf(s),
         state: [statusText(s), since].filter(Boolean).join(" · "),
         facts: [
+          crew && crewText(crew),
           vendor === "claude-code" ? undefined : vendorLabel(vendor),
           away ? s.cwd : placeOf(s, root),
         ]
           .filter(Boolean)
           .join(" · "),
-        ...(away ? { hint: "Its log is not read here: shows its terminal" } : {}),
+        hint: away
+          ? "Its log is not read here: shows its terminal"
+          : crew?.members.map((m) => `${m.label}: ${formatNumber(m.uses)}`).join("\n"),
         onOpen: () =>
           away
             ? tellHost({ type: "live:terminal", session: sessionId })

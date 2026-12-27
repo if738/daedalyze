@@ -2,13 +2,18 @@
  * The drawing of the map of running sessions (SessionMap.tsx): one island for each, in the
  * world of the look Blocks. As everywhere in Live, what moves is happening now: the mill
  * turns while a session works, and the beam of the lighthouse while one is stopped until
- * the user answers. The shape of an island and its trees come from the id of the session,
- * so it is the same island every time; they say nothing else.
+ * the user answers. Every component the session has called is a machine on its island, with
+ * a path to the robot and a box for every doubling of its calls; the ground grows to carry
+ * them. With more calls a machine and the robot are larger. The coast, the hills and the trees come from the id of the session, so it is the
+ * same island every time; they say nothing else.
  */
+import type { LiveCrew, LiveCrewMember } from "@daedalyze/server/protocol";
 import type { Point } from "../graph/draw.ts";
 import { hash01 } from "../graph/sim.ts";
+import type { LiveColors } from "./LiveCanvas.tsx";
 import { Blocks, cube, plate } from "./looks/blocks.ts";
-import { dice, Layers, light, mix, rgba, type Size, type Tones } from "./looks/look.ts";
+import { dice, Layers, light, mix, pieceWay, rgba, type Size, type Way } from "./looks/look.ts";
+import { agentSize, Slots, sizeBy } from "./slots.ts";
 
 /**
  * `works`; `permission`, `answer`, `asks`: stopped until the user does something; `turn`: it has
@@ -19,6 +24,8 @@ export type Mood = "works" | "permission" | "answer" | "asks" | "turn" | "left" 
 export interface Isle {
   key: string;
   mood: Mood;
+  /** What it has called, as far as it is known. */
+  crew?: Pick<LiveCrew, "calls" | "members"> | undefined;
 }
 
 /** What paints the map. */
@@ -41,8 +48,9 @@ export interface Placed extends Isle, Point {
 
 export const isCalling = (mood: Mood): boolean =>
   mood === "permission" || mood === "answer" || mood === "asks";
-/** Something moves on its island. */
-export const isMoving = (mood: Mood): boolean => mood === "works" || isCalling(mood);
+/** Something moves on its island. A subagent may work on after the turn of the session. */
+export const isMoving = ({ mood, crew }: Isle): boolean =>
+  mood === "works" || isCalling(mood) || crew?.members.some((m) => m.state === "open") === true;
 
 /** Half of a block of the ground, in units of an island. */
 const H = 16;
@@ -73,11 +81,27 @@ const MILL = { i: 8.5, j: 2.5 };
 const ROBOT = { i: 7, j: 7 };
 const TOWER_TOP = 8;
 
+/** Where the machines stand, the first ones first: on both sides, never before the robot. */
+const YARD = [
+  [9.5, 5.5],
+  [5, 2],
+  [12, 6.5],
+  [12, 4],
+  [11.5, 9.5],
+  [8, 4],
+  [11, 2],
+  [3, 0],
+].flatMap(([a = 0, b = 0]) => [
+  { i: a, j: b },
+  { i: b, j: a },
+]);
+
 const near = (a: { i: number; j: number }, i: number, j: number) =>
   Math.max(Math.abs(a.i - i), Math.abs(a.j - j));
 
 /** 0: sea; 1: sand under shallow water; 2: a beach; 3 and more: grass, and hills on it. */
-export function heights(key: string): number[][] {
+export function heights(key: string, yard: readonly number[] = []): number[][] {
+  const used = yard.flatMap((slot) => YARD[slot] ?? []);
   const turn = Math.PI * 2;
   const [a, b, c] = [1, 2, 3].map((n) => hash01(`${key}/${n}`) * turn) as [number, number, number];
   return Array.from({ length: N }, (_, i) =>
@@ -90,8 +114,9 @@ export function heights(key: string): number[][] {
         0.07 * Math.sin(3 * angle + b) +
         0.05 * Math.sin(5 * angle + c);
       const deep = coast - Math.hypot(u, v);
-      const built = [TOWER, MILL, ROBOT].some((p) => near(p, i, j) <= 1);
+      const built = [TOWER, MILL, ROBOT, ...used].some((p) => near(p, i, j) <= 1);
       if (built) return 3;
+      if (deep < 0.13 && used.some((p) => near(p, i, j) <= 2)) return deep < 0 ? 1 : 2;
       if (deep < -0.13) return 0;
       if (deep < 0) return 1;
       if (deep < 0.13) return 2;
@@ -105,8 +130,9 @@ export function heights(key: string): number[][] {
 
 type Ctx = CanvasRenderingContext2D;
 
-function ground(ctx: Ctx, key: string): void {
-  const land = heights(key);
+function ground(ctx: Ctx, key: string, yard: readonly number[]): void {
+  const land = heights(key, yard);
+  const taken = [TOWER, MILL, ROBOT, ...yard.flatMap((slot) => YARD[slot] ?? [])];
   for (let sum = 0; sum <= 2 * (N - 1); sum++)
     for (let i = Math.max(0, sum - N + 1); i <= Math.min(sum, N - 1); i++) {
       const j = sum - i;
@@ -133,7 +159,7 @@ function ground(ctx: Ctx, key: string): void {
       ctx.fillStyle = top;
       plate(ctx, p, H + 0.4);
       ctx.fill();
-      const free = [TOWER, MILL, ROBOT].every((s) => near(s, i, j) > 1.5);
+      const free = taken.every((s) => near(s, i, j) > 1.5);
       // Nothing may stand in front of the robot.
       const behind = i + j < ROBOT.i + ROBOT.j - 1 || Math.abs(i - j) > 5;
       if (high >= 3 && free && behind && dice(i, j, 7 + hash01(key)) > 0.7)
@@ -295,18 +321,31 @@ function beams(ctx: Ctx, angle: number): void {
   ctx.restore();
 }
 
-/** The robot does not look at the theme: its world has colours of its own. */
-const TONES: Tones = {
-  bg: "#f1f7e8",
-  fg: "#17240f",
-  fg2: "#2f4124",
-  muted: "#52663f",
-  dark: false,
-};
+/** From the robot to a machine along the edges of the blocks, first towards the viewer. */
+function pathTo(from: Point, to: Point): Way {
+  const side = to.x < from.x ? -1 : 1;
+  const long = ((to.x - from.x) * side) / 2 + (to.y - from.y);
+  return pieceWay([from, { x: from.x + side * long, y: from.y + long / 2 }, to]);
+}
 
 interface Kept {
+  /** The places of machines it was painted for. */
+  yard: string;
   day: HTMLCanvasElement;
   dusk: HTMLCanvasElement;
+}
+
+interface Paint {
+  ctx: Ctx;
+  /** The session was left: everything is faint. */
+  dusk: boolean;
+  spin: number;
+  still: boolean;
+}
+
+interface Placing {
+  member: LiveCrewMember;
+  p: Point;
 }
 
 /** Draws the map; keeps what is painted once, and how long each session has worked. */
@@ -315,7 +354,14 @@ export class Archipelago implements World {
   private readonly layers = new Layers();
   private readonly lands = new Map<string, Kept | undefined>();
   private readonly spins = new Map<string, number>();
+  private readonly slots = new Slots(YARD.length);
+  private readonly colors: LiveColors;
   private last?: number;
+
+  /** Of the look Blocks: the robot and the machines do not take the colours of the page. */
+  constructor(colors: LiveColors) {
+    this.colors = colors;
+  }
 
   draw(
     ctx: Ctx,
@@ -328,11 +374,12 @@ export class Archipelago implements World {
     this.last = now;
     const keys = new Set(isles.map((s) => s.key));
     for (const key of this.lands.keys()) if (!keys.has(key)) this.lands.delete(key);
+    this.slots.keep(keys);
     for (const s of isles)
-      if (isMoving(s.mood)) this.spins.set(s.key, (this.spins.get(s.key) ?? 0) + passed);
+      if (isMoving(s)) this.spins.set(s.key, (this.spins.get(s.key) ?? 0) + passed);
 
     ctx.clearRect(0, 0, size.w, size.h);
-    const awake = isles.some((s) => isMoving(s.mood));
+    const awake = isles.some(isMoving);
     const sea = this.layers.once("sea", size, 2560, awake ? "day" : "dusk", ({ ctx: s, cv }) =>
       paintSea(s, cv, cv.width / size.w, awake),
     );
@@ -362,11 +409,17 @@ export class Archipelago implements World {
 
   private isle(ctx: Ctx, isle: Placed, still: boolean): void {
     const { key, mood } = isle;
+    const crew = isle.crew?.members ?? [];
     const spin = this.spin(isle);
     const works = mood === "works";
+    const yard = this.slots.of(key, crew);
+    const machines = crew.flatMap((member, n) => {
+      const place = YARD[yard[n] ?? -1];
+      return place ? [{ member, p: at(place.i, place.j, 1) }] : [];
+    });
     this.on(ctx, isle, (scale) => {
       if (works) waves(ctx, still ? 900 : spin);
-      const land = this.land(key);
+      const land = this.land(key, yard);
       const cv = mood === "left" ? land?.dusk : land?.day;
       if (cv)
         ctx.drawImage(
@@ -376,6 +429,11 @@ export class Archipelago implements World {
           cv.width / FINE,
           cv.height / FINE,
         );
+      const p = at(ROBOT.i, ROBOT.j, 1);
+      const paint = { ctx, dusk: mood === "left", spin, still };
+      for (const m of machines) this.path(paint, p, m);
+      machines.sort((a, b) => a.p.y - b.p.y);
+      for (const m of machines) if (m.p.y < p.y) this.machine(paint, m);
       ctx.globalAlpha = mood === "left" ? 0.6 : 1;
       sails(ctx, works && !still ? spin / 900 : 0.35);
       ctx.globalAlpha = 1;
@@ -385,12 +443,12 @@ export class Archipelago implements World {
         cube(ctx, { x: c.x, y: c.y + 2 }, 6.5, LAMP, 10);
         light(ctx, { x: c.x, y: c.y - 3 }, isCalling(mood) ? 46 : 34, LAMP, 0.9);
       }
-      const p = at(ROBOT.i, ROBOT.j, 1);
+      const r = 35 * agentSize(isle.crew?.calls);
       const color = ROBOTS[Math.floor(hash01(key) * ROBOTS.length)] as string;
       this.blocks.body({
         ctx,
-        p: { x: p.x, y: p.y - 18 },
-        r: 35,
+        p: { x: p.x, y: p.y - r / 2 },
+        r,
         key,
         kind: "agent",
         main: true,
@@ -403,19 +461,68 @@ export class Archipelago implements World {
         failed: false,
         now: spin,
         px: 1.3,
-        tones: TONES,
+        tones: this.colors,
         sun: { x: 0, y: 0 },
       });
+      for (const m of machines) if (m.p.y >= p.y) this.machine(paint, m);
       ctx.globalAlpha = 1;
       const up = isCalling(mood) && !still ? Math.abs(Math.sin(spin / 320)) * 7 : 0;
-      const over = { x: p.x + (mood === "left" ? 26 : 0), y: p.y - 76 - up };
+      const over = { x: p.x + (mood === "left" ? r * 0.74 : 0), y: p.y - r * 2.17 - up };
       const tone = mood === "left" ? "#dfe8f5" : CALL;
       sign(ctx, mood, over, tone, (mood === "left" ? 3.2 : 6) / Math.min(scale, 1));
     });
   }
 
-  private land(key: string): Kept | undefined {
-    if (!this.lands.has(key)) this.lands.set(key, paintLand(key));
+  /** A path in the grass; a belt with cargo while a call runs. */
+  private path({ ctx, spin, still }: Paint, from: Point, { member, p }: Placing): void {
+    const color = this.colors.kind(member.kind);
+    this.blocks.link({
+      ctx,
+      way: pathTo(from, p),
+      key: member.key,
+      from: color,
+      to: color,
+      width: 4,
+      alpha: 0.5,
+      open: member.state === "open",
+      warm: 0,
+      now: spin,
+      px: 0.8,
+      still,
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  private machine({ ctx, dusk, spin, still }: Paint, { member, p }: Placing): void {
+    const { key, kind, uses, state } = member;
+    const r = sizeBy(uses, 7.5, 2.6);
+    const color = this.colors.kind(kind);
+    this.blocks.body({
+      ctx,
+      p: { x: p.x, y: p.y - r / 2 },
+      r,
+      key,
+      kind,
+      main: false,
+      uses,
+      color: dusk ? mix(color, "#4a5b78", 0.45) : color,
+      lit: 1,
+      alpha: dusk ? 0.75 : 1,
+      active: state === "open",
+      spin: still ? 0 : spin,
+      failed: false,
+      now: spin,
+      px: 0.75,
+      tones: this.colors,
+      sun: { x: 0, y: 0 },
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  private land(key: string, slots: readonly number[]): Kept | undefined {
+    const yard = [...slots].sort((a, b) => a - b);
+    if (!this.lands.has(key) || this.lands.get(key)?.yard !== yard.join())
+      this.lands.set(key, paintLand(key, yard));
     return this.lands.get(key);
   }
 }
@@ -433,7 +540,7 @@ function waves(ctx: Ctx, spin: number): void {
   ctx.globalAlpha = 1;
 }
 
-function paintLand(key: string): Kept | undefined {
+function paintLand(key: string, yard: readonly number[]): Kept | undefined {
   const [w, h] = [(N * 2 * H + 24) * FINE, 290 * FINE];
   const canvas = () => {
     const cv = document.createElement("canvas");
@@ -444,14 +551,14 @@ function paintLand(key: string): Kept | undefined {
   const [d, k] = [day.getContext("2d"), dusk.getContext("2d")];
   if (!d || !k) return undefined;
   d.setTransform(FINE, 0, 0, FINE, w / 2, h - 130 * FINE);
-  ground(d, key);
+  ground(d, key, yard);
   tower(d);
   mill(d);
   k.drawImage(day, 0, 0);
   k.globalCompositeOperation = "source-atop";
   k.fillStyle = "rgba(38, 56, 96, 0.5)";
   k.fillRect(0, 0, w, h);
-  return { day, dusk };
+  return { yard: yard.join(), day, dusk };
 }
 
 /** Water of blocks; darker while nobody works or calls. */
