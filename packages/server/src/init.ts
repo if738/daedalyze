@@ -89,6 +89,12 @@ async function opsFor(
       const made = findIn(after, vendor, part);
       if (made) {
         read.add(made.source.file);
+        if (part.readOnly && made.kind === "agent" && !made.tools)
+          losses.push({
+            vendor,
+            what: `read-only ${part.name}`,
+            reason: `it reads ${made.source.file} itself, and nothing says that the list of tools there counts for it`,
+          });
         continue;
       }
       const tools = part.readOnly ? adapter.readTools : undefined;

@@ -270,7 +270,7 @@ function notesOf(result: SnapshotComparison, here: Snapshot, there: Snapshot): s
     );
   if (partial.length > 0)
     notes.push(
-      `${partial.map(vendorName).join(" and ")} may have more permission rules, in files that are not read.`,
+      `${partial.map(vendorName).join(" and ")} may have more permission rules, in places that are not read.`,
     );
   notes.push(
     "What is chosen for one session, by an option or a variable, is in no file. A difference is no proof of why an agent acted otherwise.",

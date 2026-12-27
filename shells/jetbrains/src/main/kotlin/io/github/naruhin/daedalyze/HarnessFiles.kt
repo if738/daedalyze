@@ -16,7 +16,7 @@ object HarnessFiles {
 
     /** Directories that hold more than the harness: only the places the adapters of Cursor and Copilot CLI read. */
     private val SHARED = Regex(
-        """(^|/)(\.cursor|\.github|\.cursor/(rules|skills|agents|commands)(/.*)?|\.cursor/(hooks|mcp)\.json|""" +
+        """(^|/)(\.cursor|\.github|\.cursor/(rules|skills|agents|commands)(/.*)?|\.cursor/(hooks|mcp|permissions|sandbox)\.json|""" +
             """\.grok/(skills|agents)(/.*)?|\.github/(instructions|agents|skills|hooks|copilot)(/.*)?|""" +
             """\.github/(copilot-instructions\.md|mcp\.json))$""",
     )
@@ -65,7 +65,7 @@ object HarnessFiles {
         ".copilot" to Regex(
             """^\.copilot/(copilot-instructions\.md$|(settings|mcp-config)\.json$|(instructions|skills|agents|hooks|installed-plugins)/)""",
         ),
-        ".cursor" to Regex("""^\.cursor/((mcp|hooks)\.json$|(rules|skills|agents|commands|plugins/local)/)"""),
+        ".cursor" to Regex("""^\.cursor/((mcp|hooks|permissions|sandbox)\.json$|(rules|skills|agents|commands|plugins/local)/)"""),
         ".config/opencode" to Regex(
             """^\.config/opencode/((agents\.md|config\.json|opencode\.jsonc?)$|(agents?|commands?|modes?|skills?|plugins?)/)""",
         ),

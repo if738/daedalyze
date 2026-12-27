@@ -118,7 +118,7 @@ const NAME_HINT: Record<NewFileKind, string> = {
   agent: "Letters, digits and hyphens, such as code-reviewer.",
   command: "Letters, digits and hyphens. It is called as /name.",
   instruction:
-    "Its path, which says for whom it is: CLAUDE.md, AGENTS.md, .claude/rules/api.md, .github/copilot-instructions.md.",
+    "Its path, which says for whom it is: CLAUDE.md, AGENTS.md, .claude/rules/api.md, .cursor/rules/api.mdc, .github/copilot-instructions.md.",
 };
 
 const lines = (text: string): string[] =>

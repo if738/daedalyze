@@ -195,7 +195,7 @@ describe("dz transfer", () => {
       ["bare", "codex", "needs a description"],
       ["security-checklist", "codex", "has the same already"],
       ["security-checklist", "copilot-cli", "reads"],
-      [".claude/rules/api.md", "cursor", "nothing can be carried over to cursor"],
+      [".claude/rules/api.md", "nobody", "nothing can be carried over to nobody"],
     ];
     for (const [component, to, why] of cases) {
       const { code, stderr } = await transfer(component, to, "--from", "claude-code");

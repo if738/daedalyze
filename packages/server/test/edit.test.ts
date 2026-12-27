@@ -49,6 +49,7 @@ describe("create/plan", () => {
       { vendor: "claude-code", here: true },
       { vendor: "codex", here: true },
       { vendor: "copilot-cli", here: false },
+      { vendor: "cursor", here: false },
     ]);
     const fields = { description: "Deploys the service. Use when asked to release it." };
     const plan = await call("create/plan", { kind: "skill", name: "deploy", fields });

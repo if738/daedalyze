@@ -18,7 +18,7 @@ const INSTRUCTION =
 const DIRECTORY = /(^|\/)(\.claude|\.codex|\.agents|\.ai|\.opencode)(\/|$)/;
 /** Directories that hold more than the harness: only the places the adapters of Cursor and Copilot CLI read. */
 const SHARED =
-  /(^|\/)(\.cursor|\.github|\.cursor\/(rules|skills|agents|commands)(\/.*)?|\.cursor\/(hooks|mcp)\.json|\.grok\/(skills|agents)(\/.*)?|\.github\/(instructions|agents|skills|hooks|copilot)(\/.*)?|\.github\/(copilot-instructions\.md|mcp\.json))$/;
+  /(^|\/)(\.cursor|\.github|\.cursor\/(rules|skills|agents|commands)(\/.*)?|\.cursor\/(hooks|mcp|permissions|sandbox)\.json|\.grok\/(skills|agents)(\/.*)?|\.github\/(instructions|agents|skills|hooks|copilot)(\/.*)?|\.github\/(copilot-instructions\.md|mcp\.json))$/;
 /** Our own trace store, run results and token cache change while we work. */
 const CACHE = /^\.daedalyze\/cache(\/|$)/;
 

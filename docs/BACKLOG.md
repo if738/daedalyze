@@ -623,7 +623,8 @@ what is not supported; the documentation has an example config for each supporte
 
 **State.** Statics and research done on 2026-12-26: `packages/adapter-cursor`, what is read and what is not checked in
 [ADAPTERS.md](ADAPTERS.md), sessions and runs in [SPEC.md](SPEC.md#cursor-sessions-and-runs-research). Traces and Live are not planned: the transcripts
-have no times, tokens and results. Open: a comparison with a running Cursor, which needs an account, and writing.
+have no times, tokens and results. Writing (create, edit, delete, transfer, hand-off) and the permissions for the policy and `dz snapshot` done on
+2026-12-28, from the documentation. Open: a comparison with a running Cursor, for reading and for what is written, which needs an account.
 
 **What the study found**
 

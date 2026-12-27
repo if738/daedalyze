@@ -52,13 +52,13 @@ const skillName = (name: string) =>
 /** The directory an instruction is about: the only one it is limited to, else that of its file. */
 function aboutOf(node: IRNode): { dir: string; name: string; paths?: string[] } {
   const { file } = node.source;
-  const name = posix.basename(file).replace(/(?:\.instructions)?\.md$/, "");
+  const name = posix.basename(file).replace(/(?:\.instructions)?\.mdc?$/, "");
   const paths = node.scope?.paths;
   const only = paths?.length === 1 ? /^([^*?[\]{}]+)\/\*\*$/.exec(paths[0] ?? "")?.[1] : undefined;
   if (only) return { dir: only, name };
   if (paths && paths.length > 0) return { dir: "", name, paths };
-  // `.claude/` and `.github/` belong to the directory around them.
-  const dir = posix.dirname(file).replace(/(?:^|\/)\.(?:claude|github|codex)(?:\/.*)?$/, "");
+  // `.claude/`, `.github/` and their like belong to the directory around them.
+  const dir = posix.dirname(file).replace(/(?:^|\/)\.(?:claude|github|codex|cursor)(?:\/.*)?$/, "");
   return { dir: dir === "." ? "" : dir, name };
 }
 
@@ -290,6 +290,14 @@ function lossesOf(
   const { fields, syntax } = source?.ownParts?.(node, text) ?? { fields: [], syntax: [] };
   const { tools = undefined, model = undefined } = node.kind === "agent" ? node : {};
   return [
+    ...(node.kind === "instruction" && node.load === "on-invoke"
+      ? [
+          {
+            what: "loading",
+            reason: `${node.vendor} brings it in only when the model or you ask for it; ${to} loads it by itself`,
+          },
+        ]
+      : []),
     // The names of tools and models are those of one vendor, so a list would not mean the same.
     ...(tools
       ? [

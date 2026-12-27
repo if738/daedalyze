@@ -151,9 +151,27 @@ Not in files, so not known, which `dz scan`, `dz budget` and the Context screen 
 servers of a team, plugins from a marketplace, and what is switched off in the app. The setting "Include Third-Party Plugins, Skills, and
 Other Configs" is taken as on, which is the default; without it nothing from `.claude/`, `.codex/` and `.grok/` loads.
 
-Known gaps: `.cursorignore`; permissions (`.cursor/cli.json`, `permissions.json`, `sandbox.json`); `.grok/rules` and `.grok/AGENTS.md`, which the code can read
+Editing follows the documentation as well; **no running Cursor has read the result**.
+
+- New rules, skills, subagents and commands go into `.cursor/`, a file for one directory is its `AGENTS.md`. Skills, subagents, commands, hooks and
+  servers are put into the launch directory. What Cursor shares with other tools is changed where it stands, for them as well.
+- A rule with paths gets `globs` and `alwaysApply: false`, one with a description alone `alwaysApply: false`, any other `alwaysApply: true`. Without
+  its paths a rule loads always. Only the lines of the changed keys are written, `globs` without quotes, as the documentation shows it.
+- Cursor has no list of tools for a subagent, only `readonly`. The list `Read, Grep` stands for it, and every other one is refused.
+- A hook goes into `.cursor/hooks.json` under Cursor's name of the event (`preToolUse`), and is refused at events Cursor does not have. A matcher is written
+  as given: Cursor calls its shell `Shell`, not `Bash`, and the preview says when a matcher fits no tool. Hooks at events that others do not have,
+  such as `beforeShellExecution`, are not carried over to them.
+- Variables of an MCP server are written as `${env:NAME}` and carried over to others as `${NAME}`. A server with `${workspaceFolder}` or another
+  variable of the editor is not carried over.
+
+Permissions: `terminalAllowlist` and `mcpAllowlist` of `.cursor/permissions.json` and the `type` of `.cursor/sandbox.json` count for the policy and for
+`dz snapshot`, with `--user` also those of `~/.cursor`. Whether they take effect is up to the Run Mode, which is set in the app or by the team, and there
+is no list of what is forbidden, so the files never prove that something is not allowed. The sentences in `autoRun` are not judged.
+`.cursor/cli.json` belongs to `cursor-agent` alone and is no longer documented, so it is not read.
+
+Known gaps: `.cursorignore`, since the documentation does not say whether it hides rules and skills too; `.grok/rules` and `.grok/AGENTS.md`, which the code can read
 behind a switch and the documentation does not name; whether patterns of a nested rule start at its directory (taken as yes); which rules
-reach a subagent (shown as assumed). Components cannot be edited or created for Cursor, and its sessions are not read: see
+reach a subagent (shown as assumed). Its sessions are not read: see
 [the specification](SPEC.md#cursor-sessions-and-runs-research).
 
 OpenCode is in use in two versions, `opencode-ai` 1 and `@opencode/cli` 2. They read the same files and load them in different ways, and nothing in

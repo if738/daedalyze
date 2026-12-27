@@ -23,10 +23,12 @@ import { VENDOR } from "./common.ts";
 import { resolveContext } from "./context.ts";
 import { HOOK_FILE, hooksOf } from "./hooks.ts";
 import { instructionsOf, RULE_DIR } from "./instructions.ts";
+import { forbiddenGrants, sessionDefaults } from "./permissions.ts";
 import { type Plugin, pluginsOf } from "./plugins.ts";
-import { runs } from "./runs.ts";
+import { asRun, runs } from "./runs.ts";
 import { SERVER_FILE, serversOf } from "./servers.ts";
 import { COMMAND_DIRS, commandsOf, SKILL_DIRS, skillsOf } from "./skills.ts";
+import { instructionFile, ownParts, READ_TOOLS, write } from "./write.ts";
 
 export { resolveContext } from "./context.ts";
 
@@ -45,7 +47,8 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  *
  * Not in files, so not known here: rules, hooks and servers of a team, rules a
  * user sets in the app, plugins from a marketplace, and what is switched off
- * in the app. `.cursorignore` is not applied.
+ * in the app. `.cursorignore` is not applied: the documentation does not say
+ * whether it hides rules and skills too.
  */
 export const adapter: HarnessAdapter = {
   id: VENDOR,
@@ -59,15 +62,22 @@ export const adapter: HarnessAdapter = {
     traceImport: false,
     headlessRun: false,
     mcpMock: false,
-    write: false,
+    write: true,
   },
   detect,
   parse,
   diagnose,
   managedDir,
+  forbiddenGrants: (_ir, repo, layers, denied) => forbiddenGrants(repo, layers, denied),
+  sessionDefaults,
   resolveContext,
+  write,
+  instructionFile,
+  ownParts,
   handsOn,
   runs,
+  asRun,
+  readTools: READ_TOOLS,
   builtins: {
     // As hooks name them.
     tools: [

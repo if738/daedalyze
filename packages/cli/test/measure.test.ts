@@ -189,7 +189,10 @@ describe("budget --measure-mcp", { timeout: 30_000 }, () => {
     vi.stubEnv("HOME", home);
     vi.stubEnv("USERPROFILE", home);
     put(".claude.json", JSON.stringify({ mcpServers: { mine: server("plain") } }), home);
-    put(".cursor/mcp.json", JSON.stringify({ mcpServers: { other: server("plain") } }));
+    put(
+      ".cursor/mcp.json",
+      JSON.stringify({ mcpServers: { other: server("plain", { envFile: ".env" }) } }),
+    );
     claude({
       key: server("plain", { env: { KEY: "${DZ_NOT_SET}" } }),
       open: {
@@ -202,7 +205,7 @@ describe("budget --measure-mcp", { timeout: 30_000 }, () => {
     });
     const { err } = await budget(["--measure-mcp", "--user", "--home", home]);
     expect(err).toContain("mine (Claude Code): it is not configured in the repository");
-    expect(err).toContain("other (Cursor");
+    expect(err).toMatch(/other \(Cursor.*\): it takes variables from a file/);
     expect(err).toContain("key (Claude Code): the variable DZ_NOT_SET it needs is not set");
     expect(err).toContain("open (Claude Code): its address is http");
     expect(err).toContain("gone (Claude Code): dz-no-such-program is not on PATH");

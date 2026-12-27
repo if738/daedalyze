@@ -120,7 +120,7 @@ scenarios to test it. Both show the files first and write once you confirm. File
 | `evaluator` | `refine-loop`   | One agent does the task, another checks it against criteria, for at most three rounds |
 
 - `--vendor` says for whom, and can be repeated. Without it the harness is for every vendor of the repository.
-- Vendors share files where they can: `AGENTS.md` alone does for Claude Code, Codex and Copilot CLI.
+- Vendors share files where they can: `AGENTS.md` alone does for Claude Code, Codex, Copilot CLI and Cursor.
 - The output says what a vendor has no place for. The agents that only read get no tool to change files; Codex cannot limit one agent,
   so there only the text says it.
 - It also says what only the texts ask for, such as the three rounds. A model can leave that out: no hook enforces it.
@@ -176,7 +176,7 @@ it becomes a numbered step in the text, for every vendor that has both.
 - To build a chain: `dz new skill`, `dz new agent` for each step, then one `dz handoff` for each. On the Structure screen the same are buttons, also for hooks and MCP servers.
 
 `dz transfer <component> --to <vendor>` carries a skill, command, instruction, rule, agent, hook or MCP server over to `claude-code`,
-`codex` or `copilot-cli`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
+`codex`, `copilot-cli` or `cursor`. What is lost on the way comes first, then the files, as with [`dz edit`](#editing); it writes once you confirm.
 
 - Lost is what the other vendor would not understand: fields such as `allowed-tools`, pieces of text such as `$ARGUMENTS`, the
   model and the tool list of an agent, files of a skill that are no text.
@@ -345,11 +345,14 @@ policy:
     `.codex/rules/*.rules`, or a config without a sandbox that the organization does not forbid. A shared `prefix_rule` with `prompt` or
     `forbidden` settles a command. Rules files are read, not run: one with more than plain rules is `policy/not-checked`.
   - **Copilot CLI** takes no permissions from a repository, and those of a person are not read, so it is always `policy/not-checked`.
+  - **Cursor** knows commands, `mcp__server__tool` and `insecure_none`, the sandbox switched off. A breach is an entry of `terminalAllowlist` or
+    `mcpAllowlist` in `.cursor/permissions.json`, or that `type` in `.cursor/sandbox.json`. No file can forbid anything, and the Run Mode is set in the app, so without
+    a breach it is `policy/not-checked`.
 - **Required components** are `instruction`, `skill`, `agent`, `command`, `hook`, `mcpServer` or `plugin`, for every tool of the repository or those
   under `vendors: [claude-code]`. A hook is named by the script or program it starts. Local settings do not count.
 
 An exception from `policy/mcp-server` names the package or address as `component`, one from `policy/permission` the allow rule of the settings, such as
-`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, for Codex `"prefix_rule: git push|pull"` or `"sandbox_mode: danger-full-access"`, or the forbidden permission itself where the tool never asks.
+`"Bash(curl https://docs.example/*)"`, or `"defaultMode: acceptEdits"`, for Codex `"prefix_rule: git push|pull"` or `"sandbox_mode: danger-full-access"`, for Cursor `"terminalAllowlist: curl"` or `"type: insecure_none"`, or the forbidden permission itself where the tool never asks.
 
 **In a pull request** `dz report --base` goes by the rules, exceptions and policy of the base, so a change cannot excuse itself. What it changes
 of them is listed apart and counts once it is merged. To let something new in, merge the exception first.
@@ -433,7 +436,7 @@ vendor on its own. Below are the commits that changed its harness. `--weeks` tak
   or a minute it is stopped.
 - The size stays known, with its date, until the config of the server changes. Measure again after an update of the server. Where the agent loads
   schemas on demand, as Claude Code does without `alwaysLoad`, only the names of the tools count.
-- Not asked, with the reason: servers from your home directory, of plugins, of Cursor and of OpenCode, and those that need a header or a login in the browser.
+- Not asked, with the reason: servers from your home directory, of plugins and of OpenCode, and those that need a header, a file with variables (`envFile`) or a login in the browser.
 - Context and the page of a component show the same shares, and `--format json` has them as `share` (0 to 1) and `rank`.
 
 ## Several repositories
@@ -509,7 +512,8 @@ Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 3 differences
   the names and leaves out the values of your settings.
 - The version of a vendor CLI is that of the newest imported session, so run `dz trace import` first.
 - The model and the permissions are those the files give. What you choose for one session, by an option or a variable, is in no file. For Copilot
-  CLI only its settings count, not what you have approved. For Cursor, OpenCode and your own harness nothing is known, and the output says so.
+  CLI only its settings count, not what you have approved. For Cursor only `permissions.json` and `sandbox.json` count, not what is set in the app.
+  For OpenCode and your own harness nothing is known, and the output says so.
 - A file of Daedalyze 0.4.1 or older has no model and no permissions. It is still read, and the output says what was not compared.
 - A difference is a fact, no proof of why an agent acted otherwise.
 
