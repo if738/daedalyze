@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { EditPreview, Finding, Method } from "@daedalyze/server/protocol";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { useWorkspaceChanges } from "../src/api.ts";
 import { FixDialog } from "../src/shell/FixDialog.tsx";
@@ -115,7 +115,34 @@ const rowOf = async (name: RegExp) => {
   row.focus();
   return row;
 };
-const writeButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Write" });
+const writeButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Apply" });
+
+describe("a finding without a fix", () => {
+  it("can be opened in the editor and copied as a task for an agent", async () => {
+    const { transport } = server(
+      finding({
+        fixes: undefined,
+        recommendation: "Remove it\u202e",
+        location: { file: "a.md", range: [3, 3] },
+      }),
+    );
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    renderWith(queue, transport);
+    const row = within(await rowOf(/security-checklist/));
+    expect(row.queryByRole("button", { name: /^Fix: / })).toBeNull();
+    fireEvent.click(row.getByRole("button", { name: /^Open file: / }));
+    expect(transport.opened).toMatchObject([{ file: "a.md", line: 3 }]);
+    fireEvent.click(row.getByRole("button", { name: "Copy for agent" }));
+    const task = write.mock.calls[0]?.[0] ?? "";
+    expect(task.split("\n")).toEqual(
+      expect.arrayContaining(["Where: a.md:3", expect.stringMatching(/^What to do: Remove it./)]),
+    );
+    // What would reorder the text is written out.
+    expect(task).not.toContain("\u202e");
+    expect(await row.findByRole("button", { name: "Copied" })).toBeTruthy();
+    write.mockRestore();
+  });
+});
 
 describe("the preview of a fix", () => {
   it("opens with F, shows the change, writes it with Ctrl+Enter and moves on", async () => {

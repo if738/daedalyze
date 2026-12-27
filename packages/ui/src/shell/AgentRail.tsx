@@ -55,9 +55,7 @@ export function AgentRail({
 
   if (isPending) return <p className="text-xs text-muted">Loading agents…</p>;
   if (agents.length === 0) {
-    return (
-      <p className="text-xs text-muted">No agent: the harness has no instruction files yet.</p>
-    );
+    return <p className="text-xs text-muted">No agent: nothing here is loaded at session start.</p>;
   }
   const vendors = [...new Set(agents.map((a) => a.vendor))];
   return (

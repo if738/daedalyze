@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 import { useOpener, useRpc } from "../api.ts";
-import { Button, ErrorView, Segmented, SourceLink } from "../components.tsx";
+import { Button, CopyButton, ErrorView, Segmented, SourceLink } from "../components.tsx";
 import { formatLocation, plural, shortId } from "../format.ts";
 import { agentLabel, vendorLabel } from "../labels.ts";
 import { type ContextRef, useUi } from "../store.ts";
@@ -24,6 +24,7 @@ import { fixesOf, useFix } from "./fixState.ts";
 import { rescueFocus } from "./focus.ts";
 import {
   countToFix,
+  promptOf,
   type QueueOrder,
   type QueueRow,
   rowConcerns,
@@ -164,6 +165,12 @@ export function FixQueue({
             What to change, most important first. Each row names the file; the notes at the end need
             no fix.
           </p>
+          {rows.length > 0 && (
+            <p className="dz-qhow">
+              <b>Fix…</b> shows the change to the file, and you apply it. A row without it is yours
+              to edit: open the file, or copy the task for your agent.
+            </p>
+          )}
           <fieldset className="dz-qfilters min-w-0" aria-label="Filter the fix queue">
             <Chip pressed={q.scope === "all"} onClick={() => setScope("all")}>
               Whole harness {q.counts.all.toFix}
@@ -517,7 +524,9 @@ export function QueueItem({
   const inspect = useInspectRow();
   const tier = TIERS.find((t) => t.id === row.tier);
   const titleId = useId();
+  const opener = useOpener();
   const fixable = fixesOf(row).length > 0;
+  const open = !fixable && row.location ? opener(row.location) : undefined;
   const fix = () => useFix.getState().open(row);
   const wasFixed = useFix((s) => s.written === row.id);
   useEffect(() => (wasFixed ? rescueFocus : undefined), [wasFixed]);
@@ -563,14 +572,22 @@ export function QueueItem({
       <div className="dz-acts">
         {fixable && (
           <Button
-            kind="secondary"
             size="sm"
             onClick={fix}
             aria-label={`Fix: ${row.title}`}
             aria-keyshortcuts="F"
+            title="See the change first, then apply it"
           >
-            Fix
+            Fix…
           </Button>
+        )}
+        {open && (
+          <Button kind="secondary" size="sm" onClick={open} aria-label={`Open file: ${row.title}`}>
+            Open file
+          </Button>
+        )}
+        {!compact && !fixable && row.fix && (
+          <CopyButton text={promptOf(row)} what="task for your agent" label="Copy for agent" />
         )}
         {row.location && <SourceLink location={row.location} />}
         {!compact &&

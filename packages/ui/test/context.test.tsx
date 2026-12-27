@@ -468,6 +468,20 @@ describe("Context screen", () => {
       fakeTransport({ "context/list": () => ({ counter: null, contexts: [] }) }),
     );
     expect(await screen.findByText("No agent found")).toBeTruthy();
+    cleanup();
+    // A harness of the user's own is read, though no agent loads it at start.
+    const init = recorded<InitializeResult>("initialize");
+    const own = { adapter: "custom", vendors: ["team"], files: [], traces: false };
+    renderWith(
+      <ContextScreen />,
+      fakeTransport({
+        "context/list": () => ({ counter: null, contexts: [] }),
+        initialize: () => ({ ...init, vendors: [own] }),
+      }),
+    );
+    expect(await screen.findByText("Your own harness is read: team")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See it in Structure" }));
+    expect(useUi.getState().route).toBe("structure");
   });
 });
 

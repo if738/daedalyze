@@ -49,6 +49,25 @@ async function repair(code: string, file: string, value?: string) {
 }
 
 describe("fixes, applied to files", () => {
+  it("describe a harness of the user's own, which is read from then on", async () => {
+    put(".ai/agents/reviewer.md", "---\nname: reviewer\ndescription: Reviews\n---\nReview.\n");
+    const undeclared = async () =>
+      (await new HarnessService({ path: repo }).findings()).findings.find(
+        (f) => f.code === "sources/undeclared-directory",
+      );
+    const patch = (await undeclared())?.fixes?.[0]?.patch;
+    if (!patch) throw new Error("no fix");
+    const result = await previewEdit({ path: repo }, patch, localCounter());
+    if ("refused" in result) throw new Error(JSON.stringify(result.refused));
+    expect(result.preview.components.added).toMatchObject([{ kind: "agent", name: "reviewer" }]);
+    await applyEdit({ path: repo }, patch, result.preview.id);
+    expect(await undeclared()).toBeUndefined();
+    const { ir } = await loadHarness({ path: repo });
+    expect(ir.nodes.some((n) => n.vendor === "ai" && n.name === "reviewer")).toBe(true);
+    const init = await new HarnessService({ path: repo }).initialize();
+    expect(init.sourceRoots).toEqual([".ai"]);
+  });
+
   it("remove a rule of a nested CLAUDE.md that the root one has", async () => {
     put("CLAUDE.md", "# Rules\n\n- Never edit generated files.\n");
     put("api/CLAUDE.md", "# API\n\n- Never edit generated files.\n- Always validate the input.\n");

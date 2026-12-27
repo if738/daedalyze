@@ -7,12 +7,12 @@ import {
   readConfig,
   readText,
   type SourceDiagnostic,
-  walk,
 } from "@daedalyze/adapter-kit";
 import picomatch from "picomatch";
 import { type Document, isNode, parseDocument } from "yaml";
 import { type CustomSource, customSources, ENTITY_KINDS } from "./config.ts";
 import { dataOf, fieldAt, yamlData } from "./data.ts";
+import { undeclared } from "./describe.ts";
 import { readEntities } from "./entities.ts";
 import {
   type Claimed,
@@ -72,7 +72,17 @@ export async function diagnose(repo: RepoRef, layers: LayerSet): Promise<SourceD
       }
     }
   }
-  found.push(...(await undeclared(repo, sources, read)));
+  for (const { dir, holds, example } of await undeclared(repo, sources.map(rootOf), read)) {
+    const root = dir === ".";
+    const what = root ? holds.map((name) => `${name}/`).join(" and ") : `${dir}/`;
+    found.push({
+      code: "undeclared-directory",
+      message: `${what} ${root && holds.length > 1 ? "look" : "looks"} like a harness${root ? "" : ` (${holds.join(", ")})`}, but nothing describes it, so it is not analysed`,
+      recommendation: `Add an entry with \`adapter: custom\` and \`root: ${dir}\` to \`sources\` in ${CONFIG_FILE}; Fix in the UI writes it.`,
+      source: at1(example),
+      directory: dir,
+    });
+  }
   // Several entries of the config may read one broken file.
   return [...new Map(found.map((d) => [JSON.stringify(d), d])).values()];
 }
@@ -287,77 +297,3 @@ const invalid = (reason: string) => ({
   recommendation:
     "Fix the syntax; in YAML a value with a colon or a special character needs quotes.",
 });
-
-/** Directories other tools own; their adapters, if any, read them. */
-const KNOWN_DIRS = new Set([
-  ".agents",
-  ".claude",
-  ".cline",
-  ".clinerules",
-  ".codex",
-  ".continue",
-  ".cursor",
-  ".daedalyze",
-  ".gemini",
-  ".git",
-  ".github",
-  ".opencode",
-  ".roo",
-  ".vscode",
-  ".windsurf",
-]);
-const HARNESS_DIRS = new Set(["agents", "commands", "policies", "prompts", "rules", "skills"]);
-
-/** Files of tests and examples describe no harness of the repository. */
-const SAMPLES = /^(?:fixtures?|testdata|tests?|__tests__|__fixtures__|examples?|samples?)$/i;
-/** How deep a directory of its own harness is looked for: `apps/team/web/.ai`. */
-const MAX_DEPTH = 3;
-
-/**
- * Directories such as `.ai/` with agents or skills that no source reads, in the
- * root and in the packages of a monorepo. A plain `ai/` counts in the root only:
- * deeper it is more likely the code of an application.
- */
-async function undeclared(
-  repo: RepoRef,
-  sources: readonly CustomSource[],
-  read: ReadonlySet<string>,
-): Promise<SourceDiagnostic[]> {
-  /** The likely harness directory a path is in, with the part of the path below it. */
-  const place = (path: string): { dir: string; below: string[] } | undefined => {
-    const parts = path.split("/");
-    const i = parts.findIndex((name, n) => name.startsWith(".") || (n === 0 && name === "ai"));
-    return i < 0 ? undefined : { dir: parts.slice(0, i + 1).join("/"), below: parts.slice(i + 1) };
-  };
-  const enter = (path: string): boolean => {
-    const parts = path.split("/");
-    const at = place(path);
-    if (!at) return parts.length <= MAX_DEPTH && !SAMPLES.test(parts.at(-1) ?? "");
-    if (KNOWN_DIRS.has(posix.basename(at.dir))) return false;
-    return at.below[0] === undefined || HARNESS_DIRS.has(at.below[0]);
-  };
-  const found = new Map<string, string[]>();
-  const files = await walk(
-    repo.root,
-    "",
-    (path) => /\.mdc?$/i.test(path) && (place(path)?.below.length ?? 0) > 1,
-    enter,
-  );
-  for (const file of files) {
-    const dir = place(file)?.dir;
-    if (dir) found.set(dir, [...(found.get(dir) ?? []), file]);
-  }
-  return [...found].flatMap(([dir, inDir]): SourceDiagnostic[] => {
-    const inside = (path: string) => path === dir || path.startsWith(`${dir}/`);
-    if (sources.some((source) => inside(rootOf(source))) || [...read].some(inside)) return [];
-    const kinds = [...new Set(inDir.map((file) => place(file)?.below[0]))];
-    return [
-      {
-        code: "undeclared-directory",
-        message: `${dir}/ looks like a harness (${kinds.join(", ")}), but nothing describes it, so it is not analysed`,
-        recommendation: `Add an entry with \`adapter: custom\` and \`root: ${dir}\` to \`sources\` in ${CONFIG_FILE}.`,
-        source: at1(inDir[0] as string),
-      },
-    ];
-  });
-}

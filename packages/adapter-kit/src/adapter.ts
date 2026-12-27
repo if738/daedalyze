@@ -139,6 +139,8 @@ export interface SourceDiagnostic {
   vendor?: string;
   /** The node concerned, when it is known. */
   nodeId?: string;
+  /** For `undeclared-directory`: the directory as `describe` of a patch takes it. */
+  directory?: string;
 }
 
 /** What the settings of a vendor allow of the permissions that a policy forbids. */
@@ -635,6 +637,8 @@ export type EditValue = string | readonly string[];
  * - `relink` renames an entry that leads nowhere, `from`, in the list of
  *   references `field` of a component. The adapter lists such entries in
  *   `ext.unresolved` by field, and the kinds they may name in `ext.unresolvedKinds`.
+ * - `describe` adds a directory of the repository that nothing reads to the
+ *   sources of the config. The adapter works out from the files what is in it.
  * - `create` adds a component. A rule goes into an existing instruction, `in`.
  *   `copies` are files that go next to a skill, taken from another skill of the
  *   repository: `path` in the directory of the new one, `from` in the repository.
@@ -646,6 +650,7 @@ export type IRPatchOp =
   | { op: "setText"; id: string; text: string }
   | { op: "setField"; id: string; field: EditField; value: EditValue | null }
   | { op: "relink"; id: string; field: string; from: string; to: string }
+  | { op: "describe"; dir: string }
   | { op: "create"; vendor: string; kind: "rule"; in: string; text: string }
   | {
       op: "create";

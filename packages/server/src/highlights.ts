@@ -18,6 +18,8 @@ export type HighlightTarget =
   | { to: "user-layer" }
   /** The Fix queue; `codes`: what the statement is about. */
   | { to: "queue"; codes: string[] }
+  /** The fix of the first finding with this code. */
+  | { to: "fix"; code: string }
   | { to: "component"; nodeId: string }
   | { to: "context"; vendor: string; agent: string | null }
   | { to: "session"; session: SessionRef }
@@ -38,6 +40,7 @@ export interface Highlight {
     | "broken"
     | "drift"
     | "user-layer"
+    | "not-read"
     | "healthy";
   level: "error" | "warn" | "info" | "ok";
   text: string;
@@ -260,6 +263,21 @@ function userLayer(found: readonly Finding[]): Highlight | undefined {
   };
 }
 
+/** A harness of the user's own that the config does not describe: everything else says nothing about it. */
+function notRead(found: readonly Finding[]): Highlight | undefined {
+  const [first] = found;
+  if (!first) return undefined;
+  return {
+    code: "not-read",
+    level: "info",
+    text:
+      found.length === 1
+        ? upper(first.message)
+        : `${plural(found.length, "directory looks", "directories look")} like a harness, but nothing describes them. The first: ${first.message}`,
+    target: first.fixes?.length ? { to: "fix", code: first.code } : targetOf(found),
+  };
+}
+
 function drift(found: readonly Finding[]): Highlight | undefined {
   if (found.length === 0) return undefined;
   return {
@@ -272,8 +290,8 @@ function drift(found: readonly Finding[]): Highlight | undefined {
 
 /**
  * Up to `MAX_HIGHLIGHTS` statements, the most important first; never none.
- * `info` findings are left to the queue, except unused components and hooks
- * that block.
+ * `info` findings are left to the queue, except unused components, hooks
+ * that block and a harness that is not read.
  */
 export function highlights(input: HighlightInput): Highlight[] {
   const { sessions, canImport, components, rules } = input;
@@ -304,6 +322,7 @@ export function highlights(input: HighlightInput): Highlight[] {
       warnings.filter((f) => f.source !== "budget" && f.source !== "drift" && !own.has(f.code)),
     ),
     drift(warnings.filter((f) => f.source === "drift")),
+    notRead(others.filter((f) => f.code === "sources/undeclared-directory")),
     free ? unused : undefined,
     userLayer(others.filter((f) => f.code === "trace/unknown-component" && f.level === "info")),
   ];

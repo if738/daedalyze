@@ -10,7 +10,9 @@ import { useImport, useImporting, useRpc } from "../../api.ts";
 import { agentLabel, vendorLabel } from "../../labels.ts";
 import { sameAgent, useQueueRows } from "../../shell/data.ts";
 import { openQueueAt } from "../../shell/Frame.tsx";
+import { useFix } from "../../shell/fixState.ts";
 import { rescueFocus } from "../../shell/focus.ts";
+import type { QueueRow } from "../../shell/queueModel.ts";
 import { CountUserLayer } from "../../shell/UserLayer.tsx";
 import { type ContextRef, useUi } from "../../store.ts";
 import { Button, ErrorView, LevelTag, SectionHeader, Term } from "../../ui/index.ts";
@@ -57,6 +59,8 @@ function labelOf(target: HighlightTarget): string {
       return "Count personal settings";
     case "queue":
       return "Show in the fix queue";
+    case "fix":
+      return "Add it…";
     case "component":
       return "Open the component";
     case "context":
@@ -70,9 +74,16 @@ function labelOf(target: HighlightTarget): string {
   }
 }
 
-function follow(target: HighlightTarget, level: Highlight["level"]): void {
+function follow(
+  target: HighlightTarget,
+  level: Highlight["level"],
+  rows: readonly QueueRow[],
+): void {
   const ui = useUi.getState();
-  if (target.to === "queue") openQueueAt(target.codes, level);
+  if (target.to === "fix") {
+    const row = rows.find((r) => r.findings.some((f) => f.code === target.code));
+    if (row) useFix.getState().open(row);
+  } else if (target.to === "queue") openQueueAt(target.codes, level);
   else if (target.to === "component") ui.showNode(target.nodeId);
   else if (target.to === "context") ui.showContext({ vendor: target.vendor, agent: target.agent });
   else if (target.to === "session") ui.showSession(target.session);
@@ -99,9 +110,11 @@ function ImportButton({ describedBy }: { describedBy: string }) {
 function Statement({
   item,
   target,
+  rows,
   main = false,
 }: {
   item: Highlight;
+  rows: readonly QueueRow[];
   target?: HighlightTarget;
   /** Its button is the main thing to do on the screen. */
   main?: boolean;
@@ -123,7 +136,7 @@ function Statement({
             kind={main ? "primary" : "secondary"}
             size="sm"
             aria-describedby={textId}
-            onClick={() => follow(target, item.level)}
+            onClick={() => follow(target, item.level, rows)}
           >
             {labelOf(target)}
           </Button>
@@ -143,7 +156,7 @@ export function TopHighlight() {
   if (!top) return <p className="ld-note">Reading the findings and sessions…</p>;
   return (
     <ol className="ld-hl-list">
-      <Statement item={top} target={top.target} main />
+      <Statement item={top} target={top.target} rows={rows} main />
     </ol>
   );
 }
@@ -172,6 +185,7 @@ export function Highlights({ agent }: { agent?: ContextRef }) {
             <Statement
               key={item.code}
               item={item}
+              rows={rows}
               target={item.target && targetHere(item.target, agent, findings)}
             />
           ))}

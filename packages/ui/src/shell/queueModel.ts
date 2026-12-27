@@ -6,6 +6,7 @@
  * fixes); the `FixQueue` component draws it.
  */
 import type { Finding, SessionRef } from "@daedalyze/server/protocol";
+import { visible } from "@daedalyze/server/visible";
 import { formatNumber, plural } from "../format.ts";
 import { vendorLabel } from "../labels.ts";
 import type { ContextRef } from "../store.ts";
@@ -264,6 +265,25 @@ export function buildQueue(
   return sortQueue(
     [...groups].map(([key, group]) => rowOf(group, key, nameOf)),
     "tiers",
+  );
+}
+
+/**
+ * The row as a task for a coding agent, for what no fix is worked out for. Names in it come from
+ * the repository, so what would hide or reorder text is written out.
+ */
+export function promptOf(row: QueueRow): string {
+  const at = row.location && `${row.location.file}:${row.location.line ?? 1}`;
+  return visible(
+    [
+      "Fix this problem in the setup of the coding agents of this repository.",
+      "",
+      ...(at ? [`Where: ${at}`] : []),
+      `Problem: ${row.detail}`,
+      ...(row.fix ? [`What to do: ${row.fix}`] : []),
+      "",
+      "Change only what this needs, and show me the diff.",
+    ].join("\n"),
   );
 }
 

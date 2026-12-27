@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { debounce, HARNESS_GLOB, isHarnessFile } from "../src/watch.ts";
+import { debounce, HARNESS_GLOB, isHarnessFile, sourceGlob } from "../src/watch.ts";
 
 describe("isHarnessFile", () => {
   it("accepts instruction files at any depth and the harness directories", () => {
@@ -51,10 +51,22 @@ describe("isHarnessFile", () => {
       "src/.daedalyze/config.yaml",
       "src/.mcp.json",
       "../CLAUDE.md",
+      "team/agents/a.md",
       "",
     ]) {
       expect(isHarnessFile(file), file).toBe(false);
     }
+  });
+
+  it("accepts what is in the directories that the config describes", () => {
+    for (const file of ["team", "team\\agents\\a.md", "CLAUDE.md"])
+      expect(isHarnessFile(file, ["team"]), file).toBe(true);
+    for (const file of ["teams/a.md", "a/team/a.md", "team/node_modules/a.md"])
+      expect(isHarnessFile(file, ["team"]), file).toBe(false);
+    expect(sourceGlob("team")).toBe("{team,team/**}");
+    // The whole repository: only what a source can read.
+    expect(isHarnessFile("docs/a.md", [""])).toBe(true);
+    expect(isHarnessFile("src/a.ts", [""])).toBe(false);
   });
 });
 

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { sourceRoots } from "@daedalyze/adapter-custom";
 import { isBuiltin, ReadLog, readOnce, WriteError } from "@daedalyze/adapter-kit";
 import {
   bindEvents,
@@ -643,6 +644,7 @@ export class HarnessService {
       launchDir: harness.repo.launchDir ?? ".",
       layers: [...harness.layers],
       roots: harness.roots,
+      sourceRoots: sourceRoots(harness.config),
       vendors: harness.parts.map((part) => ({
         adapter: part.adapter.id,
         vendors: part.ir.vendors,
@@ -925,7 +927,7 @@ export class HarnessService {
       tokens ? { tokens, per: "session" } : undefined;
     const findings: Finding[] = [];
     /** What fixes are worked out from besides the finding itself. */
-    const basis = new Map<Finding, Pick<FixableFinding, "field">>();
+    const basis = new Map<Finding, Pick<FixableFinding, "field" | "directory">>();
     const { findings: fromLint, accepted } = await lintHarness(harness);
     for (const f of fromLint) {
       // A duplicate costs its own size again at every start it is loaded at.
@@ -948,7 +950,7 @@ export class HarnessService {
         ...(impact ? { impact } : {}),
       };
       findings.push(finding);
-      basis.set(finding, { field: f.field });
+      basis.set(finding, { field: f.field, directory: f.directory });
     }
     for (const entry of budgets) {
       const agent = agentNode(harness, entry);
