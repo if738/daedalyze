@@ -355,7 +355,7 @@ button {
   outline-offset: var(--dz-focus-offset);
 }
 /* A heading takes the focus so that a new screen is read out; it is not a control to press. */
-h1[tabindex="-1"]:focus-visible {
+:is(h1, h2)[tabindex="-1"]:focus-visible {
   outline: none;
 }
 

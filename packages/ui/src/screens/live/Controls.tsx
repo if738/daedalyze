@@ -35,7 +35,13 @@ export function LookMenu({
         Look: {now?.label} <span aria-hidden="true">▾</span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="dz-menu" align="start" sideOffset={4} collisionPadding={8}>
+        <DropdownMenu.Content
+          className="dz-menu"
+          data-solid=""
+          align="start"
+          sideOffset={4}
+          collisionPadding={8}
+        >
           <DropdownMenu.RadioGroup
             value={look}
             onValueChange={(next) => onChange(next as LookName)}
