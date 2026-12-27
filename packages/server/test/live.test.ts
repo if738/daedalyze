@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { encodeProjectDir } from "@daedalyze/adapter-claude-code";
 import { afterAll, describe, expect, it } from "vitest";
 import { ErrorCodes, HarnessService, type LiveEventsResult, serveHttp } from "../src/index.ts";
+import { waitingFirst } from "../src/live.ts";
 import { compactionLimits, compactionPoints } from "../src/service.ts";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures");
@@ -349,5 +350,13 @@ describe("compaction limits", () => {
     await t.service.importTraces({});
     expect(await t.service.liveLimits({ vendor: "claude-code" })).toEqual({ limits: [] });
     await t.service.close();
+  });
+});
+
+describe("the list of running sessions", () => {
+  it("begins with those that wait for the user, then goes from the newest", () => {
+    const at = (startedAt: string, status: "busy" | "waiting") => ({ startedAt, status });
+    const [a, b, c, d] = [at("4", "busy"), at("3", "waiting"), at("2", "busy"), at("1", "waiting")];
+    expect([a, b, c, d].sort(waitingFirst)).toEqual([b, d, a, c]);
   });
 });

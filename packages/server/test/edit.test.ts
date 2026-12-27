@@ -70,6 +70,34 @@ describe("create/plan", () => {
   });
 });
 
+describe("a token limit", () => {
+  const CONFIG = ".daedalyze/config.yaml";
+  const ask = (limit: object) => call("edit/preview", { limit }) as Promise<EditResult>;
+
+  it("goes into the config by the preview, for the main agent and for a subagent", async () => {
+    const first = await ask({ agent: null, warn: 100, fail: 200 });
+    if (!("preview" in first)) throw new Error("refused");
+    expect(first.preview.files.map((f) => f.file)).toEqual([CONFIG]);
+    await call("edit/apply", {
+      limit: { agent: null, warn: 100, fail: 200 },
+      id: first.preview.id,
+    });
+    const next = await ask({ agent: "code-reviewer", warn: 50 });
+    if (!("preview" in next)) throw new Error("refused");
+    await call("edit/apply", { limit: { agent: "code-reviewer", warn: 50 }, id: next.preview.id });
+    expect(read(CONFIG)).toContain("always_loaded_tokens: { warn: 100, fail: 200 }");
+    const { contexts } = await service.contextList();
+    const limits = contexts.map((c) => [c.vendor, c.agent, c.threshold]);
+    expect(limits).toContainEqual(["claude-code", null, { warn: 100, fail: 200 }]);
+    expect(limits).toContainEqual(["claude-code", "code-reviewer", { warn: 50 }]);
+  });
+
+  it("is refused without a number, or with the two the wrong way round", async () => {
+    for (const limit of [{ agent: null }, { agent: null, warn: 9, fail: 9 }])
+      expect(await ask(limit)).toMatchObject({ refused: [{ reason: expect.any(String) }] });
+  });
+});
+
 describe("init/plan", () => {
   const init = { blueprint: "chain", vendors: ["claude-code", "codex"] };
 
