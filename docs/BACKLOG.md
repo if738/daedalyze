@@ -78,14 +78,14 @@ Not planned: rankings of developers and costs by person. A tool that watches peo
 
 The README promises six things. Every one needs a command that does it.
 
-| Word    | What it means here                                                                 | Done                                                                                    | Open           |
-| ------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------- |
-| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                                            | Rest of canvas |
-| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `trends`, `report`, `overview` | —              |
-| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests                         | —              |
-| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine                             | —              |
-| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                                           | —              |
-| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                                         | —              |
+| Word    | What it means here                                                                 | Done                                                                                    | Open |
+| ------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---- |
+| Design  | Make a harness, or a part of it, that does not exist yet                           | `dz new`, `dz init`, `dz handoff`, Structure                                            | —    |
+| Analyze | What is loaded, what it costs, what is used                                        | `scan`, `budget`, `lint`, `policy`, `coverage`, `usage`, `trends`, `report`, `overview` | —    |
+| Evolve  | Change it, and know that it got better                                             | `optimize`, `edit`, `lint --fix`, `prove`, `run --model`, Tests                         | —    |
+| Debug   | See what happened in a session, and why                                            | Live, replay, hints, `doctor`, also against another machine                             | —    |
+| Adapt   | The same harness for another vendor                                                | `drift`, `transfer`, adapters, custom sources                                           | —    |
+| Launch  | Bring it to work: check it, start a session with it, release a change of it safely | `launch`, also as a trial; `report`, the Action                                         | —    |
 
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
@@ -958,7 +958,7 @@ blueprints of `SPEC.md` are not built.
 shows the links but changes none.
 
 **Scope.** The first part of the workflow builder of `SPEC.md`: on Structure, add an agent or a skill, say who hands work to whom, and
-take such a link away. Dragging from a palette, hooks and MCP servers as nodes and a saved layout come later.
+take such a link away. Hooks and MCP servers as nodes, a saved layout, and dragging from a palette and between nodes came after it.
 
 **Requirements**
 

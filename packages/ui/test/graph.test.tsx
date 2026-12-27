@@ -6,13 +6,15 @@ import type {
   StructureLink,
   StructureResult,
 } from "@daedalyze/server/protocol";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { linkStart, refusal } from "../src/screens/graph/connect.ts";
 import { blob, within as inside, strandText } from "../src/screens/graph/GraphCanvas.tsx";
 import {
   ancestors,
   buildTree,
   frontier,
+  type GKey,
   type GroupKey,
   initialExpansion,
   shownLinks,
@@ -20,6 +22,7 @@ import {
 import { GraphScreen } from "../src/screens/graph/index.tsx";
 import { useLayout } from "../src/screens/graph/layoutState.ts";
 import { LABEL_H, Simulation, seed } from "../src/screens/graph/sim.ts";
+import { useNew } from "../src/shell/newState.ts";
 import { useUi } from "../src/store.ts";
 import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
 
@@ -366,6 +369,133 @@ describe("places of the nodes", () => {
     expect(await screen.findByText(/1 node left out: not from a file of this/)).toBeTruthy();
     expect(button("Save layout")).toBeNull();
     expect(button("Let it float")).toBeTruthy();
+  });
+});
+
+describe("links drawn by hand", () => {
+  const vendorOf = (key: string) => key.split(":")[0] ?? "";
+  const agent = (key: string, more: object = {}) => {
+    const name = key.split(":")[2] ?? null;
+    const nodeId = name && `${vendorOf(key)}:agent:project:${name}`;
+    return {
+      ...{ key, vendor: vendorOf(key), agent: name, total: 1, unknown: 0 },
+      ...(nodeId ? { nodeId, file: `${name}.md` } : {}),
+      ...more,
+    };
+  };
+  const item = (nodeId: string) => {
+    const [vendor = "", kind = "", layer = "", name = ""] = nodeId.split(":");
+    return { nodeId, vendor, kind, layer, name, load: "on-invoke", file: `${name}.md`, tokens: 1 };
+  };
+  const tree = treeOf({
+    vendors: ["claude-code", "codex"],
+    agents: [
+      agent("claude-code:main"),
+      agent("claude-code:agent:planner"),
+      agent("claude-code:agent:builder"),
+      agent("claude-code:agent:Explore", { nodeId: undefined, file: undefined }),
+      agent("codex:agent:planner"),
+    ],
+    items: [
+      item("claude-code:skill:project:ship"),
+      item("claude-code:skill:user:mine"),
+      item("claude-code:hook:project:check"),
+    ],
+    links: [
+      {
+        type: "asks",
+        from: { node: "claude-code:skill:project:ship" },
+        to: { agent: "claude-code:agent:planner" },
+        asked: {
+          ...{ file: "ship.md", line: 5, quote: "1. Start the agent `planner`: plan." },
+          ...{ step: { number: 1, task: "plan" }, can: "yes", reason: "it may" },
+        },
+      },
+    ],
+    sessions: {},
+  } as unknown as StructureResult);
+  const SHIP = "n:claude-code:skill:project:ship";
+  const PLANNER = "a:claude-code:agent:planner";
+  const BUILDER = "a:claude-code:agent:builder";
+
+  it("goes to an agent of the same vendor, and is a new step or the one that is there", () => {
+    const from = { id: "claude-code:skill:project:ship", kind: "skill", name: "ship" };
+    expect(linkStart(tree, SHIP, BUILDER)).toEqual({ from, to: "builder" });
+    expect(linkStart(tree, SHIP, PLANNER)).toEqual({
+      from,
+      step: { to: "planner", number: 1, task: "plan" },
+    });
+    expect(linkStart(tree, PLANNER, BUILDER)?.from.kind).toBe("agent");
+  });
+
+  it("says why nothing else can take it", () => {
+    const why = (from: string, to: string) => {
+      expect(linkStart(tree, from as never, to as never)).toBeUndefined();
+      return refusal(tree, from as never, to as never);
+    };
+    expect(why(SHIP, "n:claude-code:hook:project:check")).toMatch(/Only an agent/);
+    expect(why(SHIP, "a:claude-code:main")).toMatch(/main agent starts/);
+    expect(why(SHIP, "a:claude-code:agent:Explore")).toMatch(/no file here/);
+    expect(why(SHIP, "a:codex:agent:planner")).toBe("Claude Code cannot start an agent of Codex");
+    expect(why(SHIP, "g:claude-code/agent")).toMatch(/Open the group/);
+    expect(why(PLANNER, PLANNER)).toMatch(/to itself/);
+    expect(why("n:claude-code:skill:user:mine", PLANNER)).toMatch(/not in this repository/);
+  });
+});
+
+describe("the buttons as a palette", () => {
+  const ground = (under?: GKey) =>
+    act(() =>
+      useLayout.setState({ groundAt: ({ x, y }) => (x > 100 ? { x, y, under } : undefined) }),
+    );
+  const show = async () => {
+    const creates = [{ vendor: "claude-code", kinds: ["hook"], here: true }];
+    const transport = fakeTransport({
+      "structure/get": data,
+      initialize: () => ({ creates }),
+    });
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />, transport);
+    await screen.findByRole("navigation", { name: "Outline" });
+    await waitFor(() =>
+      expect(transport.requests.some((r) => r.method === "initialize")).toBe(true),
+    );
+    return screen.getByRole("button", { name: "Add hook" });
+  };
+  afterEach(() => useNew.setState({ start: undefined }));
+  const drag = (button: HTMLElement, x: number) => {
+    fireEvent.pointerDown(button, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(button, { clientX: x, clientY: 50 });
+  };
+  const drop = (button: HTMLElement, x: number) => {
+    fireEvent.pointerUp(button, { clientX: x, clientY: 50 });
+    fireEvent.click(button);
+  };
+
+  it("creates for the vendor it is dropped on", async () => {
+    const button = await show();
+    ground("g:claude-code");
+    drag(button, 200);
+    expect(screen.getByText("Add hook for Claude Code")).toBeTruthy();
+    drop(button, 200);
+    expect(useNew.getState().start).toMatchObject({ kind: "hook", vendors: ["claude-code"] });
+    expect(screen.queryByText("Add hook for Claude Code")).toBeNull();
+  });
+
+  it("does nothing beside the graph or after Escape, and a click still works", async () => {
+    const button = await show();
+    ground();
+    drag(button, 50);
+    expect(screen.getByText("Drop it on the graph")).toBeTruthy();
+    drop(button, 50);
+    expect(useNew.getState().start).toBeUndefined();
+    drag(button, 200);
+    fireEvent.keyDown(window, { key: "Escape" });
+    drop(button, 200);
+    expect(useNew.getState().start).toBeUndefined();
+    fireEvent.click(button);
+    expect(useNew.getState().start).toMatchObject({ kind: "hook" });
+    expect(useNew.getState().start?.vendors).toBeUndefined();
   });
 });
 

@@ -92,7 +92,7 @@ function HandOffBody({
   const close = useHandOff((s) => s.close);
   const { vendors: all, agents, steps } = around(useRpc("structure/get").data, start);
   const [picked, setPicked] = useState<readonly string[]>();
-  const [chosen, setChosen] = useState(step?.to);
+  const [chosen, setChosen] = useState(step?.to ?? start.to);
   const [task, setTask] = useState(step?.task ?? "");
   const [place, setPlace] = useState(step ? STAYS : LAST);
   const handed = steps.map((s) => s.name);

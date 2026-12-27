@@ -41,6 +41,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   hook or a server say whether the vendor runs it by itself or the model decides.
 - A node of the Structure graph stays where you put it, by mouse or with buttons in its details. **Save layout** writes the places into
   `.daedalyze/layout.json`, so that a team sees one picture; the harness is not affected.
+- Structure works by dragging too: a button dropped on a vendor creates there, and the arrow of a skill or an agent, dragged to an agent, hands
+  work on. The usual preview comes before anything is written, and a link that cannot be says why.
 
 ## 0.4.1 (2026-12-26)
 

@@ -20,6 +20,8 @@ interface LayoutState {
   local: GraphLayout;
   /** Where the canvas shows a node now, for moving one that nobody has put anywhere. */
   whereIs?: (key: GKey) => Place | undefined;
+  /** The place in the graph under a point of the window, and the node or open group there. */
+  groundAt?: (at: Place) => (Place & { under?: GKey }) | undefined;
   move(key: GKey, to: Place): void;
   release(keys: readonly string[], saved: GraphLayout | undefined): void;
   written(nodes: Moves, result: LayoutSaved): void;

@@ -3,6 +3,8 @@ import { create } from "zustand";
 /** Who hands work on, and the step that is changed or taken away. */
 export interface HandOffStart {
   from: { id: string; kind: string; name: string };
+  /** The agent chosen at first, for a new step. Default: the first without one. */
+  to?: string;
   /** Absent for a new one. */
   step?: { to: string; number: number; task?: string };
   remove?: true;

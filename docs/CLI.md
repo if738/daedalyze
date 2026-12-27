@@ -556,7 +556,9 @@ Reload reads the files at any time.
   plugins and file references. Orange links were used in the sessions, blue ones are set by the
   config, dashed grey ones are only possible. A node stays where you drag it, or move it with the
   arrow buttons in its details; **Save layout** keeps the places in `.daedalyze/layout.json` for
-  everyone who works in the repository.
+  everyone who works in the repository. Drag **Add agent**, **Add skill**, **Add hook** or **Add MCP
+  server** onto a vendor to create it there, and the arrow of a skill or agent to another agent to
+  hand work on. Each shows the change of the files first.
 - **Usage map**: agents, components in the same groups, sessions. Wires and rows are coloured from
   blue to red by the tokens they put into contexts, or by uses. Dashed wires are dead weight.
 - **Sessions**: the imported sessions, and a page for each one.

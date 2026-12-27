@@ -1471,6 +1471,9 @@ Who hands work to whom: the first part of the workflow builder. No vendor has a 
 
 - The canvas is an editable view of the IR: nodes are agents, skills, commands, hooks and MCP servers; edges are delegation, tool access and triggers.
 - Dragging a node from the palette or the library creates a component; connecting nodes changes entity fields (an agent's tool list, the right to delegate).
+  - The palette is the buttons **Add agent**, **Add skill**, **Add hook** and **Add MCP server**. Dropped on the graph, a button opens the form of `dz new`: for the vendor whose area or node is under it, and the new component stands where it was dropped.
+  - A link is drawn from the arrow at the rim of a skill, command or agent of the repository to an agent, and opens the dialog of **Hand work to…** with that agent, or with the step that is there already. While it is drawn, only the nodes that can take it stay lit; at any other the reason is shown: another vendor, no file here, not an agent.
+  - Both end in the usual preview, and nothing is written before it. The keyboard has the same in the buttons and the details. Links to a hook or an MCP server are not drawn: what an agent may use there is set in its own fields.
 - The result is harness files. The order of steps is carried out by the model from the text of the instructions; only hooks work deterministically. The UI shows this difference by edge type.
 - The canvas layout is stored in `.daedalyze/layout.json` and does not affect the harness.
   - Only nodes that somebody moved are in it, a line for each, sorted by key: moving a node changes one line. The force layout places the others around them.

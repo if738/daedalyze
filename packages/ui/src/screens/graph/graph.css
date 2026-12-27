@@ -376,3 +376,26 @@ span.dz-gotoggle {
   font-size: 12px;
   color: var(--dz-muted);
 }
+
+/* What a button dragged onto the graph would add. */
+.dz-gghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius);
+  background: var(--dz-raised);
+  box-shadow: var(--dz-shadow-pop);
+  font-size: 12px;
+  color: var(--dz-muted);
+  pointer-events: none;
+}
+.dz-gghost[data-over] {
+  border-color: var(--dz-accent);
+  color: var(--dz-fg);
+}

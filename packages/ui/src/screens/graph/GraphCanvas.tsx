@@ -2,7 +2,8 @@
  * The graph on a canvas, in the Obsidian look: round nodes with the icon of
  * their kind, a force layout, zoom with the wheel, pan by dragging the
  * background, drag a node to move it: it stays there, and the rest of the
- * layout works around it. The colour and the stroke of a link
+ * layout works around it. The arrow at the rim of a node that can hand work
+ * on is dragged to an agent. The colour and the stroke of a link
  * tell how certain it is: used in the sessions, set by the config, or only
  * possible. Hover lights a node with its links and dims the rest; over a
  * link a tip says what it is. A click selects; a double click opens a group
@@ -73,6 +74,10 @@ interface Props {
   /** Nodes that somebody put somewhere: the layout works around them. */
   places: ReadonlyMap<string, Point>;
   onMove: (key: GKey, to: Point) => void;
+  /** Whether a link can be drawn from a node, and why one to another node cannot. */
+  linksFrom: (key: GKey) => boolean;
+  refuses: (from: GKey, to: GKey) => string | undefined;
+  onConnect: (from: GKey, to: GKey) => void;
   /** Changes when the view should fit everything again. */
   fit: number;
   /**
@@ -81,6 +86,9 @@ interface Props {
    */
   source?: unknown;
 }
+
+/** The radius of the arrow that a link is drawn from, in pixels of the screen. */
+const HANDLE = 8;
 
 export function GraphCanvas(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -101,6 +109,8 @@ export function GraphCanvas(props: Props) {
     drag: undefined as
       | { kind: "node"; key: string; moved: number }
       | { kind: "pan"; x: number; y: number; moved: number }
+      /** A new link: its loose end, the node there, and the nodes that would take it. */
+      | { kind: "link"; key: GKey; x: number; y: number; to?: GKey; takes: Set<GKey> }
       | undefined,
     colors: undefined as Colors | undefined,
     frame: 0,
@@ -243,6 +253,13 @@ export function GraphCanvas(props: Props) {
         const n = s.sim.get(key);
         return n && { x: n.x, y: n.y };
       },
+      groundAt: ({ x, y }) => {
+        const r = cv.getBoundingClientRect();
+        if (x < r.left || x > r.right || y < r.top || y > r.bottom) return undefined;
+        const at = toWorld({ clientX: x, clientY: y });
+        const under = hit(at.x, at.y) ?? haloAt(at.x, at.y);
+        return { x: at.x, y: at.y, ...(under ? { under } : {}) };
+      },
     });
     const measure = () => {
       const w = Math.max(el.clientWidth, 200);
@@ -285,7 +302,7 @@ export function GraphCanvas(props: Props) {
       mo?.disconnect();
       cancelAnimationFrame(s.frame);
       s.frame = 0;
-      useLayout.setState({ whereIs: undefined });
+      useLayout.setState({ whereIs: undefined, groundAt: undefined });
     };
   }, []);
 
@@ -312,12 +329,15 @@ export function GraphCanvas(props: Props) {
     } else s.follow = false;
     for (const n of s.sim.nodes) s.positions.set(n.key, { x: n.x, y: n.y });
     // The rest dims and comes back softly.
-    const focus = s.hover ?? s.props.selected;
+    const pulled = s.drag?.kind === "link" ? s.drag : undefined;
+    const focus = pulled?.key ?? s.hover ?? s.props.selected;
     // An open group in focus stands for what is shown of it.
     const heart = focus
       ? new Set(s.props.halos.find((hl) => hl.key === focus)?.members ?? [focus])
       : undefined;
-    if (heart) s.lit = neighbours(s.props.links, heart);
+    // While a link is drawn, whoever would take it.
+    if (pulled) s.lit = new Set([pulled.key, ...pulled.takes]);
+    else if (heart) s.lit = neighbours(s.props.links, heart);
     const to = focus ? 1 : 0;
     s.dim = calm() || Math.abs(to - s.dim) < 0.02 ? to : s.dim + (to - s.dim) * 0.22;
     if (s.dim === 0) s.lit = undefined;
@@ -550,10 +570,76 @@ export function GraphCanvas(props: Props) {
       label(ctx, area.label, x, at, c.bg, px);
     }
     ctx.globalAlpha = 1;
+    drawHandles(ctx, c, px);
     return flowing;
   }
 
+  /** The arrows that links are drawn from, and the link that is being drawn. */
+  function drawHandles(ctx: CanvasRenderingContext2D, c: Colors, px: number) {
+    const s = state.current;
+    const { drag } = s;
+    if (drag?.kind === "link") {
+      const from = s.sim.get(drag.key);
+      if (!from) return;
+      const to = drag.to && s.sim.get(drag.to);
+      const takes = !!drag.to && drag.takes.has(drag.to);
+      const color = drag.to && !takes ? c.muted : c.link.asked;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2 * px;
+      // Long dashes, like every link that a text asks for.
+      ctx.setLineDash([11 * px, 4 * px]);
+      const angle = Math.atan2(drag.y - from.y, drag.x - from.x);
+      ctx.beginPath();
+      ctx.moveTo(from.x + Math.cos(angle) * from.r, from.y + Math.sin(angle) * from.r);
+      ctx.lineTo(drag.x, drag.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(drag.x, drag.y, 4 * px, 0, Math.PI * 2);
+      ctx.fill();
+      if (to && takes) {
+        ctx.beginPath();
+        ctx.arc(to.x, to.y, to.r + 6 * px, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      return;
+    }
+    if (drag) return;
+    for (const { x, y } of handlesOf()) {
+      ctx.beginPath();
+      ctx.arc(x, y, HANDLE * px, 0, Math.PI * 2);
+      ctx.fillStyle = c.link.asked;
+      ctx.fill();
+      ctx.strokeStyle = c.bg;
+      ctx.lineWidth = 1.8 * px;
+      const a = 3.5 * px;
+      ctx.beginPath();
+      ctx.moveTo(x - a, y);
+      ctx.lineTo(x + a, y);
+      ctx.moveTo(x + a * 0.1, y - a * 0.9);
+      ctx.lineTo(x + a, y);
+      ctx.lineTo(x + a * 0.1, y + a * 0.9);
+      ctx.stroke();
+    }
+  }
+
   // ---------- pointer ----------
+
+  /** The arrow stands at the upper right of the node under the pointer and of the selected one. */
+  function handlesOf(): { key: GKey; x: number; y: number }[] {
+    const s = state.current;
+    return [...new Set([s.hover, s.props.selected])].flatMap((key) => {
+      const n = key && s.sim.get(key);
+      if (!n || !s.props.linksFrom(key)) return [];
+      const d = (n.r + (HANDLE + 5) / s.view.k) * Math.SQRT1_2;
+      return [{ key, x: n.x + d, y: n.y - d }];
+    });
+  }
+  const handleAt = (wx: number, wy: number): GKey | undefined => {
+    const { k } = state.current.view;
+    return handlesOf().find((h) => Math.hypot(h.x - wx, h.y - wy) * k <= HANDLE + 3)?.key;
+  };
 
   const toWorld = (ev: { clientX: number; clientY: number }) => {
     const s = state.current;
@@ -607,12 +693,25 @@ export function GraphCanvas(props: Props) {
     if (!el) return;
     el.hidden = !st;
     if (!st) return;
+    const { from, to } = st.link;
+    fillTip(el, from, to, strandText(st.relation, st.strand), st.relation, sx, sy);
+  };
+  const fillTip = (
+    el: HTMLDivElement,
+    from: GKey,
+    to: GKey,
+    text: string,
+    relation: Relation,
+    sx: number,
+    sy: number,
+  ) => {
     const s = state.current;
     const name = (key: GKey) => s.props.nodes.find((n) => n.key === key)?.label ?? "";
     const [ends, what] = el.children;
-    if (ends) ends.textContent = `${name(st.link.from)} → ${name(st.link.to)}`;
-    if (what) what.textContent = strandText(st.relation, st.strand);
-    el.dataset.relation = st.relation;
+    el.hidden = false;
+    if (ends) ends.textContent = `${name(from)} → ${name(to)}`;
+    if (what) what.textContent = text;
+    el.dataset.relation = relation;
     const left = Math.min(sx + 14, s.size.w - el.offsetWidth - 8);
     const top = sy + 16 + el.offsetHeight > s.size.h ? sy - el.offsetHeight - 10 : sy + 16;
     el.style.transform = `translate(${Math.max(left, 8)}px, ${top}px)`;
@@ -626,10 +725,16 @@ export function GraphCanvas(props: Props) {
           const s = state.current;
           const at = toWorld(e);
           const key = hit(at.x, at.y);
+          const handle = handleAt(at.x, at.y);
           (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
           s.link = undefined;
           showTip(undefined);
-          if (key) {
+          if (handle) {
+            const takes = s.props.nodes
+              .map((n) => n.key)
+              .filter((to) => s.props.refuses(handle, to) === undefined);
+            s.drag = { kind: "link", key: handle, x: at.x, y: at.y, takes: new Set(takes) };
+          } else if (key) {
             const n = s.sim.get(key);
             if (n) n.fixed = true;
             s.drag = { kind: "node", key, moved: 0 };
@@ -650,6 +755,26 @@ export function GraphCanvas(props: Props) {
             wake();
             return;
           }
+          if (s.drag?.kind === "link") {
+            const { key: from, takes } = s.drag;
+            const over = hit(at.x, at.y);
+            const to = over === from ? undefined : over;
+            s.drag = { kind: "link", key: from, x: at.x, y: at.y, takes, ...(to ? { to } : {}) };
+            const el = tip.current;
+            if (el && to)
+              fillTip(
+                el,
+                from,
+                to,
+                s.props.refuses(from, to) ?? "Hand work on: shows the change first",
+                "asked",
+                at.sx,
+                at.sy,
+              );
+            else showTip(undefined);
+            wake();
+            return;
+          }
           if (s.drag?.kind === "pan") {
             s.view.x += e.clientX - s.drag.x;
             s.view.y += e.clientY - s.drag.y;
@@ -663,10 +788,12 @@ export function GraphCanvas(props: Props) {
             wake();
             return;
           }
-          const key = hit(at.x, at.y);
+          const handle = handleAt(at.x, at.y);
+          const key = handle ?? hit(at.x, at.y);
+          if (canvas.current)
+            canvas.current.style.cursor = handle ? "crosshair" : key ? "pointer" : "grab";
           if (key !== s.hover) {
             s.hover = key;
-            if (canvas.current) canvas.current.style.cursor = key ? "pointer" : "grab";
             wake();
           }
           const st = key ? undefined : strandAt(at.x, at.y);
@@ -690,7 +817,18 @@ export function GraphCanvas(props: Props) {
               if (n) n.fixed = s.props.places.has(drag.key);
               s.props.onSelect(drag.key as GKey);
             }
+          } else if (drag?.kind === "link") {
+            showTip(undefined);
+            if (drag.to) s.props.onConnect(drag.key, drag.to);
           } else if (drag?.kind === "pan" && drag.moved <= 3) s.props.onSelect(undefined);
+          wake();
+        }}
+        onPointerCancel={() => {
+          const s = state.current;
+          const n = s.drag?.kind === "node" ? s.sim.get(s.drag.key) : undefined;
+          if (n) n.fixed = s.props.places.has(n.key);
+          s.drag = undefined;
+          showTip(undefined);
           wake();
         }}
         onPointerLeave={() => {
