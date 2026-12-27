@@ -285,7 +285,9 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
     });
     const secrets = resolveSecrets(invocation.secrets, hostEnv);
     if (Object.keys(secrets).length === 0)
-      throw new Error(`no credentials: set one of ${cli.credentials.join(", ")}`);
+      throw new Error(
+        `no credentials for this run: set ${[...new Set(Object.values(invocation.secrets).flat())].join(" or ")}`,
+      );
 
     const id = safeId(request.runId);
     const network = `dz-net-${id}`;
