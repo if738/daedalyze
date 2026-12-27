@@ -125,7 +125,7 @@ const load = (path = repo) => loadHarness({ path });
 describe("the places of a harness", () => {
   it("are globs git understands, and cover what the adapter reads", () => {
     const withLogs = ADAPTERS.filter((a) => a.importTrace);
-    expect(withLogs.map((a) => a.id)).toEqual(["claude-code", "codex", "copilot-cli"]);
+    expect(withLogs.map((a) => a.id)).toEqual(["claude-code", "codex", "copilot-cli", "opencode"]);
     for (const { harnessFiles } of withLogs) {
       const { upward = [], anywhere = [] } = harnessFiles ?? {};
       expect(upward.length).toBeGreaterThan(0);

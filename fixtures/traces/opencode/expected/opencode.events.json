@@ -1,0 +1,1549 @@
+{
+  "opencode-v1.db": [
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.601Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.start",
+      "from": "log",
+      "cwd": "/home/u/code/shop",
+      "vendorVersion": "1.19.6",
+      "model": "m"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.631Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "prompt.submitted",
+      "bytes": 18
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.889Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.889Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b9938e35001wfMkToxag59vSu",
+      "tool": "read",
+      "inputDigest": "sha256:a8b7814aa716265c2d7f47679091625c1b5a835cbdcbf28fd89199fd8e306fb5",
+      "paths": [
+        "/home/u/code/shop/src/a.ts"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.896Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "instruction.loaded",
+      "reason": "lazy-path",
+      "file": "/home/u/code/shop/src/AGENTS.md"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.896Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b9938e35001wfMkToxag59vSu",
+      "tool": "read",
+      "status": "ok",
+      "resultBytes": 244,
+      "durationMs": 7
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.107Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.107Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b9938f11001mV4aDuf6T85xgC",
+      "tool": "skill",
+      "inputDigest": "sha256:830343dffdcffc3ec6e3827340b9faddb4153d4ba7f3af071d7cc68f6ca47982"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.107Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "skill.invoked",
+      "skill": "ship",
+      "by": "model",
+      "callId": "prt_2b9938f11001mV4aDuf6T85xgC"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.132Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b9938f11001mV4aDuf6T85xgC",
+      "tool": "skill",
+      "status": "ok",
+      "resultBytes": 299,
+      "durationMs": 25
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.304Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.304Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b9938fd4001dPEr0VVCn3Erte",
+      "tool": "task",
+      "inputDigest": "sha256:94b7f1cfa0f1befe8b14c4e775e87a9b3a6cad15e7ce2b15df5f1de2fda90d3e"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.304Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "agent.spawned",
+      "agent": "reviewer",
+      "agentId": "ses_d466c7029ffefONNvz9RDQM5kk",
+      "callId": "prt_2b9938fd4001dPEr0VVCn3Erte"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.390Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c7029ffefONNvz9RDQM5kk"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.390Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c7029ffefONNvz9RDQM5kk"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b993902d001wN9BQ3v3nb3Mus",
+      "tool": "read",
+      "inputDigest": "sha256:a8b7814aa716265c2d7f47679091625c1b5a835cbdcbf28fd89199fd8e306fb5",
+      "paths": [
+        "/home/u/code/shop/src/a.ts"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.393Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c7029ffefONNvz9RDQM5kk"
+      ],
+      "type": "instruction.loaded",
+      "reason": "lazy-path",
+      "file": "/home/u/code/shop/src/AGENTS.md"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.393Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c7029ffefONNvz9RDQM5kk"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b993902d001wN9BQ3v3nb3Mus",
+      "tool": "read",
+      "status": "ok",
+      "resultBytes": 244,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.638Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c7029ffefONNvz9RDQM5kk"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.693Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b9938fd4001dPEr0VVCn3Erte",
+      "tool": "task",
+      "status": "ok",
+      "resultBytes": 112,
+      "durationMs": 389
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.693Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "agent.returned",
+      "agent": "reviewer",
+      "agentId": "ses_d466c7029ffefONNvz9RDQM5kk",
+      "callId": "prt_2b9938fd4001dPEr0VVCn3Erte",
+      "durationMs": 389
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.883Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.883Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b9939219001h2eYkjfILNXX4h",
+      "tool": "beta_toolb",
+      "inputDigest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.883Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "mcp.call",
+      "server": "beta",
+      "tool": "toolb",
+      "callId": "prt_2b9939219001h2eYkjfILNXX4h"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.885Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b9939219001h2eYkjfILNXX4h",
+      "tool": "beta_toolb",
+      "status": "ok",
+      "resultBytes": 14,
+      "durationMs": 2
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.118Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.118Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b9939304001IdD3dwRvGa31y9",
+      "tool": "bash",
+      "inputDigest": "sha256:c50056ae2c52ae57076af63910b5078a3030f12286f5a67ef5deb1bbf4ed2652"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.279Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b9939304001IdD3dwRvGa31y9",
+      "tool": "bash",
+      "status": "error",
+      "resultBytes": 11,
+      "durationMs": 161
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.445Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.445Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b993944a001Qu5sPmYuQquSsZ",
+      "tool": "bash",
+      "inputDigest": "sha256:fa7d6bdde28df7c74cd02843d3b48dcaacb1881059d02910c0902c4fe5e42f08"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.446Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b993944a001Qu5sPmYuQquSsZ",
+      "tool": "bash",
+      "status": "denied",
+      "resultBytes": 229,
+      "durationMs": 1
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.630Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.630Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b9939504001RRKiws2z0exFxM",
+      "tool": "write",
+      "inputDigest": "sha256:94727ca50ebdb533c82323b59ae35c4ca74572ba21c4f86f9cb798a740ff842a",
+      "paths": [
+        "/home/u/code/shop/new.txt"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.633Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b9939504001RRKiws2z0exFxM",
+      "tool": "write",
+      "status": "ok",
+      "resultBytes": 24,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.882Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.882Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b9939601001abFqKg89ujnT7G",
+      "tool": "read",
+      "inputDigest": "sha256:a72ccc54ba0cf9e144cb42008a1ba4604cfa35e464091098482da243a270d7c5",
+      "paths": [
+        "/home/u/code/shop/missing.txt"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.890Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b9939601001abFqKg89ujnT7G",
+      "tool": "read",
+      "status": "error",
+      "resultBytes": 45,
+      "durationMs": 8
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:27.251Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:27.986Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "prompt.submitted",
+      "bytes": 18
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:28.896Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 195960,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:28.896Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "prt_2b9939ddc001Y4pKo256zf40tQ",
+      "tool": "read",
+      "inputDigest": "sha256:74f12c96f5252b842356cbf0bdc494a5ca12a79331a1eb8a0eebc3755fc8c6af",
+      "paths": [
+        "/home/u/code/shop/new.txt"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:28.902Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "prt_2b9939ddc001Y4pKo256zf40tQ",
+      "tool": "read",
+      "status": "ok",
+      "resultBytes": 124,
+      "durationMs": 6
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:29.167Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:29.219Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "context.compacted",
+      "tokensBefore": 196010,
+      "trigger": "auto"
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:29.358Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c76ceffeNwE8tP0jyqAiH3",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:29.358Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.end"
+    }
+  ],
+  "opencode-v2.db": [
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.143Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.start",
+      "from": "log",
+      "cwd": "/home/u/code/shop",
+      "vendorVersion": "2.6.7",
+      "model": "m"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.560Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "prompt.submitted",
+      "bytes": 16
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.690Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 119
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.690Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b99389130015H4jQqq0Sb7L46/0",
+      "tool": "read",
+      "inputDigest": "sha256:0020225c39ebe3be1adef0d4e4f4c2cd190d17d7aed54cf6ff403621008a6456",
+      "paths": [
+        "/home/u/code/shop/src/a.ts"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.696Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "instruction.loaded",
+      "reason": "lazy-path",
+      "file": "/home/u/code/shop/src/AGENTS.md"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.697Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b99389130015H4jQqq0Sb7L46/0",
+      "tool": "read",
+      "status": "ok",
+      "resultBytes": 77,
+      "durationMs": 7
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.756Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 27
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.756Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b99389b0001oQKpPhuB6icS10/0",
+      "tool": "skill",
+      "inputDigest": "sha256:7deb5f1511bbf2c48862ff10841bddff43a9be43b332ed1de622d0fbc181891c"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.756Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "skill.invoked",
+      "skill": "ship",
+      "by": "model",
+      "callId": "msg_2b99389b0001oQKpPhuB6icS10/0"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.759Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b99389b0001oQKpPhuB6icS10/0",
+      "tool": "skill",
+      "status": "ok",
+      "resultBytes": 298,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.813Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 27
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.813Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b99389ea001igpzoZiDSg9YA9/0",
+      "tool": "subagent",
+      "inputDigest": "sha256:73e0583a0de7421be6192cc4e700d51eccb70226e9724fd75baddca9d6ee9d93"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.817Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "agent.spawned",
+      "agent": "reviewer",
+      "agentId": "ses_d466c75f8ffe2AWXCmmq9Bjgp4",
+      "callId": "msg_2b99389ea001igpzoZiDSg9YA9/0"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.821Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b99389ea001igpzoZiDSg9YA9/0",
+      "tool": "subagent",
+      "status": "ok",
+      "resultBytes": 502,
+      "durationMs": 8
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.899Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c75f8ffe2AWXCmmq9Bjgp4"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 60
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.899Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c75f8ffe2AWXCmmq9Bjgp4"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b9938a1d001xhlSxrxUN8WAwZ/0",
+      "tool": "read",
+      "inputDigest": "sha256:0020225c39ebe3be1adef0d4e4f4c2cd190d17d7aed54cf6ff403621008a6456",
+      "paths": [
+        "/home/u/code/shop/src/a.ts"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.906Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c75f8ffe2AWXCmmq9Bjgp4"
+      ],
+      "type": "instruction.loaded",
+      "reason": "lazy-path",
+      "file": "/home/u/code/shop/src/AGENTS.md"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.907Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c75f8ffe2AWXCmmq9Bjgp4"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b9938a1d001xhlSxrxUN8WAwZ/0",
+      "tool": "read",
+      "status": "ok",
+      "resultBytes": 77,
+      "durationMs": 8
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.925Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 54
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.925Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b9938a3c001VDerfoutgazZtk/0",
+      "tool": "beta_toolb",
+      "inputDigest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.925Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "mcp.call",
+      "server": "beta",
+      "tool": "toolb",
+      "callId": "msg_2b9938a3c001VDerfoutgazZtk/0"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:23.928Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b9938a3c001VDerfoutgazZtk/0",
+      "tool": "beta_toolb",
+      "status": "ok",
+      "resultBytes": 14,
+      "durationMs": 3
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.009Z",
+      "turn": 1,
+      "agentPath": [
+        "main",
+        "reviewer#ses_d466c75f8ffe2AWXCmmq9Bjgp4"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 53
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.033Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 50
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.033Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b9938aae001VyDwYHkHep15V7/0",
+      "tool": "execute",
+      "inputDigest": "sha256:3a293de7a83cef77447f1e9bea925d398d4eb7c49c7c6726bef62924f61d3d08"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.033Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "mcp.call",
+      "server": "alpha",
+      "tool": "toola",
+      "callId": "msg_2b9938aae001VyDwYHkHep15V7/0"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.044Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b9938aae001VyDwYHkHep15V7/0",
+      "tool": "execute",
+      "status": "ok",
+      "resultBytes": 14,
+      "durationMs": 11
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.095Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "agent.returned",
+      "agent": "reviewer",
+      "agentId": "ses_d466c75f8ffe2AWXCmmq9Bjgp4",
+      "durationMs": 278
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.124Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 25
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.124Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b9938b22001ORfwbeax2pajDq/0",
+      "tool": "shell",
+      "inputDigest": "sha256:c50056ae2c52ae57076af63910b5078a3030f12286f5a67ef5deb1bbf4ed2652"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.579Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b9938b22001ORfwbeax2pajDq/0",
+      "tool": "shell",
+      "status": "error",
+      "resultBytes": 24,
+      "durationMs": 455
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.639Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 28
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.639Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b9938d22001Rxc3RaORj72CHB/0",
+      "tool": "shell",
+      "inputDigest": "sha256:fa7d6bdde28df7c74cd02843d3b48dcaacb1881059d02910c0902c4fe5e42f08"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.641Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b9938d22001Rxc3RaORj72CHB/0",
+      "tool": "shell",
+      "status": "denied",
+      "resultBytes": 24,
+      "durationMs": 2
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.693Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 24
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.693Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b9938d5b001nJASGDoA11nsUa/0",
+      "tool": "write",
+      "inputDigest": "sha256:4fac92d5f1fc470bd18459f52d8dee3dcecddd673a45a307a28e61d0fc568d1b",
+      "paths": [
+        "/home/u/code/shop/new.txt"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.697Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b9938d5b001nJASGDoA11nsUa/0",
+      "tool": "write",
+      "status": "ok",
+      "resultBytes": 34,
+      "durationMs": 4
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.852Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 31
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.852Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b9938df4001PYU8zKbUfz7sZm/0",
+      "tool": "read",
+      "inputDigest": "sha256:b06ec84ce083df9a1c303926f4e49eba55c939231a36e379c3e1f696c18f62a2",
+      "paths": [
+        "/home/u/code/shop/missing.txt"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.856Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b9938df4001PYU8zKbUfz7sZm/0",
+      "tool": "read",
+      "status": "error",
+      "resultBytes": 45,
+      "durationMs": 4
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:24.913Z",
+      "turn": 1,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 26
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:25.964Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "prompt.submitted",
+      "bytes": 16
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.044Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 195960,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 72
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.044Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.call",
+      "callId": "msg_2b9939272001aibcxa9FjTwped/0",
+      "tool": "read",
+      "inputDigest": "sha256:501b101274dfa470da1dcf9521030e007be7efb509c25d4c5b8cd2ca0585c22a",
+      "paths": [
+        "/home/u/code/shop/new.txt"
+      ]
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.049Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "tool.result",
+      "callId": "msg_2b9939272001aibcxa9FjTwped/0",
+      "tool": "read",
+      "status": "ok",
+      "resultBytes": 62,
+      "durationMs": 5
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.078Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.078Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "context.compacted",
+      "tokensBefore": 196010,
+      "trigger": "auto"
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.118Z",
+      "turn": 2,
+      "agentPath": [
+        "main"
+      ],
+      "type": "model.call",
+      "model": "m",
+      "inputTokens": 60,
+      "outputTokens": 10,
+      "cachedTokens": 40,
+      "cacheWriteTokens": 0,
+      "durationMs": 25
+    },
+    {
+      "sessionId": "ses_d466c789effeoezZi99frO1PQQ",
+      "vendor": "opencode",
+      "origin": "observed",
+      "refs": [],
+      "ts": "2026-12-27T22:16:26.118Z",
+      "agentPath": [
+        "main"
+      ],
+      "type": "session.end"
+    }
+  ]
+}

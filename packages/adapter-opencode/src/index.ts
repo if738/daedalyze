@@ -23,14 +23,17 @@ import { commandsOf } from "./commands.ts";
 import { VENDOR, type Version, versionOf } from "./common.ts";
 import { configOf, DIR, dirsOf, FILES, upwards } from "./config.ts";
 import { resolveContext } from "./context.ts";
+import { DATA_DIR } from "./database.ts";
 import { forbiddenGrants, sessionDefaults } from "./grants.ts";
 import { instructionsOf } from "./instructions.ts";
+import { followTrace, liveSessions } from "./live.ts";
 import { otherRuns } from "./other-runs.ts";
 import { ownParts } from "./own-parts.ts";
 import { pluginsOf } from "./plugins.ts";
 import { asRun, runs } from "./runs.ts";
 import { serversOf } from "./servers.ts";
 import { SHARED_DIRS, skillBases, skillsOf } from "./skills.ts";
+import { importTrace, minePrompts, traceSources } from "./trace.ts";
 import { instructionFile, write } from "./write.ts";
 
 export { resolveContext } from "./context.ts";
@@ -55,7 +58,7 @@ export const adapter: HarnessAdapter = {
   capabilities: {
     instructionLoad: "computed",
     hooks: "code",
-    traceImport: false,
+    traceImport: true,
     headlessRun: false,
     mcpMock: false,
     write: true,
@@ -70,6 +73,7 @@ export const adapter: HarnessAdapter = {
   homeVariable: [
     { name: "OPENCODE_CONFIG_DIR", directory: ".config/opencode" },
     { name: "XDG_CONFIG_HOME", below: "opencode", directory: ".config/opencode" },
+    { name: "XDG_DATA_HOME", below: "opencode", directory: DATA_DIR },
   ],
   managedDir,
   resolveContext,
@@ -80,6 +84,13 @@ export const adapter: HarnessAdapter = {
     const config = await settingsOf(repo, DEFAULT_LAYERS);
     return otherRuns(ir, config.docs, dirsOf(config));
   },
+  traceSources: async (repo, options) => traceSources(repo, await serverNames(repo), options),
+  traceVersion: 1,
+  traceGaps: { hooks: [{ missing: "all" }], waits: true },
+  importTrace,
+  minePrompts,
+  liveSessions: (repo) => liveSessions(repo, () => serverNames(repo)),
+  followTrace,
   cli: { command: "opencode" },
   handsOn,
   ownParts,
@@ -175,6 +186,13 @@ const settingsOf = async (repo: RepoRef, layers: LayerSet) =>
     launchDirOf(repo),
     versionOf(await readConfig(repo.root)),
   );
+
+/** Names of the servers a session may have had: its log has only those of their tools. */
+async function serverNames(repo: RepoRef): Promise<string[]> {
+  const { docs } = await settingsOf(repo, ["managed", "user", "project", "local"]);
+  const { nodes } = await serversOf(docs, versionOf(await readConfig(repo.root)));
+  return [...new Set(nodes.map(({ name }) => name))];
+}
 
 async function collect(repo: RepoRef, layers: LayerSet): Promise<Found> {
   const settings = await readConfig(repo.root);

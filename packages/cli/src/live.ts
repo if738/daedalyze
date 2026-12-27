@@ -14,10 +14,11 @@ import {
   json,
   pad,
   padStart,
+  shortId,
   withCommon,
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
-import { describeEvent, hintLines, shortId } from "./trace.ts";
+import { describeEvent, hintLines } from "./trace.ts";
 
 export interface LiveHooks {
   /** Resolves when following should stop; default: SIGINT or SIGTERM. */
@@ -47,7 +48,7 @@ const statusText = (s: LiveSessionInfo): string =>
 function sessionLine(s: LiveSessionInfo, root: string): string {
   const where = relative(root, s.cwd).replaceAll("\\", "/") || ".";
   const started = s.startedAt ? clock(s.startedAt) : "?";
-  return `${pad(shortId(s.sessionId), 10)} ${pad(s.vendor, 12)} ${pad(statusText(s), 20)} since ${pad(started, 9)} ${pad(s.entrypoint ?? "", 14)} ${where}${s.name ? `  ${s.name}` : ""}`;
+  return `${pad(shortId(s.sessionId), 12)} ${pad(s.vendor, 12)} ${pad(statusText(s), 20)} since ${pad(started, 9)} ${pad(s.entrypoint ?? "", 14)} ${where}${s.name ? `  ${s.name}` : ""}`;
 }
 
 /** Tokens in the main agent's context and its model, from its last model call. */

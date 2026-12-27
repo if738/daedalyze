@@ -460,6 +460,12 @@ export interface TraceConformanceOptions {
    */
   fixture: string;
   /**
+   * Makes the logs out of the fixture where they cannot be kept as they are, such
+   * as a database, and returns their directory. The adapter then tests by itself
+   * that a follower gives the events of the import.
+   */
+  prepare?: () => string;
+  /**
    * Strings of the logged prompts, tool inputs and tool results. None of them
    * may appear in the events: imports keep sizes and digests only.
    */
@@ -475,7 +481,7 @@ export function traceConformanceSuite(
   adapter: HarnessAdapter,
   options: TraceConformanceOptions,
 ): void {
-  const project = join(options.fixture, "project");
+  const project = options.prepare?.() ?? join(options.fixture, "project");
   const goldenPath = join(options.fixture, "expected", `${adapter.id}.events.json`);
   const relative = (file: string) => file.slice(project.length + 1).replace(/\\/g, "/");
 
@@ -530,7 +536,7 @@ export function traceConformanceSuite(
     });
 
     it("follows a growing log to the events of the import", async () => {
-      if (!adapter.followTrace || !adapter.traceSources) return;
+      if (!adapter.followTrace || !adapter.traceSources || options.prepare) return;
       const copy = mkdtempSync(join(tmpdir(), "dz-follow-"));
       try {
         const key = (e: TraceEvent) =>

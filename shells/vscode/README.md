@@ -27,7 +27,7 @@ The files of Cursor (`.cursor/`) are read too, its sessions are not.
   chain of agents.
 - **Usage map.** Agents, components and sessions, coloured by the tokens they cost.
 - **Trends.** Past sessions week by week, and before and after a commit that changed the harness.
-- **Live.** A session of Claude Code, Codex or Copilot CLI that runs now, on the graph of its harness: calls, failures and
+- **Live.** A session of Claude Code, Codex, Copilot CLI or OpenCode that runs now, on the graph of its harness: calls, failures and
   denials as they happen, and the tokens each of them added. It only watches. **Notify me** tells when a
   session waits for you, ended, may be stuck or is close to a compaction; you choose which. Past sessions can be replayed on the same graph.
 - **New component.** **New** at the top creates a skill, an agent, a command, an instruction, a hook or an MCP server for the vendors of the
@@ -42,7 +42,7 @@ The files of Cursor (`.cursor/`) are read too, its sessions are not.
 - **Problems panel.** Lint, budget, log and drift findings next to your other diagnostics.
 - **Command palette** inside the panel: `Ctrl+K` jumps to any screen, component or session.
 
-Run **Daedalyze: Import Sessions** to bring in your local sessions of Claude Code, Codex and Copilot CLI;
+Run **Daedalyze: Import Sessions** to bring in your local sessions of Claude Code, Codex, Copilot CLI and OpenCode;
 without them you see the configuration, with them also what was used. **Daedalyze: Turn On Import of New
 Sessions on Opening** does it by itself from then on, in the background, whenever you open this folder. The
 choice is yours alone: it is not a setting that a repository could bring along.

@@ -342,7 +342,7 @@ interface HarnessAdapter {
 - `forbiddenGrants` takes the permissions a policy forbids, in the rule syntax of the vendor, and says which of them the agent has without being asked: by an allow rule, by the permission mode, or because the vendor never asks. A pattern that is no permission of this vendor comes back as `unread`. The text of a rule stays in the adapter, since it may hold a token; the engine gets a digest and the place. Absent where the permissions of a vendor are not read; the policy is then reported as not checked. Only Claude Code has it.
 - `resolveContext` answers what reaches the context of a given agent at a given point: session start, work with a file by path, a skill invocation. All the semantics of loading and precedence live here.
 - `traceSources` finds the vendor's sessions that ran in the repository or below it. It reads directory listings and the working directory recorded in the log, and does not open logs of other projects. With `from` it takes the sessions from the given file or directory as is.
-- `importTrace` reads the logs of one session (`TraceSource`: the main file and the subagent logs) and yields events. Prompts, tool inputs and tool results are reduced to sizes and digests inside the method.
+- `importTrace` reads the logs of one session (`TraceSource`: the main file and the subagent logs) and yields events. Prompts, tool inputs and tool results are reduced to sizes and digests inside the method. Where many sessions share one file, `TraceSource.revision` names the state of the session, and the store compares it in place of size and mtime.
 - `liveSessions` finds the sessions that run in the repository now. It reads the vendor's own list where there is one; it starts nothing and sends no signals to processes.
 - `followTrace` reads a log while it is written. Every `poll()` yields new and changed events with a constant number `seq`: an event with a known `seq` replaces the earlier one (the decision of a hook comes after its start). The events are those of `importTrace`, reduced in the same way, but without `session.end`; the conformance suite checks this on a growing log. `reset` means that the log was rewritten and everything starts over. With `ended` the log is complete, and there is no need to wait for unfinished parts.
 - `headless` describes the vendor's CLI for a run in the runner's sandbox: the npm package and version, authorization variables, the launch command (`invocation`), allowed hosts, files for an empty home directory and reading of the outcome (`collect`: status, cost, events from the session log, tool inputs, the last answer). The `supports` field says which limits the CLI enforces itself.
@@ -562,6 +562,25 @@ The file is no documented format. The description comes from logs that 1.0.129 w
 | Instructions | `system.notification` of the kind `instruction_discovered`, for those that load by path only                                                                 | `instruction.loaded`              |
 | Hooks        | `hook.start` and `hook.end` by event, one pair for calls made at once                                                                                        | `hook.fired` for each call        |
 | Permission   | `permission.completed`; nothing is logged with `--allow-all`                                                                                                 | `permission.requested`            |
+
+### OpenCode sessions (`importTrace`)
+
+The format is not documented. The description comes from the code of 1.19.6 and 2.6.7 and from the databases both wrote with a stand-in for the model; `fixtures/traces/opencode` holds their rows.
+
+| What         | Version 1                                                                                | Version 2                                                                 | Event                                                        |
+| ------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Location     | `opencode.db` in `~/.local/share/opencode`: `session`, `message`, `part`                 | the same file: `session_v2`, `session_message`, `session_part`            | —                                                            |
+| Session      | `directory`, `version`, `parent_id`                                                      | the same, and `time_busy`, `time_idle`                                    | `session.start`                                              |
+| Prompt       | texts of a message with the role `user`, those marked `synthetic` left out               | a message of the type `user`                                              | `prompt.submitted`, a new turn                               |
+| Usage        | a part `step-finish`                                                                     | `tokens` of an answer                                                     | `model.call`; reasoning counts as output, the cache is apart |
+| Tools        | a part `tool`, changed in place from `running` to its end; a refusal is told by its text | the same; a refusal has the type `permission.rejected`                    | `tool.call`, `tool.result`                                   |
+| Skill        | a call of `skill`                                                                        | the same; `skills` of a prompt and a message `skill` are the user's       | `skill.invoked`                                              |
+| MCP          | the tool is `<server>_<tool>`                                                            | the same, or `toolCalls` of a call of `execute`                           | `mcp.call`                                                   |
+| Subagent     | a session of its own, named by the call of `task`; its result ends the call              | the same with `subagent`; the result comes later as a message `synthetic` | `agent.spawned`, `agent.returned`                            |
+| Instructions | `loaded` of a `read`                                                                     | a message `synthetic` with `instruction.paths`                            | `instruction.loaded`                                         |
+| Compaction   | a message with a part `compaction`, then an answer with `summary`                        | a message `compaction`                                                    | `context.compacted`                                          |
+
+A row is changed while its call goes on, so events are made of the last state of each row, and a follower reads the rows that changed since its last look. Hooks and waits for a permission are not recorded.
 
 ### Cursor sessions and runs (research)
 
@@ -1993,7 +2012,7 @@ The main risk of the project is its size: seven groups of features, four vendors
 ### Open questions
 
 - [ ] The project name and the CLI name; `daedalyze` is a working name.
-- [ ] Where and in what format OpenCode stores session logs, and how stable the format is (Codex, Copilot CLI and Cursor: see their sections). Known since 2026-12-27: one SQLite file for all sessions, `opencode.db` below `~/.local/share/opencode`, with other tables in version 1 than in 2. It also holds credentials, so an import must read named tables only. Stability is open.
+- [x] Where and in what format OpenCode stores session logs (Codex, Copilot CLI and Cursor: see their sections). One SQLite file for all sessions, `opencode.db` below `~/.local/share/opencode`, with other tables in version 1 than in 2. It also holds credentials, so the import reads named tables and columns only. The format is not documented: `scripts/opencode-sessions.ts` records it anew from a real binary (2026-12-28).
 - [x] Which version of a vendor counts when two are in use and load the same files differently, as with OpenCode 1 and 2. The newer one, unless `versions: { opencode: 1 }` in `.daedalyze/config.yaml` says otherwise (2026-12-27).
 - [x] Whether Copilot CLI has a non-interactive mode with machine-readable output sufficient for `run`. Yes: `copilot -p … --output-format json` writes events as JSON lines (checked with 1.0.129).
 - [ ] Granularity of `Rule`: a list item, a paragraph or extraction by a model.

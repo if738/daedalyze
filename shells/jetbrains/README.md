@@ -4,7 +4,7 @@ See what your coding agents load, what they actually use, and what is broken in 
 
 The plugin shows the Daedalyze UI in a tool window and the findings as an inspection in the editor.
 It analyses the open project (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.github/`, `.mcp.json`) and the
-session logs of Claude Code, Codex and GitHub Copilot CLI on your machine. The files of Cursor (`.cursor/`) and OpenCode (`.opencode/`) are read too, their sessions are not.
+session logs of Claude Code, Codex, GitHub Copilot CLI and OpenCode on your machine. The files of Cursor (`.cursor/`) are read too, its sessions are not.
 
 ## Requirements
 
@@ -16,13 +16,13 @@ session logs of Claude Code, Codex and GitHub Copilot CLI on your machine. The f
 ## Use
 
 - **Tools → Daedalyze → Open Daedalyze**, or the Daedalyze icon on the right.
-- **Import Sessions** brings in local sessions of Claude Code, Codex and Copilot CLI: with them you also see what
+- **Import Sessions** brings in local sessions of Claude Code, Codex, Copilot CLI and OpenCode: with them you also see what
   was used. With **Import New Sessions on Opening** in the same menu the plugin does it by itself from then on, in
   the background, whenever this project opens. It is off until you turn it on, and the choice is not shared with
   the project.
 - **+** at the top creates a skill, an agent, a command, an instruction, a hook, an MCP server or a workflow of several agents, and shows the files before writing them.
 - **Fix** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
-- **Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness, and replays past ones. **Notify me** tells when a session waits for you, ended, may be stuck or is close to a compaction.
+- **Live** follows a running session of Claude Code, Codex, Copilot CLI or OpenCode on the graph of its harness, and replays past ones. **Notify me** tells when a session waits for you, ended, may be stuck or is close to a compaction.
 - **Tests** runs your scenarios with the real agent in a Docker sandbox. The runs, the estimate and the cost limit come first. This calls a model with the key in the
   environment of the IDE and costs money.
 - **Trends** shows past sessions week by week, and before and after a commit that changed the harness.

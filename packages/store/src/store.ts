@@ -9,6 +9,8 @@ export interface SourceFile {
   path: string;
   size: number;
   mtimeMs: number;
+  /** The state of the session, where many share the file; size and time are 0 then. */
+  revision?: string;
 }
 
 export interface SessionInput {
