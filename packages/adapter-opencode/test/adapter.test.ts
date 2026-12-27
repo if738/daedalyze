@@ -360,7 +360,7 @@ describe("what only OpenCode understands", () => {
   it("of an agent: mode, rights and tools, from every file that defines it", async () => {
     const files = {
       "opencode.json": { agent: { a: { permission: { edit: "deny" }, description: "Old" } } },
-      ".opencode/agents/a.md": agent("mode: subagent", "model: a/b", "tools: { bash: false }"),
+      ".opencode/agents/a.md": agent("mode: all", "model: a/b", "tools: { bash: false }"),
     };
     const ir = await adapter.parse(repoOf(files));
     expect(ownOf(ir, "agent", "a")).toEqual({
