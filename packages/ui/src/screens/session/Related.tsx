@@ -9,8 +9,15 @@ import type { ReactNode } from "react";
 import { useRpc } from "../../api.ts";
 import { compactTokens, formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
-import { useUi } from "../../store.ts";
-import { Icon, KindIcon, kindStyle, OriginTag, Panel, SectionHeader } from "../../ui/index.ts";
+import {
+  Icon,
+  KindIcon,
+  kindStyle,
+  OriginTag,
+  Panel,
+  PlaceLink,
+  SectionHeader,
+} from "../../ui/index.ts";
 import { type AgentRow, baseName } from "../sessions/model.ts";
 
 function Block({
@@ -47,7 +54,6 @@ export function Related({
   /** Looks for a name among the events (items the config lacks). */
   onSearch: (text: string) => void;
 }) {
-  const showNode = useUi((s) => s.showNode);
   return (
     <div className="rl">
       <Block title="Agents" aside={<OriginTag origin="logs" />}>
@@ -58,14 +64,13 @@ export function Related({
                 <span className="rl-name">
                   {depth > 0 && <span aria-hidden="true">└ </span>}
                   {run.nodeId ? (
-                    <button
-                      type="button"
+                    <PlaceLink
                       className="dz-link dz-textbtn"
                       title={`Open the page of ${run.nodeId}`}
-                      onClick={() => run.nodeId && showNode(run.nodeId)}
+                      place={{ route: "item", nodeId: run.nodeId }}
                     >
                       {label}
-                    </button>
+                    </PlaceLink>
                   ) : (
                     label
                   )}
@@ -90,17 +95,16 @@ export function Related({
               const kind = nodeId.split(":")[1] ?? "";
               return (
                 <li key={nodeId}>
-                  <button
-                    type="button"
+                  <PlaceLink
                     className="rl-link"
                     style={kindStyle(kind)}
                     title={`${kindLabel(kind)} · open its page`}
-                    onClick={() => showNode(nodeId)}
+                    place={{ route: "item", nodeId: nodeId }}
                   >
                     <KindIcon kind={kind} size={14} />
                     <span className="rl-name">{nameOf(nodeId) ?? nodeId.split(":").pop()}</span>
                     <span className="rl-r">{formatNumber(uses)}×</span>
-                  </button>
+                  </PlaceLink>
                 </li>
               );
             })}
@@ -161,7 +165,6 @@ export function CarriedAtStart({
   used: ReadonlyMap<string, number>;
 }) {
   const report = useRpc("context/get", { vendor, agent: null });
-  const showNode = useUi((s) => s.showNode);
   const lines = report.data?.report.lines ?? [];
   if (report.isPending || lines.length === 0) return null;
   return (
@@ -185,11 +188,11 @@ export function CarriedAtStart({
           return (
             <Panel
               key={l.nodeId}
-              as="button"
+              as={PlaceLink}
               className="ss-card"
               style={kindStyle(l.kind)}
               title={`${kindLabel(l.kind)} · ${l.reason}`}
-              onClick={() => showNode(l.nodeId)}
+              place={{ route: "item", nodeId: l.nodeId }}
             >
               <KindIcon kind={l.kind} size={18} />
               <b className="ss-card-n">{l.name}</b>

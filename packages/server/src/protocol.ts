@@ -1248,9 +1248,18 @@ export type ResultOf<M extends Method> = Methods[M][1];
 /**
  * A patch of the harness, see `IRPatchOp` of the adapter contract; or what
  * `init/plan` creates, which the server works out itself: it brings scenario
- * files, and a client cannot write those with contents of its own.
+ * files, and a client cannot write those with contents of its own; or a token
+ * limit in the config.
  */
-export type EditParams = { ops: IRPatchOp[] } | { init: InitParams };
+export type EditParams = { ops: IRPatchOp[] } | { init: InitParams } | { limit: LimitParams };
+
+/** The token limit of an agent at session start; one of the two numbers at least. */
+export interface LimitParams {
+  /** `null`: the main agent, of every vendor. */
+  agent: string | null;
+  warn?: number;
+  fail?: number;
+}
 
 export type EditApplyParams = EditParams & {
   /** `EditPreview.id` of the preview the user confirmed. */

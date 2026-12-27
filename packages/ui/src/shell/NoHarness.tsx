@@ -3,8 +3,8 @@
  * looked for and gives the smallest file to start with.
  */
 import { starterText } from "@daedalyze/server/starter";
-import { useState } from "react";
 import { useReload, useRpc } from "../api.ts";
+import { copyLabel, useClipboard } from "../copy.ts";
 import { Button, EmptyState, PageHeader } from "../ui/index.ts";
 import { useQueueRows } from "./data.ts";
 import { fixesOf, useFix } from "./fixState.ts";
@@ -42,8 +42,7 @@ function Found() {
 export function NoHarness() {
   const init = useRpc("initialize");
   const reload = useReload();
-  const [copied, setCopied] = useState(false);
-  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+  const { copied, copy } = useClipboard();
   return (
     <div className="dz-page">
       <div className="dz-stage dz-start">
@@ -69,17 +68,9 @@ export function NoHarness() {
               <Button kind="secondary" onClick={() => useNew.getState().open({ kind: "workflow" })}>
                 Start with a workflow
               </Button>
-              {clipboard && (
-                <Button
-                  kind="secondary"
-                  onClick={() =>
-                    void clipboard.writeText(STARTER).then(
-                      () => setCopied(true),
-                      () => {},
-                    )
-                  }
-                >
-                  {copied ? "Copied" : "Copy the example"}
+              {copy && (
+                <Button kind="secondary" onClick={() => copy(STARTER)}>
+                  {copyLabel(copied, "Copy the example")}
                 </Button>
               )}
               <Button

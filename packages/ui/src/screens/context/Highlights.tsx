@@ -5,7 +5,7 @@
  */
 import { type Highlight, type HighlightTarget, highlights } from "@daedalyze/server/highlights";
 import type { Finding } from "@daedalyze/server/protocol";
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useImport, useImporting, useRpc } from "../../api.ts";
 import { agentLabel, vendorLabel } from "../../labels.ts";
 import { sameAgent, useQueueRows } from "../../shell/data.ts";
@@ -14,8 +14,11 @@ import { useFix } from "../../shell/fixState.ts";
 import { rescueFocus } from "../../shell/focus.ts";
 import type { QueueRow } from "../../shell/queueModel.ts";
 import { CountUserLayer } from "../../shell/UserLayer.tsx";
-import { type ContextRef, useUi } from "../../store.ts";
-import { Button, ErrorView, LevelTag, SectionHeader, Term } from "../../ui/index.ts";
+import type { ContextRef, Place } from "../../store.ts";
+import { Button, ErrorView, LevelTag, LinkButton, SectionHeader, Term } from "../../ui/index.ts";
+
+/** Statements shown at first: the queue beside them lists everything they are made of. */
+const FIRST = 3;
 
 /** The statements, once everything they are made of has been read. */
 function useHighlights(findings: readonly Finding[], ready: boolean): Highlight[] | undefined {
@@ -74,20 +77,32 @@ function labelOf(target: HighlightTarget): string {
   }
 }
 
+/** The place a target leads to; nothing for one that does something here. */
+function placeOf(target: HighlightTarget): Place | undefined {
+  switch (target.to) {
+    case "component":
+      return { route: "item", nodeId: target.nodeId };
+    case "context":
+      return { route: "context", context: { vendor: target.vendor, agent: target.agent } };
+    case "session":
+      return { route: "session", session: target.session };
+    case "rules":
+    case "vendors":
+      return { route: target.to };
+    default:
+      return undefined;
+  }
+}
+
 function follow(
   target: HighlightTarget,
   level: Highlight["level"],
   rows: readonly QueueRow[],
 ): void {
-  const ui = useUi.getState();
   if (target.to === "fix") {
     const row = rows.find((r) => r.findings.some((f) => f.code === target.code));
     if (row) useFix.getState().open(row);
   } else if (target.to === "queue") openQueueAt(target.codes, level);
-  else if (target.to === "component") ui.showNode(target.nodeId);
-  else if (target.to === "context") ui.showContext({ vendor: target.vendor, agent: target.agent });
-  else if (target.to === "session") ui.showSession(target.session);
-  else if (target.to !== "import" && target.to !== "user-layer") ui.showScreen(target.to);
 }
 
 function ImportButton({ describedBy }: { describedBy: string }) {
@@ -120,6 +135,7 @@ function Statement({
   main?: boolean;
 }) {
   const textId = useId();
+  const place = target && placeOf(target);
   return (
     <li className="ld-hl">
       <LevelTag level={item.level} />
@@ -130,6 +146,15 @@ function Statement({
         <ImportButton describedBy={textId} />
       ) : target?.to === "user-layer" ? (
         <CountUserLayer describedBy={textId} />
+      ) : target && place ? (
+        <LinkButton
+          kind={main ? "primary" : "secondary"}
+          size="sm"
+          aria-describedby={textId}
+          place={place}
+        >
+          {labelOf(target)}
+        </LinkButton>
       ) : (
         target && (
           <Button
@@ -166,6 +191,9 @@ export function Highlights({ agent }: { agent?: ContextRef }) {
   const findings = useMemo(() => rows.flatMap((r) => r.findings), [rows]);
   const items = useHighlights(findings, !isPending && !error);
   const titleId = useId();
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items?.slice(0, FIRST);
+  const more = (items?.length ?? 0) - (shown?.length ?? 0);
   return (
     <section aria-labelledby={titleId} className="ld-hls">
       <SectionHeader
@@ -179,16 +207,28 @@ export function Highlights({ agent }: { agent?: ContextRef }) {
       />
       {error ? (
         <ErrorView error={error} retry={refetch} />
-      ) : items ? (
+      ) : shown ? (
         <ol className="ld-hl-list">
-          {items.map((item) => (
+          {shown.map((item) => (
             <Statement
               key={item.code}
               item={item}
               rows={rows}
-              target={item.target && targetHere(item.target, agent, findings)}
+              // The note under the number of the agent has this button already.
+              target={
+                item.target && item.target.to !== "user-layer"
+                  ? targetHere(item.target, agent, findings)
+                  : undefined
+              }
             />
           ))}
+          {more > 0 && (
+            <li className="ld-hl-more">
+              <Button kind="text" size="sm" onClick={() => setAll(true)}>
+                {more} more
+              </Button>
+            </li>
+          )}
         </ol>
       ) : (
         <p className="ld-note">Reading the findings and sessions…</p>

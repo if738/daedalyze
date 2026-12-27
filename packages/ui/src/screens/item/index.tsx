@@ -30,9 +30,11 @@ import {
   ErrorView,
   Icon,
   kindStyle,
+  LinkButton,
   Loading,
   OriginTag,
   Panel,
+  PlaceLink,
   SectionHeader,
   SourceLink,
   Term,
@@ -160,7 +162,6 @@ function ItemPage({ data }: { data: ComponentResult }) {
   const back = useUi((s) => s.back);
   const canBack = useUi((s) => s.history.length > 0);
   const showContext = useUi((s) => s.showContext);
-  const showNode = useUi((s) => s.showNode);
   const setView = useLoadout((s) => s.setView);
   const isOff = useLoadout((s) => s.off.has(node.id));
   const nameOf = useNodeNames();
@@ -289,14 +290,13 @@ function ItemPage({ data }: { data: ComponentResult }) {
                   </span>
                 ))}
                 {data.loadedBy.map((id) => (
-                  <button
+                  <PlaceLink
                     key={id}
-                    type="button"
                     className="dz-chip dz-link"
-                    onClick={() => showNode(id)}
+                    place={{ route: "item", nodeId: id }}
                   >
                     in {nameOf(id) ?? id}
-                  </button>
+                  </PlaceLink>
                 ))}
               </div>
             </div>
@@ -441,18 +441,16 @@ function ItemPage({ data }: { data: ComponentResult }) {
                 <div className="ld-acts">
                   <KeepSwitch nodeId={node.id} name={name} />
                   {saving[0] && (
-                    <Button
+                    <LinkButton
                       kind="text"
-                      onClick={() => {
-                        setView("list");
-                        showContext({
-                          vendor: saving[0]?.vendor ?? "",
-                          agent: saving[0]?.agent ?? null,
-                        });
+                      onGo={() => setView("list")}
+                      place={{
+                        route: "context",
+                        context: { vendor: saving[0].vendor, agent: saving[0].agent },
                       }}
                     >
                       See it in {agentLabel(saving[0].agent)}'s context
-                    </Button>
+                    </LinkButton>
                   )}
                 </div>
               </Panel>
@@ -486,10 +484,13 @@ function ItemPage({ data }: { data: ComponentResult }) {
                   );
                   return (
                     <li key={`${b.vendor}/${b.sessionId}`}>
-                      <button
-                        type="button"
+                      <PlaceLink
                         className="ld-row"
-                        onClick={() => openAt({ vendor: b.vendor, sessionId: b.sessionId })}
+                        place={{
+                          route: "session",
+                          session: { vendor: b.vendor, sessionId: b.sessionId },
+                        }}
+                        go={() => openAt({ vendor: b.vendor, sessionId: b.sessionId })}
                         aria-label={`${title}: ${ge ? "at least " : ""}${plural(b.uses, "use")}${at ? `, first at ${at}` : ""}. Open at its first use`}
                       >
                         <span className="ld-row-n">{shortId(b.sessionId)}</span>
@@ -508,7 +509,7 @@ function ItemPage({ data }: { data: ComponentResult }) {
                           {s?.model ? ` · ${s.model}` : ""}
                           {s?.summary?.branch ? ` · ${s.summary.branch}` : ""}
                         </span>
-                      </button>
+                      </PlaceLink>
                     </li>
                   );
                 })}
@@ -553,18 +554,21 @@ function ItemPage({ data }: { data: ComponentResult }) {
                   const na = !u.observable;
                   return (
                     <li key={s.sessionId}>
-                      <button
-                        type="button"
+                      <PlaceLink
                         className="ld-ucell"
                         data-zero={!na && !n ? "" : undefined}
                         data-na={na ? "" : undefined}
-                        onClick={() => openAt({ vendor: s.vendor, sessionId: s.sessionId })}
+                        place={{
+                          route: "session",
+                          session: { vendor: s.vendor, sessionId: s.sessionId },
+                        }}
+                        go={() => openAt({ vendor: s.vendor, sessionId: s.sessionId })}
                         aria-label={`${sessionTitle(s)}: ${na ? "use not visible" : `${ge ? "at least " : ""}${plural(n, "use")}`}`}
                       >
                         <b className="dz-num">{na ? "n/a" : `${n ? ge : ""}${n}×`}</b>
                         <span>{shortId(s.sessionId)}</span>
                         <small>{day(s.startedAt)}</small>
-                      </button>
+                      </PlaceLink>
                     </li>
                   );
                 })}
@@ -577,9 +581,13 @@ function ItemPage({ data }: { data: ComponentResult }) {
                     const max = Math.max(1, ...u.bySession.map((b) => b.uses));
                     return (
                       <li key={s.sessionId}>
-                        <button
-                          type="button"
-                          onClick={() => openAt({ vendor: s.vendor, sessionId: s.sessionId })}
+                        <PlaceLink
+                          className=""
+                          place={{
+                            route: "session",
+                            session: { vendor: s.vendor, sessionId: s.sessionId },
+                          }}
+                          go={() => openAt({ vendor: s.vendor, sessionId: s.sessionId })}
                           title={`${shortId(s.sessionId)} · ${day(s.startedAt)} · ${n ? ge : ""}${plural(n, "use")}`}
                           aria-label={`${sessionTitle(s)}: ${u.observable ? `${n && ge ? "at least " : ""}${plural(n, "use")}` : "use not visible"}`}
                         >
@@ -590,7 +598,7 @@ function ItemPage({ data }: { data: ComponentResult }) {
                           ) : (
                             <i data-zero="" />
                           )}
-                        </button>
+                        </PlaceLink>
                       </li>
                     );
                   })}
@@ -645,10 +653,9 @@ function ItemPage({ data }: { data: ComponentResult }) {
               <ul className="ld-rows">
                 {data.atStart.map((a) => (
                   <li key={`${a.vendor}/${a.agent ?? ""}`}>
-                    <button
-                      type="button"
+                    <PlaceLink
                       className="ld-row"
-                      onClick={() => showContext({ vendor: a.vendor, agent: a.agent })}
+                      place={{ route: "context", context: { vendor: a.vendor, agent: a.agent } }}
                     >
                       <span className="ld-row-n">
                         {agentLabel(a.agent)}{" "}
@@ -672,7 +679,7 @@ function ItemPage({ data }: { data: ComponentResult }) {
                           ? `its own context: ${a.reason.replace(/^subagent /, "")}`
                           : `${partLabel(a.part)} · ${a.reason}`}
                       </span>
-                    </button>
+                    </PlaceLink>
                   </li>
                 ))}
               </ul>
@@ -725,7 +732,6 @@ const TWIN_WORDS: Record<string, string> = {
 
 /** This item, how alike, and its counterpart; or what to do when it has none. */
 function Twin({ data, self, twin }: { data: ComponentResult; self: IRNode; twin?: IRNode }) {
-  const showNode = useUi((s) => s.showNode);
   const t = data.twin;
   if (!t) return <p className="ld-note">No counterpart matched.</p>;
   const other = vendorLabel(t.vendor);
@@ -770,7 +776,7 @@ function Twin({ data, self, twin }: { data: ComponentResult; self: IRNode; twin?
           kind={twin?.kind ?? self.kind}
           name={twin ? nodeDisplayName(twin) : t.nodeId}
           sub={`${other} · ${twin?.source.file ?? ""}`}
-          onClick={() => t.nodeId && showNode(t.nodeId)}
+          place={{ route: "item", nodeId: t.nodeId }}
           label={`Twin in ${other}: ${twin ? nodeDisplayName(twin) : t.nodeId}`}
         />
       </div>

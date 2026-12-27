@@ -17,6 +17,7 @@ import { useEffect, useRef } from "react";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
 import { colorIn, themeReader } from "../../themeColor.ts";
+import { useWheel } from "../../ui/useWheel.ts";
 import {
   aspectOf,
   type Colors,
@@ -1782,6 +1783,19 @@ export function LiveCanvas(props: Props) {
     if (what) what.textContent = text;
   };
 
+  useWheel(canvas, (e) => {
+    const s = state.current;
+    const at = toWorld(e);
+    s.follow = false;
+    s.goal = undefined;
+    const k = Math.min(Math.max(s.view.k * Math.exp(-e.deltaY * 0.0015), MIN_ZOOM), MAX_ZOOM);
+    // Zoom around the pointer: the world point under it stays there.
+    s.view.x = at.sx - s.size.w / 2 - at.x * k;
+    s.view.y = at.sy - s.size.h / 2 - at.y * k;
+    s.view.k = k;
+    wake();
+  });
+
   return (
     <div className="dz-gcanvas dz-lcanvas" ref={wrap} aria-hidden="true">
       <canvas
@@ -1868,18 +1882,6 @@ export function LiveCanvas(props: Props) {
         onDoubleClick={(e) => {
           const key = hit(toWorld(e));
           if (key) state.current.props.onOpen(key);
-        }}
-        onWheel={(e) => {
-          const s = state.current;
-          const at = toWorld(e);
-          s.follow = false;
-          s.goal = undefined;
-          const k = Math.min(Math.max(s.view.k * Math.exp(-e.deltaY * 0.0015), MIN_ZOOM), MAX_ZOOM);
-          // Zoom around the pointer: the world point under it stays there.
-          s.view.x = at.sx - s.size.w / 2 - at.x * k;
-          s.view.y = at.sy - s.size.h / 2 - at.y * k;
-          s.view.k = k;
-          wake();
         }}
       />
       <div className="dz-gtip" ref={tip} hidden>

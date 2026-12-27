@@ -38,10 +38,11 @@ import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { agentLabel, kindLabel, nodeDisplayName, vendorLabel } from "../../labels.ts";
 import { isTyping } from "../../shell/AgentRail.tsx";
 import { keepReason, useDelete } from "../../shell/deleteState.ts";
+import { dialogOpen } from "../../shell/dialogs.ts";
 import { Hold } from "../../shell/HandOffDialog.tsx";
 import { type HandOffStart, useHandOff } from "../../shell/handOffState.ts";
 import { useNew } from "../../shell/newState.ts";
-import { useUi } from "../../store.ts";
+import { type Place as AppPlace, useUi } from "../../store.ts";
 import {
   Button,
   Chip,
@@ -55,7 +56,9 @@ import {
   SourceLink,
   Term,
 } from "../../ui/index.ts";
+import { PlaceLink } from "../../ui/PlaceLink.tsx";
 import { LevelTag } from "../../ui/primitives.tsx";
+import { useViewChoice, useViewSet } from "../../view.ts";
 import { handsFrom, linkStart, refusal } from "./connect.ts";
 import { type DrawNode, GraphCanvas, type Halo, type Landing, strandText } from "./GraphCanvas.tsx";
 import {
@@ -113,6 +116,13 @@ const LEVEL_TEXT: Record<Group["level"], string> = {
   kind: "Kind",
   folder: "Folder",
 };
+
+/** The page of a component or an agent; an agent that the config lacks is known from the sessions. */
+function pageOf({ agent, item }: Leaf): AppPlace {
+  if (agent && !agent.ghost)
+    return { route: "context", context: { vendor: agent.vendor, agent: agent.agent } };
+  return item ? { route: "item", nodeId: item.nodeId } : { route: "sessions" };
+}
 
 const isGroup = (key: GKey): key is GroupKey => key.startsWith("g:");
 
@@ -181,9 +191,9 @@ const EMPTY = new Set<GroupKey>();
 export function GraphScreen() {
   const ui = useUi.getState;
   const query = useRpc("structure/get");
-  const [view, setView] = useState<View>("graph");
-  const [layers, setLayers] = useState<ReadonlySet<string>>(new Set());
-  const [hidden, setHidden] = useState<ReadonlySet<StructureLinkType>>(new Set());
+  const [view, setView] = useViewChoice<View>("view", "graph", ["graph", "table"]);
+  const [layers, setLayers] = useViewSet("layers");
+  const [hidden, setHidden] = useViewSet<StructureLinkType>("hide");
   const [expanded, setExpanded] = useState<Set<GroupKey>>();
   const [selected, setSelected] = useState<GKey>();
   const [fit, setFit] = useState(0);
@@ -233,6 +243,16 @@ export function GraphScreen() {
   const local = useLayout((s) => s.local);
   const places = useMemo(() => placesOf(saved, local, moved), [saved, local, moved]);
   const { move } = useLayout.getState();
+  /** What Reset let go; a node moved since makes a layout of its own. */
+  const [undo, setUndo] = useState<{
+    moved: typeof moved;
+    local: typeof local;
+    expanded: typeof expanded;
+  }>();
+  const placed = places.size > 0;
+  useEffect(() => {
+    if (placed) setUndo(undefined);
+  }, [placed]);
 
   // A selection the filters removed is let go.
   const current =
@@ -337,19 +357,14 @@ export function GraphScreen() {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.defaultPrevented)
         return;
-      if (!onDeleteKey.current || isTyping(e.target) || document.querySelector("[role='dialog']"))
-        return;
+      if (!onDeleteKey.current || isTyping(e.target) || dialogOpen()) return;
       e.preventDefault();
       onDeleteKey.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const openPage = (leaf: Leaf) => {
-    if (leaf.agent?.ghost) ui().showScreen("sessions");
-    else if (leaf.agent) ui().showContext({ vendor: leaf.agent.vendor, agent: leaf.agent.agent });
-    else if (leaf.item) ui().showNode(leaf.item.nodeId);
-  };
+  const openPage = (leaf: Leaf) => ui().navigate(pageOf(leaf));
   const toggle = <T,>(set: ReadonlySet<T>, value: T): ReadonlySet<T> => {
     const next = new Set(set);
     if (next.has(value)) next.delete(value);
@@ -454,7 +469,7 @@ export function GraphScreen() {
           <fieldset className="dz-mkinds" aria-label="Layers">
             <span className="dz-gfl">Layers</span>
             {present.layers.map((l) => (
-              <Chip key={l} pressed={layers.has(l)} onClick={() => setLayers((s) => toggle(s, l))}>
+              <Chip key={l} pressed={layers.has(l)} onClick={() => setLayers(toggle(layers, l))}>
                 {l}
               </Chip>
             ))}
@@ -472,10 +487,10 @@ export function GraphScreen() {
                       type="button"
                       className="dz-glink"
                       aria-pressed={!hidden.has(t)}
-                      onClick={() => setHidden((s) => toggle(s, t))}
-                      title={`${hidden.has(t) ? "Show" : "Hide"}: ${RELATION_HINT[r]}`}
+                      onClick={() => setHidden(toggle(hidden, t))}
+                      title={`${hidden.has(t) ? "Show" : "Hide"}: ${TYPE_HINT[t] ?? RELATION_HINT[r]}`}
                     >
-                      <Stroke relation={r} />
+                      <Stroke relation={r} type={t} />
                       {LINK_META[t].label}
                     </button>
                   ))}
@@ -504,6 +519,7 @@ export function GraphScreen() {
               size="sm"
               title="Every group and node as the graph lays them out by itself"
               onClick={() => {
+                if (places.size > 0) setUndo({ moved, local, expanded });
                 setExpanded(undefined);
                 useLayout.getState().release([...places.keys()], saved);
                 setFit((f) => f + 1);
@@ -511,6 +527,20 @@ export function GraphScreen() {
             >
               Reset
             </Button>
+            {undo && (
+              <Button
+                kind="text"
+                size="sm"
+                title={`Puts ${plural(placesOf(saved, undo.local, undo.moved).size, "node")} back where you had moved them`}
+                onClick={() => {
+                  useLayout.setState({ moved: undo.moved, local: undo.local });
+                  setExpanded(undo.expanded);
+                  setUndo(undefined);
+                }}
+              >
+                Undo the reset
+              </Button>
+            )}
             <SaveLayout saved={saved} problem={query.data.layoutProblem} />
             <output className="dz-gsaid">{refused}</output>
           </span>
@@ -596,7 +626,7 @@ export function GraphScreen() {
       ) : (
         <>
           {shelf}
-          <GraphTable tree={tree} hidden={hidden} onPage={openPage} />
+          <GraphTable tree={tree} hidden={hidden} />
         </>
       )}
       <Legend
@@ -616,8 +646,15 @@ const RELATION_HINT: Record<Relation, string> = {
   can: "links the model may choose, not used so far",
 };
 
+/** What tells the three kinds of a choice of the model apart. */
+const TYPE_HINT: Partial<Record<StructureLinkType, string>> = {
+  canInvoke: "skills and commands the model may start in its own context",
+  canDelegate: "subagents the model may hand work to; they have a context of their own",
+  canUse: "MCP servers whose tools the model may call",
+};
+
 /** The stroke of a relation, as on the canvas. */
-function Stroke({ relation }: { relation: Relation }) {
+function Stroke({ relation, type }: { relation: Relation; type?: StructureLinkType }) {
   const color = `var(${RELATION_TOKEN[relation]})`;
   return (
     <svg className="dz-gstroke" width="26" height="10" viewBox="0 0 26 10" aria-hidden="true">
@@ -625,7 +662,15 @@ function Stroke({ relation }: { relation: Relation }) {
         d="M1 5H18"
         stroke={color}
         strokeWidth={relation === "used" ? 2 : 1.4}
-        strokeDasharray={relation === "can" ? "3.5 4" : relation === "asked" ? "7 3" : undefined}
+        strokeDasharray={
+          type === "canDelegate"
+            ? "6 3 0.1 3"
+            : relation === "can"
+              ? "3.5 4"
+              : relation === "asked"
+                ? "7 3"
+                : undefined
+        }
         strokeLinecap="round"
       />
       <path d="M25 5L16.5 1.6L18.8 5L16.5 8.4Z" fill={color} />
@@ -1072,7 +1117,7 @@ function Details({
       {sections.map((s) => (
         <section key={`${s.side}-${s.type}`} className="dz-sd-group">
           <h3>
-            <Stroke relation={relationOfType(s.type)} />
+            <Stroke relation={relationOfType(s.type)} type={s.type} />
             {LINK_META[s.type][s.side]} <span className="text-muted">{s.links.length}</span>
           </h3>
           {s.type === "asks" && (
@@ -1312,15 +1357,7 @@ function LinkFacts({ link }: { link: StructureLink }) {
 
 // ---------- table ----------
 
-function GraphTable({
-  tree,
-  hidden,
-  onPage,
-}: {
-  tree: Tree;
-  hidden: ReadonlySet<StructureLinkType>;
-  onPage: (leaf: Leaf) => void;
-}) {
+function GraphTable({ tree, hidden }: { tree: Tree; hidden: ReadonlySet<StructureLinkType> }) {
   // Leaves in the order of the outline, each with the path of its groups.
   const rows: { leaf: Leaf; path: string }[] = [];
   const walk = (key: GKey, path: string[]) => {
@@ -1370,9 +1407,7 @@ function GraphTable({
           {rows.map(({ leaf, path }) => (
             <tr key={leaf.key}>
               <th scope="row">
-                <button type="button" className="dz-link dz-textbtn" onClick={() => onPage(leaf)}>
-                  {leaf.name}
-                </button>
+                <PlaceLink place={pageOf(leaf)}>{leaf.name}</PlaceLink>
               </th>
               <td>{vendorLabel(leaf.vendor)}</td>
               <td>{path}</td>

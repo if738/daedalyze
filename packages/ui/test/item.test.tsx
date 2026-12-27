@@ -13,7 +13,7 @@ const CLAUDE_MD = "claude-code:instruction:project:CLAUDE.md";
 
 beforeEach(() => {
   localStorage.clear();
-  useQueueState.setState({ dismissed: new Set(), last: undefined, scope: "all", order: "tiers" });
+  useQueueState.setState({ dismissed: new Set(), before: undefined, scope: "all", order: "tiers" });
 });
 
 afterEach(() => {
@@ -71,7 +71,7 @@ describe("Item page", () => {
   it("shows the use by session, oldest first, and opens a session at its first use", async () => {
     const { transport } = open(SKILL);
     const strip = await screen.findByRole("list", { name: "Uses per session" });
-    const cells = within(strip).getAllByRole("button");
+    const cells = within(strip).getAllByRole("link");
     expect(cells.map((c) => c.textContent)).toEqual(["0×S2Nov 1", "1×S1Dec 1"]);
     // Only Claude Code sessions: the Codex one is left out.
     fireEvent.click(cells[1] as HTMLElement);
@@ -86,7 +86,7 @@ describe("Item page", () => {
     await screen.findByRole("heading", { level: 1 });
     expect(within(region("Used by")).getByText("1×")).toBeTruthy();
     const carried = region("Carried by");
-    const reviewer = within(carried).getByRole("button", { name: /code-reviewer/ });
+    const reviewer = within(carried).getByRole("link", { name: /code-reviewer/ });
     expect(reviewer.textContent).toContain("full text · preloaded by the agent's skills list");
     fireEvent.click(reviewer);
     expect(useUi.getState().route).toBe("context");
@@ -102,7 +102,7 @@ describe("Item page", () => {
     expect(fixes.textContent).toContain("code-reviewer 208 → 174 tok");
     fireEvent.click(within(fixes).getByRole("button", { name: /^security-checklist: loaded/ }));
     expect(useLoadout.getState().off.has(SKILL)).toBe(true);
-    fireEvent.click(within(fixes).getByRole("button", { name: "See it in Main agent's context" }));
+    fireEvent.click(within(fixes).getByRole("link", { name: "See it in Main agent's context" }));
     expect(useUi.getState().context).toEqual({ vendor: "claude-code", agent: null });
     expect(useLoadout.getState().view).toBe("list");
   });
@@ -114,7 +114,7 @@ describe("Item page", () => {
     expect(within(twin).getByText("100%")).toBeTruthy();
     expect(within(twin).getByText("Identical after normalisation, matched by name.")).toBeTruthy();
     fireEvent.click(
-      await within(twin).findByRole("button", { name: "Twin in Codex: security-checklist" }),
+      await within(twin).findByRole("link", { name: "Twin in Codex: security-checklist" }),
     );
     expect(useUi.getState().nodeId).toBe("codex:skill:project:security-checklist");
   });
@@ -151,7 +151,7 @@ describe("Item page", () => {
   it("tells when each session first used it", async () => {
     open(SKILL);
     const seen = await screen.findByRole("region", { name: "Seen in sessions" });
-    const row = await within(seen).findByRole("button", { name: /first at \+5s/ });
+    const row = await within(seen).findByRole("link", { name: /first at \+5s/ });
     expect(row.textContent).toContain("first at +5s");
     expect(row.getAttribute("aria-label")).toMatch(/1 use, first at \+5s\. Open at its first use$/);
   });
@@ -160,10 +160,10 @@ describe("Item page", () => {
     open("claude-code:agent:project:code-reviewer");
     await screen.findByRole("heading", { level: 1, name: "code-reviewer" });
     const carried = region("Carried by");
-    const self = within(carried).getByRole("button", { name: /code-reviewer/ });
+    const self = within(carried).getByRole("link", { name: /code-reviewer/ });
     expect(self.textContent).toContain("its own context: system prompt");
     expect(self.textContent).toContain("itself");
-    const main = within(carried).getByRole("button", { name: /Main agent/ });
+    const main = within(carried).getByRole("link", { name: /Main agent/ });
     expect(main.textContent).toContain("9%, #3 of 3");
     expect(main.textContent).toContain(
       "name + description · description shown to choose a subagent",
@@ -173,7 +173,7 @@ describe("Item page", () => {
   it("marks uses as a lower bound when the logs show only part of them", async () => {
     open("claude-code:hook:project:PreToolUse:Bash:0.0");
     const strip = await screen.findByRole("list", { name: "Uses per session" });
-    const cells = within(strip).getAllByRole("button");
+    const cells = within(strip).getAllByRole("link");
     expect(cells.map((c) => c.querySelector("b")?.textContent)).toEqual(["0×", "≥1×"]);
     expect(cells[1]?.getAttribute("aria-label")).toMatch(/: at least 1 use$/);
     expect(within(region("Used by")).getByText(/≥\s*1×/)).toBeTruthy();

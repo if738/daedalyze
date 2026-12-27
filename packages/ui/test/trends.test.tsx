@@ -12,11 +12,14 @@ import {
   pointsOf,
 } from "../src/screens/trends/model.ts";
 import { useUi } from "../src/store.ts";
-import { fakeTransport, renderWith } from "./fake.tsx";
+import { fakeTransport, renderWith, resetUi } from "./fake.tsx";
 
 const NOW = new Date(2026, 11, 24, 12).getTime();
 beforeEach(() => useUi.setState({ route: "trends" }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetUi();
+});
 
 const transport = (change: (t: TrendsResult) => TrendsResult = (t) => t) =>
   fakeTransport({
@@ -114,6 +117,9 @@ describe("Trends screen", () => {
     await waitFor(() =>
       expect(t.requests).toContainEqual({ method: "trends/get", params: { weeks: 52 } }),
     );
+    // The charts stay while the longer span is read, and both choices are in the address.
+    expect(screen.queryByText(/^Loading/)).toBeNull();
+    expect(useUi.getState().view).toEqual({ vendor: "codex", weeks: "52" });
   });
 
   it("writes out invisible characters of a title", async () => {

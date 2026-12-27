@@ -15,12 +15,13 @@ import { useOpener, useRpc } from "../api.ts";
 import { Button, CopyButton, ErrorView, Segmented, SourceLink } from "../components.tsx";
 import { formatLocation, plural, shortId } from "../format.ts";
 import { agentLabel, vendorLabel } from "../labels.ts";
+import { useLoadout } from "../screens/context/state.ts";
 import { type ContextRef, useUi } from "../store.ts";
 import { Chip, EmptyState, KeyHint, LevelTag, OriginTag, Panel } from "../ui/primitives.tsx";
 import { Term } from "../ui/Term.tsx";
 import { useCarried, useQueueRows } from "./data.ts";
 import { openQueue, useRailScroll } from "./Frame.tsx";
-import { fixesOf, useFix } from "./fixState.ts";
+import { deletes, fixesOf, useFix } from "./fixState.ts";
 import { rescueFocus } from "./focus.ts";
 import {
   countToFix,
@@ -30,6 +31,7 @@ import {
   rowConcerns,
   sortQueue,
   TIERS,
+  worstLevel,
 } from "./queueModel.ts";
 import { type QueueScope, useQueueState } from "./queueState.ts";
 
@@ -38,6 +40,23 @@ const LEVEL_COLOR: Record<string, string> = {
   warn: "var(--dz-warn)",
   info: "var(--dz-info)",
 };
+
+/** Takes the reader to the items of an agent, as the list with the what-if switches. */
+function showItems(agent: ContextRef): void {
+  useLoadout.getState().setView("list");
+  useUi.getState().showContext(agent);
+  useUi.getState().setQueueOpen(false);
+  let frames = 0;
+  const go = () => {
+    const title = document.getElementById("ld-items");
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+      title.scrollIntoView?.({ block: "start" });
+    } else if (++frames < 60) requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
+}
 
 /** Above this many rows the queue renders only the rows in view. */
 const VIRTUAL_FROM = 80;
@@ -112,7 +131,8 @@ type Item =
  *
  * Keys, while the focus is in the list: J / K or ↓ / ↑ move, O opens the
  * file, C or Enter inspects the component, F opens the preview of its fix, D
- * dismisses the row (kept in the browser), U undoes the last dismissal.
+ * dismisses the row (kept in the browser), U undoes the last dismissal. Dismissing has buttons
+ * too: in every row, and for a whole group at its heading.
  */
 export function FixQueue({
   agent,
@@ -128,7 +148,7 @@ export function FixQueue({
   const setOrder = useQueueState((s) => s.setOrder);
   const restoreAll = useQueueState((s) => s.restoreAll);
   const undo = useQueueState((s) => s.undo);
-  const last = useQueueState((s) => s.last);
+  const undoable = useQueueState((s) => s.before) !== undefined;
   const setQueueOpen = useUi((s) => s.setQueueOpen);
   const preview = limit !== undefined;
   const dismissedCount = q.all.length - q.rows.length;
@@ -165,10 +185,11 @@ export function FixQueue({
             What to change, most important first. Each row names the file; the notes at the end need
             no fix.
           </p>
-          {rows.length > 0 && (
+          {rows.some((r) => fixesOf(r).length > 0) && (
             <p className="dz-qhow">
-              <b>Fix…</b> shows the change to the file, and you apply it. A row without it is yours
-              to edit: open the file, or copy the task for your agent.
+              <b>Fix…</b> and <b>Remove…</b> show the change to the file first, and nothing is
+              written before you agree. A row without them is yours to edit: open the file, or copy
+              the task for your agent.
             </p>
           )}
           <fieldset className="dz-qfilters min-w-0" aria-label="Filter the fix queue">
@@ -245,17 +266,19 @@ export function FixQueue({
           Open fix queue ({q.rows.length})
         </Button>
       )}
-      {!preview && dismissedCount > 0 && (
+      {!preview && (dismissedCount > 0 || undoable) && (
         <p className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">
           <span>{dismissedCount} dismissed</span>
-          {last && (
+          {undoable && (
             <Button kind="text" onClick={undo} aria-keyshortcuts="U">
               Undo (U)
             </Button>
           )}
-          <Button kind="text" onClick={restoreAll}>
-            Restore all
-          </Button>
+          {dismissedCount > 0 && (
+            <Button kind="text" onClick={restoreAll}>
+              Restore all
+            </Button>
+          )}
         </p>
       )}
       {!preview && <Accepted />}
@@ -394,6 +417,24 @@ function QueueList({
     }
   });
 
+  const dismissRow = (row: QueueRow) => {
+    const at = ordered.findIndex((r) => r.id === row.id);
+    const next = ordered[at + 1] ?? ordered[at - 1];
+    pendingFocus.current = next?.id;
+    // The last row: the list gives way to its empty state; the heading keeps the focus.
+    if (!next) box.current?.closest("section")?.querySelector<HTMLElement>("h2")?.focus();
+    dismiss(row.id);
+    setStatus(`Dismissed: ${row.title}. U undoes.`);
+  };
+  const dismissTier = ({ id, label }: (typeof TIERS)[number]) => {
+    const gone = rows.filter((r) => r.tier === id);
+    pendingFocus.current = ordered.find((r) => r.tier !== id)?.id;
+    if (!pendingFocus.current)
+      box.current?.closest("section")?.querySelector<HTMLElement>("h2")?.focus();
+    dismiss(...gone.map((r) => r.id));
+    setStatus(`Dismissed ${plural(gone.length, "row")} of “${label}”. U undoes.`);
+  };
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const target = e.target as HTMLElement;
@@ -419,16 +460,10 @@ function QueueList({
         );
       }
     } else if (row && (key === "c" || (key === "Enter" && onRow))) inspect(row);
-    else if (row && key === "d") {
-      const next = ordered[current + 1] ?? ordered[current - 1];
-      pendingFocus.current = next?.id;
-      // The last row: the list gives way to its empty state; the heading keeps the focus.
-      if (!next) box.current?.closest("section")?.querySelector<HTMLElement>("h2")?.focus();
-      dismiss(row.id);
-      setStatus(`Dismissed: ${row.title}. U undoes.`);
-    } else if (key === "u") {
+    else if (row && key === "d") dismissRow(row);
+    else if (key === "u") {
       undo();
-      setStatus("Restored the last dismissed row.");
+      setStatus("Undone.");
     } else return;
     e.preventDefault();
   };
@@ -440,14 +475,24 @@ function QueueList({
           {item.tier.id === "drift" ? <Term id="drift">{item.tier.label}</Term> : item.tier.label}
         </h3>
         <span className="dz-tier-n">{item.count}</span>
-        {item.tier.id === "notes" && foldable ? (
-          <span className="dz-tier-u">
+        <span className="dz-tier-u">
+          {item.tier.id === "notes" && foldable ? (
             <Button kind="text" size="sm" onClick={() => setNotes(folded)}>
               {folded ? "Show the notes" : "Hide the notes"}
             </Button>
-          </span>
-        ) : (
-          <span className="dz-tier-u">ranked by {item.tier.unit}</span>
+          ) : (
+            `ranked by ${item.tier.unit}`
+          )}
+        </span>
+        {item.count > 1 && (
+          <Button
+            kind="text"
+            size="sm"
+            onClick={() => dismissTier(item.tier)}
+            aria-label={`Dismiss all ${item.count}: ${item.tier.label}`}
+          >
+            Dismiss all
+          </Button>
         )}
       </div>
     ) : (
@@ -457,6 +502,7 @@ function QueueList({
         showTier={!tiers && !compact}
         tabIndex={item.index === current ? 0 : -1}
         onFocus={() => setSelected(item.index)}
+        onDismiss={compact ? undefined : () => dismissRow(item.row)}
       />
     );
 
@@ -514,18 +560,23 @@ export function QueueItem({
   showTier = false,
   tabIndex = 0,
   onFocus,
+  onDismiss,
 }: {
   row: QueueRow;
   compact?: boolean;
   showTier?: boolean;
   tabIndex?: number;
   onFocus?: () => void;
+  onDismiss?: () => void;
 }) {
   const inspect = useInspectRow();
   const tier = TIERS.find((t) => t.id === row.tier);
   const titleId = useId();
   const opener = useOpener();
-  const fixable = fixesOf(row).length > 0;
+  const [first] = fixesOf(row);
+  const fixable = first !== undefined;
+  const removes = deletes(first);
+  const budget = row.agent !== undefined ? row.vendors[0] : undefined;
   const open = !fixable && row.location ? opener(row.location) : undefined;
   const fix = () => useFix.getState().open(row);
   const wasFixed = useFix((s) => s.written === row.id);
@@ -574,11 +625,25 @@ export function QueueItem({
           <Button
             size="sm"
             onClick={fix}
-            aria-label={`Fix: ${row.title}`}
+            aria-label={`${removes ? "Remove" : "Fix"}: ${row.title}`}
             aria-keyshortcuts="F"
-            title="See the change first, then apply it"
+            title={
+              removes
+                ? "See what goes first, then delete it"
+                : "See the change first, then apply it"
+            }
           >
-            Fix…
+            {removes ? "Remove…" : "Fix…"}
+          </Button>
+        )}
+        {budget && (
+          <Button
+            size="sm"
+            onClick={() => showItems({ vendor: budget, agent: row.agent ?? null })}
+            aria-label={`See what to cut: ${row.title}`}
+            title="Its items, largest first, with a switch to try it without each of them"
+          >
+            See what to cut
           </Button>
         )}
         {open && (
@@ -604,13 +669,26 @@ export function QueueItem({
         {!compact && row.sessions.length > 3 && (
           <span className="text-muted">+{row.sessions.length - 3}</span>
         )}
+        {onDismiss && (
+          <Button
+            kind="text"
+            size="sm"
+            className="dz-dismiss"
+            onClick={onDismiss}
+            aria-label={`Dismiss: ${row.title}`}
+            aria-keyshortcuts="D"
+            title="Hide this row; Undo brings it back"
+          >
+            Dismiss
+          </Button>
+        )}
       </div>
     </Panel>
   );
 }
 
 /**
- * The sticky bar that opens the queue drawer below 1180 px: `▲ To fix 13 ·
+ * The sticky bar that opens the queue drawer below 1180 px: `✕ To fix 13 ·
  * <first row> · Open ›`. Pass it as `bar` of the Frame; hidden on wide screens.
  */
 export function FixQueueBar() {
@@ -618,6 +696,7 @@ export function FixQueueBar() {
   const setQueueOpen = useUi((s) => s.setQueueOpen);
   const { toFix, notes } = countToFix(rows);
   const first = toFix > 0 ? rows[0] : undefined;
+  const level = worstLevel(rows);
   return (
     <button
       type="button"
@@ -625,8 +704,8 @@ export function FixQueueBar() {
       aria-controls="dz-fix-queue"
       onClick={() => setQueueOpen(true)}
     >
-      <span className="dz-lvl" data-level={toFix > 0 ? "warn" : "ok"}>
-        <span aria-hidden="true">{toFix > 0 ? "▲" : "✓"}</span> To fix
+      <span className="dz-lvl" data-level={level}>
+        <span aria-hidden="true">{{ error: "✕", warn: "▲", ok: "✓" }[level]}</span> To fix
       </span>
       <b className="dz-num">{toFix}</b>
       <span className="dz-qbar-t">

@@ -11,8 +11,7 @@ import { useMemo, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { Button } from "../../components.tsx";
 import { plural } from "../../format.ts";
-import { kindLabel, shortDateTime, vendorLabel } from "../../labels.ts";
-import { useUi } from "../../store.ts";
+import { kindLabel, nodeDisplayName, shortDateTime, vendorLabel } from "../../labels.ts";
 import {
   EmptyState,
   ErrorView,
@@ -22,6 +21,7 @@ import {
   OriginTag,
   PageHeader,
   Panel,
+  PlaceLink,
   SectionHeader,
   Segmented,
   SourceLink,
@@ -148,7 +148,7 @@ function Body({ data }: { data: Tests }) {
         </>
       )}
       <Panel className="tx-run">
-        <SectionHeader title="From a terminal" level={3} aside="the same runs, with more options" />
+        <SectionHeader title="From a terminal" level={2} aside="the same runs, with more options" />
         <p className="tx-note">
           The plan shows the runs, the cost estimate and the sandbox before anything starts.
         </p>
@@ -194,7 +194,7 @@ function Scenarios({ data }: { data: Tests }) {
         }
       />
       <div className="dz-wtable-wrap">
-        <table className="dz-wtable tx-table">
+        <table className="dz-wtable tx-table tx-scenarios">
           <caption className="sr-only">Scenarios and their mean score per vendor</caption>
           <thead>
             <tr>
@@ -275,7 +275,18 @@ function Scenarios({ data }: { data: Tests }) {
   );
 }
 
+/** Hooks are named by their event and matcher, which the files know and the runs do not. */
+function useNames(): (c: Component) => string {
+  const nodes = useRpc("workspace/ir").data?.nodes;
+  const byId = useMemo(() => new Map((nodes ?? []).map((n) => [n.id, n])), [nodes]);
+  return (c) => {
+    const node = byId.get(c.nodeId);
+    return node ? nodeDisplayName(node) : c.name;
+  };
+}
+
 function Coverage({ data }: { data: Tests }) {
+  const nameOf = useNames();
   const { coverage } = data;
   const [vendor, setVendor] = useState<string>("all");
   const vendors = useMemo(
@@ -299,7 +310,6 @@ function Coverage({ data }: { data: Tests }) {
     () => [...new Set(expected.flatMap((c) => c.cells.map((x) => x.scenario)))].sort(),
     [expected],
   );
-  const show = useUi.getState;
 
   return (
     <section aria-labelledby="tx-coverage" className="tx-section">
@@ -348,13 +358,13 @@ function Coverage({ data }: { data: Tests }) {
               {expected.map((c) => (
                 <tr key={c.nodeId}>
                   <th scope="row">
-                    <button
-                      type="button"
+                    <PlaceLink
                       className="dz-link dz-textbtn tx-comp"
-                      onClick={() => show().showNode(c.nodeId)}
+                      place={{ route: "item", nodeId: c.nodeId }}
                     >
-                      <KindDot kind={c.kind} /> {c.name}
-                    </button>
+                      <KindDot kind={c.kind} />
+                      <span>{nameOf(c)}</span>
+                    </PlaceLink>
                     <div className="tx-sub">
                       {kindLabel(c.kind)} · {vendorLabel(c.vendor)}
                     </div>
@@ -393,13 +403,13 @@ function Coverage({ data }: { data: Tests }) {
           <ul className="tx-gaplist">
             {gap.map((c) => (
               <li key={c.nodeId}>
-                <button
-                  type="button"
+                <PlaceLink
                   className="dz-link dz-textbtn tx-comp"
-                  onClick={() => show().showNode(c.nodeId)}
+                  place={{ route: "item", nodeId: c.nodeId }}
                 >
-                  <KindDot kind={c.kind} /> {c.name}
-                </button>
+                  <KindDot kind={c.kind} />
+                  <span>{nameOf(c)}</span>
+                </PlaceLink>
                 <span className="tx-muted">
                   {kindLabel(c.kind)} · {vendorLabel(c.vendor)} ·{" "}
                   {c.outcome === "unexpected"

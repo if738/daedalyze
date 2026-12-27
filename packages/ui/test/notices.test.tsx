@@ -342,7 +342,7 @@ describe("Notify me", () => {
     act(() => useUi.getState().showLive());
     const { fake } = setup(true);
     renderWith(<App />, Object.assign(fake, { notices: undefined }));
-    await screen.findByRole("button", { name: "Wait for a new session" });
+    await screen.findByRole("link", { name: "Wait for a new session" });
     expect(screen.queryByRole("button", { name: "Notify me" })).toBeNull();
   });
 

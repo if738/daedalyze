@@ -15,11 +15,11 @@ import {
   sortLines,
   squarify,
   suggestedThreshold,
-  thresholdSnippet,
   usageText,
 } from "../src/screens/context/model.ts";
 import { resetLoadout, useLoadout } from "../src/screens/context/state.ts";
 import { useSessionsList } from "../src/screens/sessions/state.ts";
+import { useLimit } from "../src/shell/limitState.ts";
 import { useQueueState } from "../src/shell/queueState.ts";
 import { useUi } from "../src/store.ts";
 import { RpcError } from "../src/transport.ts";
@@ -27,13 +27,14 @@ import { type FakeTransport, fakeTransport, recorded, renderWith, resetUi } from
 
 beforeEach(() => {
   localStorage.clear();
-  useQueueState.setState({ dismissed: new Set(), last: undefined, scope: "all", order: "tiers" });
+  useQueueState.setState({ dismissed: new Set(), before: undefined, scope: "all", order: "tiers" });
 });
 
 afterEach(() => {
   cleanup();
   resetUi();
   resetLoadout();
+  useLimit.getState().close();
   useSessionsList.setState({ vendor: undefined, scrollTop: 0 });
 });
 
@@ -135,7 +136,7 @@ describe("Context screen", () => {
     expect(within(bar).getByRole("button", { name: /^tracker, size unknown/ })).toBeTruthy();
 
     // Cards: largest first, with tokens at start, findings and use.
-    const cards = within(await items()).getAllByRole("button");
+    const cards = within(await items()).getAllByRole("link");
     expect(cards.map((c) => c.getAttribute("aria-label")?.split(",")[0])).toEqual([
       "Instruction CLAUDE.md",
       "Skill security-checklist",
@@ -177,7 +178,7 @@ describe("Context screen", () => {
     expect(within(tile("Sessions") as HTMLElement).getByText("2")).toBeTruthy();
     useSessionsList.setState({ scrollTop: 300 });
     fireEvent.click(
-      within(tile("Sessions") as HTMLElement).getByRole("button", { name: "history" }),
+      within(tile("Sessions") as HTMLElement).getByRole("link", { name: "see them" }),
     );
     expect(useUi.getState().route).toBe("sessions");
     // The list opens on the vendor the tile counts.
@@ -194,9 +195,8 @@ describe("Context screen", () => {
     expect(within(guide).queryByText(/^2 to fix/)).toBeNull();
     fireEvent.click(within(guide).getByRole("button", { name: "All steps" }));
     expect(within(guide).getByText(/^2 to fix/)).toBeTruthy();
-    fireEvent.click(within(guide).getByRole("button", { name: "Show the setting" }));
-    const snippet = await screen.findByText(/^budgets:/);
-    await waitFor(() => expect(document.activeElement?.contains(snippet)).toBe(true));
+    fireEvent.click(within(guide).getByRole("button", { name: "Set a limit" }));
+    expect(useLimit.getState().start).toMatchObject({ vendor: "claude-code", agent: null });
     fireEvent.click(within(guide).getByRole("button", { name: "Hide" }));
     expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
     expect(localStorage.getItem("daedalyze.guide")).toBe("off");
@@ -213,7 +213,7 @@ describe("Context screen", () => {
     );
     const guide = await screen.findByRole("region", { name: "Getting started" });
     expect(within(guide).getByText("1 of 3 done")).toBeTruthy();
-    expect(within(guide).queryByRole("button", { name: "Show the setting" })).toBeNull();
+    expect(within(guide).queryByRole("button", { name: "Set a limit" })).toBeNull();
     unmount();
     renderWith(
       <ContextScreen />,
@@ -277,18 +277,11 @@ describe("Context screen", () => {
     expect(screen.queryByText(/Nothing needs your attention/)).toBeNull();
   });
 
-  it("suggests a limit with a snippet to copy when none is set", async () => {
+  it("opens the form for a limit when none is set", async () => {
     renderWith(<ContextScreen />);
-    const set = await screen.findByRole("button", { name: "Set one" });
+    fireEvent.click(await screen.findByRole("button", { name: "Set a token limit" }));
     expect(screen.getByRole("button", { name: "token limit" })).toBeTruthy();
-    expect(set.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(set);
-    expect(set.getAttribute("aria-expanded")).toBe("true");
-    expect(
-      screen.getByText(
-        (_, el) => el?.tagName === "PRE" && el.textContent === thresholdSnippet(null, 195),
-      ),
-    ).toBeTruthy();
+    expect(useLimit.getState().start).toEqual({ vendor: "claude-code", agent: null, total: 195 });
   });
 
   it("draws the limits and says when the total is over one", async () => {
@@ -304,7 +297,7 @@ describe("Context screen", () => {
 
   it("marks dead weight on the card, the tile and the rail", async () => {
     renderWith(<ContextScreen />, withDeadSkill());
-    const card = within(await items()).getByRole("button", { name: /^Skill security-checklist/ });
+    const card = within(await items()).getByRole("link", { name: /^Skill security-checklist/ });
     expect(card.getAttribute("aria-label")).toContain("dead weight");
     expect(within(card).getByText("Dead weight · 0 / 2 sessions")).toBeTruthy();
     expect(screen.getByText(/1 item never used/)).toBeTruthy();
@@ -369,7 +362,7 @@ describe("Context screen", () => {
     await items();
     fireEvent.click(screen.getByRole("radio", { name: "Treemap" }));
     const map = screen.getByRole("group", { name: "Items by tokens at start, as areas" });
-    const tile = within(map).getByRole("button", { name: /^CLAUDE\.md, 152 tokens, 78%/ });
+    const tile = within(map).getByRole("link", { name: /^CLAUDE\.md, 152 tokens, 78%/ });
     fireEvent.click(tile);
     expect(useUi.getState().nodeId).toBe("claude-code:instruction:project:CLAUDE.md");
   });
@@ -384,7 +377,7 @@ describe("Context screen", () => {
     expect(screen.getByText("≈262")).toBeTruthy();
     expect(screen.getByText("Vendor base + first prompt")).toBeTruthy();
     // S2's first call (4 tok) is below the items: a check, with a link to that call.
-    const s2 = screen.getByRole("button", { name: "S2: 4" });
+    const s2 = screen.getByRole("link", { name: "S2: 4" });
     fireEvent.click(s2);
     expect(useUi.getState().session).toEqual({ vendor: "claude-code", sessionId: "S2" });
     expect(useUi.getState().event).toBe(2);
@@ -401,7 +394,7 @@ describe("Context screen", () => {
     await items();
     fireEvent.click(screen.getByRole("radio", { name: "What-if" }));
     const rail = screen.getByRole("navigation", { name: "Agents" });
-    fireEvent.click(within(rail).getByRole("button", { name: /^code-reviewer, Claude Code/ }));
+    fireEvent.click(within(rail).getByRole("link", { name: /^code-reviewer, Claude Code/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "code-reviewer" })).toBeTruthy();
     expect(screen.getByText("Claude Code · subagent")).toBeTruthy();
     expect(screen.getByRole("list", { name: "Items by tokens at start" })).toBeTruthy();
@@ -426,7 +419,7 @@ describe("Context screen", () => {
     expect(within(hooks).getByText("PreToolUse · Bash")).toBeTruthy();
     const ghosts = screen.getByRole("region", { name: "Used, not in config" });
     fireEvent.click(
-      within(ghosts).getByRole("button", { name: /^skill deploy-prod, not in config/ }),
+      within(ghosts).getByRole("link", { name: /^skill deploy-prod, not in config/ }),
     );
     expect(useUi.getState().route).toBe("session");
     expect(useUi.getState().session).toEqual({ vendor: "claude-code", sessionId: "S1" });
@@ -443,7 +436,7 @@ describe("Context screen", () => {
     ).toBeTruthy();
     expect(screen.getByText("codex/ghost")).toBeTruthy();
     // The way out leads to a real agent, not back to the stale one.
-    fireEvent.click(screen.getByRole("button", { name: "Open Main agent (Claude Code)" }));
+    fireEvent.click(screen.getByRole("link", { name: "Open Main agent (Claude Code)" }));
     expect(useUi.getState().context).toEqual({ vendor: "claude-code", agent: null });
     expect(await screen.findByRole("heading", { level: 1, name: "Main agent" })).toBeTruthy();
   });
@@ -480,7 +473,7 @@ describe("Context screen", () => {
       }),
     );
     expect(await screen.findByText("Your own harness is read: team")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "See it in Structure" }));
+    fireEvent.click(screen.getByRole("link", { name: "See it in Structure" }));
     expect(useUi.getState().route).toBe("structure");
   });
 });
@@ -489,9 +482,6 @@ describe("Context model", () => {
   it("suggests limits 25 % and 50 % above the size, rounded up to 500", () => {
     expect(suggestedThreshold(195)).toEqual({ warn: 500, fail: 1000 });
     expect(suggestedThreshold(10_000)).toEqual({ warn: 12_500, fail: 15_000 });
-    expect(thresholdSnippet("code reviewer", 195)).toBe(
-      'budgets:\n  per_agent:\n    "code reviewer":\n      always_loaded_tokens: { warn: 500, fail: 1000 }',
-    );
   });
 
   it("sorts lines largest first with unknown sizes last", () => {

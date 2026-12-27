@@ -27,7 +27,7 @@ beforeEach(() => {
   localStorage.clear();
   useQueueState.setState({
     dismissed: new Set(),
-    last: undefined,
+    before: undefined,
     scope: "all",
     order: "tiers",
     notes: false,
@@ -50,8 +50,8 @@ describe("App shell", () => {
     expect(groups.getAllByRole("link").map((a) => a.title)).toEqual([
       "Context (Alt+1)",
       "Structure (Alt+2)",
-      "Sessions (Alt+3)",
-      "Tests (Alt+6)",
+      "Sessions (Alt+5)",
+      "Tests (Alt+8)",
     ]);
     // Context is one screen: no row under the bar.
     expect(screen.queryByRole("navigation", { name: /: screens$/ })).toBeNull();
@@ -68,16 +68,19 @@ describe("App shell", () => {
     renderWith(<App />);
     await screen.findByText("/w/basic");
     fireEvent.click(nav("Structure"));
+    // The first screen of a group has the name of the group.
+    const tab = (name: string) =>
+      within(screen.getByRole("navigation", { name: "Screens" })).getByRole("link", { name });
     const row = screen.getByRole("navigation", { name: "Structure: screens" });
     expect(
       within(row)
         .getAllByRole("link")
         .map((a) => a.textContent),
-    ).toEqual(["Graph", "Usage map", "Vendors"]);
+    ).toEqual(["Structure", "Usage map", "Vendors"]);
     fireEvent.click(within(row).getByRole("link", { name: "Usage map" }));
     expect(useUi.getState().route).toBe("map");
     expect(nav("Usage map").getAttribute("aria-current")).toBe("page");
-    expect(nav("Structure").getAttribute("aria-current")).toBe("true");
+    expect(tab("Structure").getAttribute("aria-current")).toBe("true");
     // The page of a session is under Sessions, without the row.
     act(() => useUi.getState().showSession({ vendor: "codex", sessionId: "x" }));
     expect(nav("Sessions").getAttribute("aria-current")).toBe("true");
@@ -115,17 +118,18 @@ describe("App shell", () => {
     await screen.findByText("/w/basic");
     fireEvent.click(nav("Sessions"));
     expect(useUi.getState().route).toBe("sessions");
-    expect(nav("Sessions").getAttribute("aria-current")).toBe("page");
+    for (const link of screen.getAllByRole("link", { name: "Sessions" }))
+      expect(link.getAttribute("aria-current")).toMatch(/^(true|page)$/);
     act(() => {
-      fireEvent.keyDown(window, { key: "5", code: "Digit5", altKey: true });
+      fireEvent.keyDown(window, { key: "3", code: "Digit3", altKey: true });
     });
     expect(useUi.getState().route).toBe("map");
     act(() => {
-      fireEvent.keyDown(window, { key: "7", code: "Digit7", altKey: true });
+      fireEvent.keyDown(window, { key: "9", code: "Digit9", altKey: true });
     });
     expect(useUi.getState().route).toBe("rules");
     act(() => {
-      fireEvent.keyDown(window, { key: "5", code: "Digit5", altKey: true });
+      fireEvent.keyDown(window, { key: "3", code: "Digit3", altKey: true });
     });
     act(() => useUi.getState().showNode("claude-code:agent:project:code-reviewer"));
     // A component is under no nav entry.
@@ -175,7 +179,13 @@ describe("App shell", () => {
     const status = () => screen.getAllByRole("status").find((s) => s.textContent) as HTMLElement;
     expect(screen.getByRole("button", { name: "Importing…" })).toHaveProperty("disabled", true);
     act(() => transport.notify("trace/progress", { vendor: "claude-code", done: 2, total: 5 }));
-    expect(status().textContent).toBe("Importing claude-code logs… 2 / 5");
+    expect(status().textContent).toContain("Importing claude-code logs… 2 / 5");
+    // The count is for the eye: read out with every session it would never end.
+    expect(
+      within(status())
+        .getByText(/2 \/ 5/)
+        .getAttribute("aria-hidden"),
+    ).toBe("true");
     await act(async () =>
       finish({ imported: 3, unchanged: 1, failed: [{ session: "x.jsonl", error: "bad line" }] }),
     );
@@ -595,7 +605,7 @@ describe("narrow panel", () => {
     expect(useUi.getState().queueOpen).toBe(false);
 
     // A pick switches the agent and closes the drawer.
-    fireEvent.click(within(rail).getByRole("button", { name: /^reviewer, Codex,/ }));
+    fireEvent.click(within(rail).getByRole("link", { name: /^reviewer, Codex,/ }));
     expect(useUi.getState().railOpen).toBe(false);
     expect(useUi.getState().context).toEqual({ vendor: "codex", agent: "reviewer" });
     expect(await toggleOf(/^Switch agent: reviewer, Codex \(4 of 4\)$/)).toBeTruthy();
@@ -612,13 +622,13 @@ describe("narrow panel", () => {
     expect(items.map((i) => i.getAttribute("aria-keyshortcuts"))).toEqual([
       "Alt+1",
       "Alt+2",
-      "Alt+5",
-      "Alt+4",
       "Alt+3",
-      "Alt+8",
-      "Alt+9",
+      "Alt+4",
+      "Alt+5",
       "Alt+6",
       "Alt+7",
+      "Alt+8",
+      "Alt+9",
     ]);
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
     expect(items[4]?.textContent).toContain("3 sessions imported");
@@ -659,9 +669,10 @@ describe("demo modes", () => {
     const main = answer<ContextListResult>("dead", "context/list").contexts[0];
     expect(main?.deadWeight).toEqual({ tokens: 25, items: 1 });
     const rows = buildQueue(answer<FindingsResult>("dead", "findings/list").findings);
-    expect(rows.slice(0, 2).map((r) => [r.tier, r.impact])).toEqual([
-      ["tokens", "−25 tok"],
-      ["tokens", "+15 tok"],
+    // The crossed limit is an error, so it is first although it saves less.
+    expect(rows.slice(0, 2).map((r) => [r.tier, r.level, r.impact])).toEqual([
+      ["tokens", "error", "+15 tok"],
+      ["tokens", "warn", "−25 tok"],
     ]);
     const item = answer<UsageMapResult>("dead", "usage/map").items.find(
       (i) => i.nodeId === DEAD_NODE,
@@ -695,6 +706,43 @@ describe("places", () => {
       expect(parsePlace(`#${formatPlace(place)}`)).toEqual(place);
       expect(parsePlace(`?${formatPlaceQuery(place)}`)).toEqual(place);
     }
+  });
+
+  it("carries the filters and views of a screen, and nothing else of an address", () => {
+    const view = { vendor: "codex", weeks: "52", view: "table" };
+    expect(formatPlace({ route: "trends", view })).toBe("/trends?vendor=codex&weeks=52&view=table");
+    expect(formatPlace({ route: "map", view: { kinds: "skill,agent" } })).toBe(
+      "/map?kinds=skill,agent",
+    );
+    const session = { vendor: "codex", sessionId: "S1" };
+    const places: Place[] = [
+      { route: "trends", view },
+      { route: "structure", view: { layers: "project,user", hide: "canUse" } },
+      { route: "sessions", view: { outcome: "failures", sort: "peak" } },
+      { route: "session", session, event: 3, view: { axis: "calls" } },
+      { route: "context", context: { vendor: "codex", agent: null }, view: { view: "list" } },
+    ];
+    for (const place of places) expect(parsePlace(`#${formatPlace(place)}`)).toEqual(place);
+    expect(parsePlace("?route=trends&weeks=26")).toEqual({
+      route: "trends",
+      view: { weeks: "26" },
+    });
+    expect(parsePlace("#/trends?theme=dark")).toEqual({ route: "trends" });
+    expect(parsePlace("#/live?view=table")).toEqual({ route: "live" });
+  });
+
+  it("keeps the view within a screen, leaves it behind on the next and finds it on the way back", () => {
+    const ui = useUi.getState();
+    ui.showScreen("trends");
+    ui.setView({ weeks: "52", view: "table" });
+    ui.setView({ view: undefined });
+    expect(useUi.getState()).toMatchObject({ view: { weeks: "52" } });
+    ui.showScreen("map");
+    expect(useUi.getState().view).toBeUndefined();
+    ui.back();
+    expect(useUi.getState()).toMatchObject({ route: "trends", view: { weeks: "52" } });
+    // A filter is no step of its own.
+    expect(useUi.getState().history.map((p) => p.route)).toEqual(["context"]);
   });
 
   it("opens the links of the four-tab UI and names what is missing", () => {

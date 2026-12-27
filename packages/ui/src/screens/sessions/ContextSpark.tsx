@@ -3,7 +3,7 @@
  * bucket (`SessionStats.sparkline`) as a thin line, without an area fill,
  * over a faint baseline at 0. Every row shares one log scale whose top is `top` (the largest peak
  * listed), so a session of 4 tokens and one of 5,000 differ at a glance.
- * Dots mark the points when there are 12 or fewer; a red dashed tick at the
+ * Dots mark the points when there are 12 or fewer; a dashed tick at the
  * right end says the session was compacted (the stats give no position).
  */
 

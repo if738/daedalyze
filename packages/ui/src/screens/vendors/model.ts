@@ -61,6 +61,30 @@ export function statusOf(item: DriftItem): PairStatus {
   return item.status;
 }
 
+/** So many rows that say the same stand one by one; more of them are one line until it is opened. */
+export const FOLD_OVER = 6;
+
+export type RowBlock =
+  { row: PairRow } | { status: PairStatus; missing: "a" | "b" | undefined; rows: PairRow[] };
+
+/** The rows of a family with long runs of the same answer as one block each; what differs never. */
+export function blocksOf(rows: readonly PairRow[]): RowBlock[] {
+  const missing = (r: PairRow) => (r.a ? (r.b ? undefined : "b") : "a");
+  const alike = (p: PairRow, q: PairRow) => p.status === q.status && missing(p) === missing(q);
+  const out: RowBlock[] = [];
+  for (let i = 0; i < rows.length; ) {
+    const first = rows[i] as PairRow;
+    let end = i + 1;
+    while (end < rows.length && alike(first, rows[end] as PairRow)) end += 1;
+    const run = rows.slice(i, end);
+    if (run.length > FOLD_OVER && first.status !== "diverged")
+      out.push({ status: first.status, missing: missing(first), rows: run });
+    else out.push(...run.map((row) => ({ row })));
+    i = end;
+  }
+  return out;
+}
+
 /** Every pair of vendors, in the order of the report: `[a, b]` with `a` first. */
 export function vendorPairs(vendors: readonly string[]): [string, string][] {
   const out: [string, string][] = [];

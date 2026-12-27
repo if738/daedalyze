@@ -7,6 +7,7 @@ import { useRpc, useTransport } from "../api.ts";
 import { vendorLabel } from "../labels.ts";
 import { useUi } from "../store.ts";
 import { LevelTag } from "../ui/primitives.tsx";
+import { FieldProblems, focusField, useDraft } from "./fields.tsx";
 import { useNew } from "./newState.ts";
 import { VendorPicker } from "./VendorPicker.tsx";
 import { ChangeView, onCtrlEnter, Problem, useChange, WriteFoot, WriteSteps } from "./writing.tsx";
@@ -36,7 +37,8 @@ export function WorkflowBody({
   const creates = init?.creates ?? [];
   const blueprints = init?.blueprints ?? [];
   const [name, setName] = useState<BlueprintInfo["name"]>();
-  const [picked, setPicked] = useState<readonly string[]>();
+  const [picked, setPicked] = useDraft<readonly string[] | undefined>("vendors", undefined);
+  const [sent, setSent] = useState(false);
   const blueprint = blueprints.find((b) => b.name === name) ?? blueprints[0];
   const vendors = picked ?? creates.filter((c) => c.here).map((c) => c.vendor);
   const asked: InitParams | undefined =
@@ -64,7 +66,11 @@ export function WorkflowBody({
   });
   const { shown, write, writable } = change;
   const show = () => {
-    if (!asked) return;
+    if (!asked) {
+      setSent(true);
+      focusField(document.getElementById(form), ["vendors"]);
+      return;
+    }
     write.reset();
     plan.mutate(asked);
   };
@@ -122,7 +128,11 @@ export function WorkflowBody({
               come with it.
             </small>
           )}
-          <VendorPicker creates={creates} vendors={vendors} onPick={setPicked} />
+          <FieldProblems
+            value={sent && vendors.length === 0 ? { vendors: "Choose at least one." } : {}}
+          >
+            <VendorPicker creates={creates} vendors={vendors} onPick={setPicked} />
+          </FieldProblems>
         </form>
         <div aria-live="polite" ref={answer}>
           {plan.isPending && <p className="dz-fixnote">Working out the files…</p>}
@@ -177,7 +187,7 @@ export function WorkflowBody({
         change={change}
         dirty={dirty}
         close={close}
-        show={{ form, text: "Show the files", disabled: !dirty || !asked || plan.isPending }}
+        show={{ form, text: "Show the files", disabled: !dirty || !blueprint || plan.isPending }}
       />
     </div>
   );

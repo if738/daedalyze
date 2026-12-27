@@ -2,6 +2,7 @@ import { ToggleGroup } from "radix-ui";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useOpener, useReload } from "./api.ts";
+import { copyLabel, copyStatus, useClipboard } from "./copy.ts";
 import { formatLocation, formatTokens } from "./format.ts";
 import { useUi } from "./store.ts";
 import { type FileLocation, RpcError } from "./transport.ts";
@@ -335,39 +336,28 @@ export function Segmented<T extends string>({
 
 /** Copies a path where no editor can open it (the browser): the path stays usable. */
 function CopyPath({ text, path }: { text: string; path: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useClipboard();
   const editor = useUi((s) => s.editor);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
-  if (!clipboard) return <span className="font-mono text-muted">{text}</span>;
+  if (!copy) return <span className="font-mono text-muted">{text}</span>;
   return (
     <>
       <button
         type="button"
         className="dz-motion inline-flex cursor-pointer items-baseline gap-1.5 border-0 bg-transparent p-0 text-left font-mono text-fg-2 hover:text-fg"
         title={`Copy ${path} (${editor === "none" ? "to open files, choose an editor in Settings" : "it is outside the repository"})`}
-        onClick={() =>
-          void clipboard.writeText(path).then(
-            () => setCopied(true),
-            () => {},
-          )
-        }
+        onClick={() => copy(path)}
       >
         <span>{text}</span>
-        <span className="dz-micro font-sans text-xs text-muted">{copied ? "Copied" : "Copy"}</span>
+        <span className="dz-micro font-sans text-xs text-muted">{copyLabel(copied)}</span>
       </button>
       <span role="status" className="sr-only">
-        {copied ? `Copied ${path}` : ""}
+        {copyStatus(copied, path)}
       </span>
     </>
   );
 }
 
-/** Copies a text and says so for 1.5 s; hidden where there is no clipboard. */
+/** Copies a text and says how it went; hidden where there is no clipboard. */
 export function CopyButton({
   text,
   what,
@@ -377,31 +367,15 @@ export function CopyButton({
   what: string;
   label?: string;
 }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
-  if (!clipboard) return null;
+  const { copied, copy } = useClipboard();
+  if (!copy) return null;
   return (
     <>
-      <Button
-        kind="secondary"
-        size="sm"
-        title={`Copy the ${what}`}
-        onClick={() =>
-          void clipboard.writeText(text).then(
-            () => setCopied(true),
-            () => {},
-          )
-        }
-      >
-        {copied ? "Copied" : label}
+      <Button kind="secondary" size="sm" title={`Copy the ${what}`} onClick={() => copy(text)}>
+        {copyLabel(copied, label)}
       </Button>
       <span role="status" className="sr-only">
-        {copied ? `Copied the ${what}` : ""}
+        {copyStatus(copied, `the ${what}`)}
       </span>
     </>
   );

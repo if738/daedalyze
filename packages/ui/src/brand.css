@@ -16,24 +16,24 @@
   color-scheme: dark;
   /* surfaces */
   --dz-bg: #141315;
-  --dz-panel: #19181a;
-  --dz-card: #1d1c1f;
-  --dz-input: #1f1e21;
-  --dz-raised: #252427;
-  --dz-badge: #2d2b2f;
-  --dz-hover: #232225;
+  --dz-panel: #1b1a1d;
+  --dz-card: #242327;
+  --dz-input: #212024;
+  --dz-raised: #2f2d32;
+  --dz-badge: #37343a;
+  --dz-hover: #2b292e;
   --dz-selected: #43191f;
   --dz-selected-fg: #ffffff;
-  --dz-focus-fill: #232225;
-  --dz-header: #19181a;
+  --dz-focus-fill: #2b292e;
+  --dz-header: #1b1a1d;
   /* lines */
-  --dz-border: #2b292d;
-  --dz-border-strong: #3d3a40;
+  --dz-border: #38353b;
+  --dz-border-strong: #4d4951;
   --dz-control-border: #6f6a72;
   /* text */
   --dz-fg: #f4f1ef;
   --dz-fg-2: #cfc9c8;
-  --dz-muted: #a39c9d;
+  --dz-muted: #aaa3a4;
   --dz-badge-fg: #cfc9c8;
   --dz-link: #f2c6c3;
   /* the red: a mark, a text on graphite, a fill under white text */
@@ -52,8 +52,8 @@
   --dz-warn: #f5c75c;
   --dz-info: #7cc0f0;
   --dz-ok: #5fcf98;
-  /* chart series: the first one is the red line */
-  --dz-chart-1: #f04a5d;
+  /* chart series: the first one is a pale steel, never the red */
+  --dz-chart-1: #9cc4d6;
   --dz-chart-2: #7cc0f0;
   --dz-chart-3: #5fcf98;
   --dz-chart-4: #b7a0f0;
@@ -93,7 +93,7 @@
   --dz-glow-mark: 0 0 12px rgb(232 52 74 / 0.6);
   --dz-node-glow: 0.18;
   --dz-scrollbar-hover: rgb(163 156 157 / 0.55);
-  /* the links of Structure: its charts are red and light blue */
+  /* the links of Structure: its charts are steel and light blue */
   --dz-link-used: var(--dz-warn);
   --dz-link-set: var(--dz-kind-instruction);
 }
@@ -149,39 +149,39 @@
 :root[data-theme="daedalyze"]
   :is(.dz-hero h1, .ld-ihero h1, .ss-line1 h1, .dz-welcome h1, .dz-nf h1) {
   font-weight: 700;
-  font-size: 36px;
+  font-size: var(--dz-text-3xl);
   line-height: 1.05;
 }
 :root[data-theme="daedalyze"] .dz-big .dz-val {
   font-weight: 700;
-  font-size: 46px;
+  font-size: var(--dz-text-4xl);
   line-height: 1;
 }
 :root[data-theme="daedalyze"] .dz-big[data-size="md"] .dz-val {
-  font-size: 32px;
+  font-size: var(--dz-text-3xl);
 }
 :root[data-theme="daedalyze"] .dz-big .dz-val small {
   font-family: var(--dz-font);
 }
 :root[data-theme="daedalyze"] :is(.dz-tile .dz-tile-v, .ss-stat b, .ld-costlist b, .ld-ucell b) {
-  font-size: 26px;
+  font-size: var(--dz-text-2xl);
   line-height: 1.15;
 }
 :root[data-theme="daedalyze"] :is(.dz-vs-name, .dz-stat-value) {
-  font-size: 26px;
+  font-size: var(--dz-text-2xl);
 }
 :root[data-theme="daedalyze"] :is(.dz-railhead h2, .dz-qhead h2, .ed-title, .dz-sd-head h2) {
-  font-size: 21px;
+  font-size: var(--dz-text-xl);
   line-height: 1.2;
 }
 :root[data-theme="daedalyze"] :is(.dz-h, .dz-empty .dz-empty-t, .dz-welcome-act h2) {
-  font-size: 18px;
+  font-size: var(--dz-text-xl);
 }
 :root[data-theme="daedalyze"] :is(.dz-tierh h3, .dz-tierh .dz-tier-n, .dz-char .dz-char-nm) {
-  font-size: 16px;
+  font-size: var(--dz-text-lg);
 }
 :root[data-theme="daedalyze"] :is(.tl-lname, .ld-tm b) {
-  font-size: 15px;
+  font-size: var(--dz-text-lg);
 }
 /* An aside beside a section title stays in the UI font. */
 :root[data-theme="daedalyze"] .dz-h :is(.dz-aside, .dz-seg, .dz-btn) {
@@ -202,7 +202,7 @@
 }
 :root[data-theme="daedalyze"] .dz-brand b {
   font-weight: 700;
-  font-size: 19px;
+  font-size: var(--dz-text-xl);
   line-height: 1.1;
   letter-spacing: 0.03em;
 }
@@ -216,7 +216,7 @@
   height: auto;
   border-radius: 0;
   font-weight: 600;
-  font-size: 17px;
+  font-size: var(--dz-text-lg);
 }
 :root[data-theme="daedalyze"] .dz-nav a[aria-current] {
   background: none;
@@ -229,7 +229,7 @@
   box-shadow: var(--dz-glow-mark);
 }
 :root[data-theme="daedalyze"] .dz-screenmenu {
-  font-size: 16px;
+  font-size: var(--dz-text-lg);
 }
 :root[data-theme="daedalyze"] .dz-count {
   font-family: var(--dz-font);
@@ -279,19 +279,19 @@
   border-radius: 0;
 }
 :root[data-theme="daedalyze"] .ld-card .ld-nm {
-  font-size: 20px;
+  font-size: var(--dz-text-xl);
   line-height: 1.15;
 }
 :root[data-theme="daedalyze"] .ld-slot[data-big] .ld-nm {
-  font-size: 26px;
+  font-size: var(--dz-text-2xl);
 }
 :root[data-theme="daedalyze"] .ld-card .ld-price {
   font-weight: 700;
-  font-size: 22px;
+  font-size: var(--dz-text-xl);
   line-height: 1.05;
 }
 :root[data-theme="daedalyze"] .ld-slot[data-big] .ld-price {
-  font-size: 32px;
+  font-size: var(--dz-text-3xl);
 }
 :root[data-theme="daedalyze"] .ld-price small {
   font-family: var(--dz-font);
@@ -315,13 +315,13 @@
 @media (max-width: 900px) {
   :root[data-theme="daedalyze"] .dz-nav a {
     padding: 0 7px;
-    font-size: 15px;
+    font-size: var(--dz-text-lg);
   }
   :root[data-theme="daedalyze"]
     :is(.dz-hero h1, .ld-ihero h1, .ss-line1 h1, .dz-welcome h1, .dz-nf h1) {
-    font-size: 30px;
+    font-size: var(--dz-text-2xl);
   }
   :root[data-theme="daedalyze"] .dz-big .dz-val {
-    font-size: 36px;
+    font-size: var(--dz-text-3xl);
   }
 }

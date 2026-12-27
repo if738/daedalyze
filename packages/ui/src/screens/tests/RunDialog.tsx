@@ -7,6 +7,7 @@ import { keyOf, useTransport } from "../../api.ts";
 import { Button } from "../../components.tsx";
 import { plural } from "../../format.ts";
 import { vendorLabel } from "../../labels.ts";
+import { Field, FieldProblems } from "../../shell/fields.tsx";
 import { VendorPicker } from "../../shell/VendorPicker.tsx";
 import { Problem, WriteDialog } from "../../shell/writing.tsx";
 import { inEditor, RpcError } from "../../transport.ts";
@@ -52,14 +53,16 @@ function Body({ scenarios, onStarted }: { scenarios: string[]; onStarted: () => 
 
   const count = Number(runs);
   const maxCostUsd = Number(limit.replace(",", "."));
-  const wrong =
-    runs.trim() !== "" && !(Number.isInteger(count) && count >= 1 && count <= MAX_RUNS)
-      ? `Runs of each scenario: a whole number from 1 to ${MAX_RUNS}, or nothing.`
-      : !(maxCostUsd > 0 && maxCostUsd <= 10_000)
-        ? "The limit has to be more than 0 dollars."
-        : picked?.length === 0
-          ? "Choose a vendor."
-          : undefined;
+  const problems = {
+    ...(maxCostUsd > 0 && maxCostUsd <= 10_000
+      ? {}
+      : { limit: "More than 0 dollars, and at most 10,000." }),
+    ...(runs.trim() === "" || (Number.isInteger(count) && count >= 1 && count <= MAX_RUNS)
+      ? {}
+      : { runs: `A whole number from 1 to ${MAX_RUNS}, or nothing.` }),
+    ...(picked?.length === 0 ? { vendors: "Choose at least one." } : {}),
+  };
+  const wrong = Object.keys(problems).length > 0;
   const params: RunParams = {
     scenarios,
     maxCostUsd,
@@ -72,7 +75,7 @@ function Body({ scenarios, onStarted }: { scenarios: string[]; onStarted: () => 
     queryKey: ["runs/plan", settled],
     queryFn: ({ signal }) =>
       transport.request("runs/plan", JSON.parse(settled) as RunParams, signal),
-    enabled: wrong === undefined && settled === now,
+    enabled: !wrong && settled === now,
     // The history, Docker and the files may all be other ones the next time.
     staleTime: 0,
     gcTime: 0,
@@ -92,7 +95,7 @@ function Body({ scenarios, onStarted }: { scenarios: string[]; onStarted: () => 
       if (error instanceof RpcError && error.code === ErrorCodes.Stale) void plan.refetch();
     },
   });
-  const shown = wrong === undefined && settled === now && !plan.isFetching ? plan.data : undefined;
+  const shown = !wrong && settled === now && !plan.isFetching ? plan.data : undefined;
   const ready =
     shown !== undefined && shown.blocked.length === 0 && shown.missingKeys.length === 0
       ? shown
@@ -114,37 +117,43 @@ function Body({ scenarios, onStarted }: { scenarios: string[]; onStarted: () => 
         tabIndex={0}
       >
         <form className="dz-newform" onSubmit={(e) => e.preventDefault()}>
-          <label>
-            Cost limit in dollars
-            <input
-              data-autofocus=""
-              inputMode="decimal"
-              autoComplete="off"
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-            />
-          </label>
-          <label>
-            Runs of each scenario
-            <input
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="as the scenario says"
-              value={runs}
-              onChange={(e) => setRuns(e.target.value)}
-            />
-          </label>
-          {vendors.length > 1 && (
-            <VendorPicker
-              creates={vendors.map((vendor) => ({ vendor, here: true }))}
-              vendors={picked ?? vendors}
-              onPick={setPicked}
-            />
-          )}
+          <FieldProblems value={problems}>
+            <Field name="limit" label="Cost limit in dollars">
+              {(field) => (
+                <input
+                  {...field}
+                  data-autofocus=""
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={limit}
+                  onChange={(e) => setLimit(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field name="runs" label="Runs of each scenario">
+              {(field) => (
+                <input
+                  {...field}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="as the scenario says"
+                  value={runs}
+                  onChange={(e) => setRuns(e.target.value)}
+                />
+              )}
+            </Field>
+            {vendors.length > 1 && (
+              <VendorPicker
+                creates={vendors.map((vendor) => ({ vendor, here: true }))}
+                vendors={picked ?? vendors}
+                onPick={setPicked}
+              />
+            )}
+          </FieldProblems>
         </form>
         <div aria-live="polite">
           {wrong ? (
-            <Problem>{wrong}</Problem>
+            <p className="dz-fixnote">Correct the marked field to see the plan.</p>
           ) : plan.error && !plan.isFetching ? (
             <Problem>{plan.error.message}</Problem>
           ) : shown ? (

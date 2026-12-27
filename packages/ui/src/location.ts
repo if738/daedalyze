@@ -1,4 +1,32 @@
-import { type Place, routeOfTab } from "./store.ts";
+import { type Place, type Route, routeOfTab } from "./store.ts";
+
+/** The filters and views each screen keeps in its address. */
+const VIEW_KEYS: Partial<Record<Route, readonly string[]>> = {
+  context: ["view", "bar"],
+  structure: ["view", "layers", "hide"],
+  map: ["view", "by", "vendor", "kinds"],
+  vendors: ["pair", "rows"],
+  sessions: ["vendor", "outcome", "sort"],
+  session: ["view", "axis", "family", "agent"],
+  trends: ["vendor", "weeks", "view"],
+  rules: ["status", "vendor"],
+};
+
+/** Only the keys of the route are read: the rest of an address may say anything. */
+function viewOf(route: Route, query: URLSearchParams): Pick<Place, "view"> {
+  const view = (VIEW_KEYS[route] ?? []).flatMap((key) => {
+    const value = query.get(key);
+    return value ? [[key, value]] : [];
+  });
+  return view.length > 0 ? { view: Object.fromEntries(view) } : {};
+}
+
+function viewQuery(place: Place): [string, string][] {
+  return (VIEW_KEYS[place.route] ?? []).flatMap((key): [string, string][] => {
+    const value = place.view?.[key];
+    return value ? [[key, value]] : [];
+  });
+}
 
 /**
  * A place of the UI as text, so a reload in the browser keeps it and a place
@@ -7,6 +35,9 @@ import { type Place, routeOfTab } from "./store.ts";
  *   #/context/<vendor>/<agent|main>   #/item/<nodeId>   #/sessions
  *   #/session/<vendor>/<sessionId>?e=<event>   #/live   #/live/new?since=<ms>
  *   #/live/<vendor>/<sessionId>   #/vendors   #/map   #/structure   #/firstrun
+ *
+ * The filters and views of a screen follow as parameters where they are not as at the start:
+ * `#/trends?weeks=52&view=table` (`VIEW_KEYS`).
  *
  * The demo and links may give it as query parameters instead:
  * `?route=item&node=<id>`, `?route=session&vendor=codex&session=<id>&event=3`,
@@ -42,6 +73,9 @@ export function parsePlace(text: string): Place | undefined {
     place.event = Number(event);
   }
   if (route === "notfound" && query.get("missing")) place.missing = query.get("missing") as string;
+  // The parameters that name an agent or a session in this form are not filters.
+  if (place.route !== "session" && place.route !== "sessions")
+    Object.assign(place, viewOf(place.route, query));
   return completePlace(place, raw);
 }
 
@@ -84,6 +118,7 @@ function parsePath(raw: string): Place {
     place.live = { vendor: a, sessionId: parts.slice(2).join("/") };
   }
   if (route === "notfound" && a) place.missing = parts.slice(1).join("/");
+  Object.assign(place, viewOf(route, query));
   return completePlace(place, raw);
 }
 
@@ -98,6 +133,12 @@ const seg = (s: string) => encodeURIComponent(s);
 
 /** The hash path of a place (without `#`): only what the route shows, so a URL names one place. */
 export function formatPlace(place: Place): string {
+  const path = pathOf(place);
+  const view = new URLSearchParams(viewQuery(place)).toString().replaceAll("%2C", ",");
+  return view ? `${path}${path.includes("?") ? "&" : "?"}${view}` : path;
+}
+
+function pathOf(place: Place): string {
   switch (place.route) {
     case "context":
       return place.context
@@ -140,5 +181,7 @@ export function formatPlaceQuery(place: Place): string {
     if (place.live === NEW && place.since !== undefined) query.set("since", String(place.since));
   }
   if (place.route === "notfound" && place.missing) query.set("missing", place.missing);
+  if (place.route !== "session" && place.route !== "sessions")
+    for (const [key, value] of viewQuery(place)) query.set(key, value);
   return query.toString();
 }

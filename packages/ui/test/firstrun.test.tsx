@@ -46,14 +46,14 @@ describe("First run", () => {
     const panel = screen.getByRole("region", { name: "Which of them are used?" });
     expect(within(panel).getByText(/^Your Claude Code and Codex session logs tell/)).toBeTruthy();
     expect(within(panel).getByText(/^Everything stays on this computer/)).toBeTruthy();
-    expect(within(panel).getAllByRole("button")).toHaveLength(2);
+    expect(within(panel).getAllByRole("button")).toHaveLength(1);
     fireEvent.click(within(bar).getByRole("button", { name: /^CLAUDE\.md, 152 tokens/ }));
     expect(useUi.getState()).toMatchObject({
       route: "item",
       nodeId: "claude-code:instruction:project:CLAUDE.md",
     });
     act(() => useUi.getState().showScreen("firstrun"));
-    fireEvent.click(within(panel).getByRole("button", { name: "Skip for now" }));
+    fireEvent.click(within(panel).getByRole("link", { name: "Skip for now" }));
     expect(useUi.getState().route).toBe("context");
   });
 
@@ -85,9 +85,10 @@ describe("First run", () => {
     expect(useUi.getState().route).toBe("firstrun");
     // One statement, one button for it, and the way to everything else.
     expect(await within(result).findAllByRole("listitem")).toHaveLength(1);
-    expect(within(result).getAllByRole("button")).toHaveLength(2);
+    const ways = result.querySelectorAll<HTMLElement>("a, button");
+    expect(ways).toHaveLength(2);
     expect(within(result).queryByRole("progressbar")).toBeNull();
-    fireEvent.click(within(result).getAllByRole("button")[0] as HTMLElement);
+    fireEvent.click(ways[0] as HTMLElement);
     expect(useUi.getState().route).not.toBe("firstrun");
   });
 
@@ -101,7 +102,7 @@ describe("First run", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Import sessions" }));
     expect(await screen.findByText(/^No session of this repository found/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Skip for now" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Skip for now" })).toBeTruthy();
   });
 
   it("starts a repository without a harness with an example", async () => {

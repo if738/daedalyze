@@ -68,20 +68,8 @@ export function suggestedThreshold(total: number): { warn: number; fail: number 
   return { warn, fail };
 }
 
-/** YAML key of an agent name, quoted when it is not a plain word. */
-const yamlKey = (name: string): string => (/^[\w.-]+$/.test(name) ? name : JSON.stringify(name));
-
 /** The config file that sets limits. */
 export const CONFIG_FILE = ".daedalyze/config.yaml";
-
-/** A minimal `budgets` section that sets a limit for this agent, to copy into the config. */
-export function thresholdSnippet(agent: string | null, total: number): string {
-  const { warn, fail } = suggestedThreshold(total);
-  const limits = `{ warn: ${warn}, fail: ${fail} }`;
-  return agent === null
-    ? `budgets:\n  always_loaded_tokens: ${limits}`
-    : `budgets:\n  per_agent:\n    ${yamlKey(agent)}:\n      always_loaded_tokens: ${limits}`;
-}
 
 /** What a line's use looks like on a card: the words and whether it is bad news. */
 export function usageText(
@@ -279,13 +267,7 @@ export function squarify<T>(
   return out;
 }
 
-/** `Dec 1` from an ISO time, in local time; `—` without one. */
-export function day(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
+export { shortDay as day } from "../../labels.ts";
 
 /** A what-if difference with its sign: `−4,183`, `±0`. */
 export const minus = (n: number): string => (n > 0 ? `−${formatNumber(n)}` : "±0");

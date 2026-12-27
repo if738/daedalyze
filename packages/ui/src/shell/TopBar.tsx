@@ -133,9 +133,19 @@ function ActivityStatus() {
         );
       } else if (activity.status === "success") content = "Reloaded the harness files";
     } else if (activity.status === "pending") {
-      content = progress
-        ? `Importing ${progress.vendor} logs… ${progress.done} / ${progress.total}`
-        : "Importing logs…";
+      // Said once for each vendor, not with every session.
+      content = (
+        <>
+          <span className="sr-only">
+            {progress ? `Importing ${progress.vendor} logs` : "Importing logs"}
+          </span>
+          <span aria-hidden="true">
+            {progress
+              ? `Importing ${progress.vendor} logs… ${progress.done} / ${progress.total}`
+              : "Importing logs…"}
+          </span>
+        </>
+      );
     } else if (activity.status === "error") {
       tone = "error";
       content = (
@@ -455,13 +465,14 @@ export function TopBar() {
         {traces && (
           <button
             type="button"
-            className="dz-iconbtn"
+            className="dz-iconbtn dz-importbtn"
             disabled={busy}
             onClick={() => importing.mutate(undefined)}
             aria-label={busy ? "Importing…" : "Import sessions"}
             title="Import sessions: read the session logs of this repository again"
           >
             <Icon name="import" size={16} />
+            <span className="dz-label">{busy ? "Importing…" : "Import"}</span>
           </button>
         )}
         <button

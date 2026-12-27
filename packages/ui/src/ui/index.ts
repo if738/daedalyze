@@ -17,6 +17,7 @@ export {
 } from "../components.tsx";
 export { CapacityBar, CapacityLegend, type CapacitySegment } from "./CapacityBar.tsx";
 export { Icon, type IconName, Mark } from "./icons.tsx";
+export { LinkButton, PlaceLink } from "./PlaceLink.tsx";
 export {
   BigNumber,
   Chip,

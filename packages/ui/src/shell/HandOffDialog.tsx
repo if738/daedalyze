@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRpc, useTransport } from "../api.ts";
 import { kindLabel, vendorLabel } from "../labels.ts";
 import { LevelTag } from "../ui/primitives.tsx";
+import { FieldProblems, focusField } from "./fields.tsx";
 import { type HandOffStart, useHandOff } from "./handOffState.ts";
 import { VendorPicker } from "./VendorPicker.tsx";
 import { ChangeView, onCtrlEnter, Problem, useChange, WriteDialog, WriteFoot } from "./writing.tsx";
@@ -112,7 +113,7 @@ function HandOffBody({
           ...(place === STAYS ? {} : { before: place === LAST ? null : place }),
         }),
   };
-  const complete = to !== "" && picked?.length !== 0;
+  const [sent, setSent] = useState(false);
   // Asked for by the user, not a query: after writing, the same question has another answer.
   const plan = useMutation({
     mutationFn: (asked: HandOffParams) => transport.request("handoff/plan", asked),
@@ -136,7 +137,12 @@ function HandOffBody({
   });
   const { shown, write, writable } = change;
   const show = () => {
-    if (!complete) return;
+    if (to === "") return;
+    if (picked?.length === 0) {
+      setSent(true);
+      focusField(document.getElementById(form), ["vendors"]);
+      return;
+    }
     write.reset();
     mutate(params);
   };
@@ -228,15 +234,20 @@ function HandOffBody({
               </>
             )}
             {all.length > 1 && (
-              <VendorPicker
-                creates={all.map((vendor) => ({ vendor, here: true }))}
-                vendors={picked ?? all}
-                onPick={setPicked}
-              />
+              <FieldProblems
+                value={sent && picked?.length === 0 ? { vendors: "Choose at least one." } : {}}
+              >
+                <VendorPicker
+                  creates={all.map((vendor) => ({ vendor, here: true }))}
+                  vendors={picked ?? all}
+                  onPick={setPicked}
+                />
+              </FieldProblems>
             )}
           </form>
         )}
         <div aria-live="polite" ref={answer}>
+          {plan.isPending && <p className="dz-fixnote">Working out the change…</p>}
           {plan.error && <Problem>{plan.error.message}</Problem>}
           {refused?.map(({ vendor, reason }) => (
             <Problem key={`${vendor}${reason}`}>
@@ -274,7 +285,7 @@ function HandOffBody({
               show: {
                 form,
                 text: "Show the change",
-                disabled: !dirty || !complete || plan.isPending,
+                disabled: !dirty || to === "" || plan.isPending,
               },
             }
           : {})}

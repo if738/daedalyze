@@ -1,7 +1,8 @@
 import type { Finding } from "@daedalyze/server/protocol";
 import { Dialog } from "radix-ui";
 import { useId, useState } from "react";
-import { fixesOf, useFix } from "./fixState.ts";
+import { Field, FieldProblems, focusField } from "./fields.tsx";
+import { deletes, fixesOf, useFix } from "./fixState.ts";
 import type { QueueRow } from "./queueModel.ts";
 import {
   ChangeView,
@@ -15,6 +16,12 @@ import {
 type Fix = NonNullable<Finding["fixes"]>[number];
 
 /** The operations of a fix, with what the user typed in their place. */
+/** What the field of a fix starts with: the value there is now, if any. */
+const valueNow = (fix: Fix | undefined): string => {
+  const op = fix?.input && fix.patch.ops[fix.input.op];
+  return op?.op === "setField" && typeof op.value === "string" ? op.value : "";
+};
+
 const opsOf = (fix: Fix, typed: string): Fix["patch"]["ops"] =>
   fix.patch.ops.map((op, i) =>
     i === fix.input?.op && op.op === "setField" ? { ...op, value: typed } : op,
@@ -24,6 +31,9 @@ const opsOf = (fix: Fix, typed: string): Fix["patch"]["ops"] =>
  * The preview of a fix: what changes in the files and what follows from it
  * (`writing.tsx`). Mounted once by the App; open it with
  * `useFix.getState().open(row)`.
+ *
+ * A fix that takes a component away looks like the dialog that deletes one: what git cannot bring
+ * back comes first, and the button says Delete.
  *
  * Keys: Ctrl+Enter applies it (or shows the change of what was typed), Esc
  * closes. The focus starts away from Apply, so that a stray Enter writes nothing.
@@ -43,7 +53,9 @@ function FixBody({ row, onWritten }: { row: QueueRow; onWritten: (status: string
   const close = useFix((s) => s.close);
   const fixes = fixesOf(row);
   const [chosen, setChosen] = useState(0);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => valueNow(fixes[0]));
+  const [sent, setSent] = useState(false);
+  const form = useId();
   /** The text the preview was made of. */
   const [typed, setTyped] = useState("");
   const group = useId();
@@ -58,9 +70,15 @@ function FixBody({ row, onWritten }: { row: QueueRow; onWritten: (status: string
     },
   });
   const { shown, write, writable } = change;
+  const removes = deletes(fix);
 
-  const dirty = fix?.input !== undefined && text.trim() !== typed;
+  const dirty = fix?.input !== undefined && (typed === "" || text.trim() !== typed);
   const show = () => {
+    if (text.trim() === "") {
+      setSent(true);
+      focusField(document.getElementById(form), ["value"]);
+      return;
+    }
     write.reset();
     setTyped(text.trim());
   };
@@ -92,7 +110,9 @@ function FixBody({ row, onWritten }: { row: QueueRow; onWritten: (status: string
                   onChange={() => {
                     write.reset();
                     setChosen(i);
+                    setText(valueNow(f));
                     setTyped("");
+                    setSent(false);
                   }}
                 />
                 {f.title}
@@ -104,33 +124,42 @@ function FixBody({ row, onWritten }: { row: QueueRow; onWritten: (status: string
         )}
         {fix?.input && (
           <form
+            id={form}
             className="dz-fixform"
             onSubmit={(e) => {
               e.preventDefault();
-              if (dirty && text.trim() !== "") show();
+              if (dirty) show();
             }}
           >
-            <label>
-              {fix.input.label}
-              <input
-                data-autofocus=""
-                value={text}
-                autoComplete="off"
-                onChange={(e) => setText(e.target.value)}
-              />
-            </label>
-            <button
-              type="submit"
-              className="dz-btn dz-motion dz-secondary"
-              disabled={!dirty || text.trim() === ""}
+            <FieldProblems
+              value={sent && text.trim() === "" ? { value: "Type it first: it is needed." } : {}}
             >
+              <Field name="value" label={fix.input.label} wide={false}>
+                {(field) => (
+                  <input
+                    {...field}
+                    data-autofocus=""
+                    value={text}
+                    autoComplete="off"
+                    onChange={(e) => setText(e.target.value)}
+                  />
+                )}
+              </Field>
+            </FieldProblems>
+            <button type="submit" className="dz-btn dz-motion dz-secondary" disabled={!dirty}>
               Show the change
             </button>
           </form>
         )}
-        <ChangeView change={change} />
+        <ChangeView change={change} deletes={removes} />
       </section>
-      <WriteFoot change={change} dirty={dirty} close={() => close()} applies />
+      <WriteFoot
+        change={change}
+        dirty={dirty}
+        close={() => close()}
+        deletes={removes}
+        applies={!removes}
+      />
     </div>
   );
 }

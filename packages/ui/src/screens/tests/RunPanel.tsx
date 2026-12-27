@@ -7,7 +7,8 @@ import {
 } from "@daedalyze/server/protocol";
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { keyOf, refreshRuns, useTransport } from "../../api.ts";
 import { Button } from "../../components.tsx";
 import { plural } from "../../format.ts";
@@ -34,6 +35,16 @@ export function RunPanel() {
     mutationFn: (batchId: string) => transport.request("runs/cancel", { batchId }),
     onSuccess: (batch) => client.setQueryData(keyOf("runs/state"), { batch }),
   });
+  const [asking, setAsking] = useState(false);
+  const question = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  /** The question takes the focus and gives it back to the button. */
+  const ask = (on: boolean) => {
+    flushSync(() => setAsking(on));
+    panel.current
+      ?.querySelector<HTMLElement>(on ? ".tx-ask button:last-child" : ".dz-h button")
+      ?.focus();
+  };
   const batch = data?.batch;
   const active = isActive(batch);
   const was = useRef(active);
@@ -53,61 +64,84 @@ export function RunPanel() {
           ? `All ${plural(ran, "run")} ended`
           : `${ran} of ${plural(batch.runs, "run")} ran`;
   return (
-    <Panel className="tx-batch">
-      <SectionHeader
-        title={TITLE[batch.phase]}
-        aside={`${spentText(batch)}, of at most ${usd(batch.maxCostUsd)}`}
-        actions={
-          active ? (
+    <div ref={panel}>
+      <Panel className="tx-batch">
+        <SectionHeader
+          title={TITLE[batch.phase]}
+          aside={`${spentText(batch)}, of at most ${usd(batch.maxCostUsd)}`}
+          actions={
+            active ? (
+              <Button
+                kind="secondary"
+                size="sm"
+                disabled={batch.phase === "stopping" || cancel.isPending || asking}
+                onClick={() => ask(true)}
+              >
+                {batch.phase === "stopping" ? "Stopping…" : "Stop…"}
+              </Button>
+            ) : (
+              <Button kind="secondary" size="sm" onClick={() => hide(batch.batchId)}>
+                Hide
+              </Button>
+            )
+          }
+        />
+        {active && asking && batch.phase !== "stopping" && (
+          <div className="tx-ask" role="alertdialog" aria-labelledby={question}>
+            <span id={question}>
+              Stop the batch? What ended is kept. The runs that are under way are lost, and what
+              they have used so far is paid for.
+            </span>
             <Button
-              kind="secondary"
               size="sm"
-              disabled={batch.phase === "stopping" || cancel.isPending}
-              onClick={() => cancel.mutate(batch.batchId)}
+              className="dz-danger"
+              onClick={() => {
+                setAsking(false);
+                cancel.mutate(batch.batchId);
+              }}
             >
-              {batch.phase === "stopping" ? "Stopping…" : "Stop"}
+              Stop the runs
             </Button>
-          ) : (
-            <Button kind="secondary" size="sm" onClick={() => hide(batch.batchId)}>
-              Hide
+            <Button kind="secondary" size="sm" onClick={() => ask(false)}>
+              Go on
             </Button>
-          )
-        }
-      />
-      <progress
-        className="tx-progress"
-        aria-label="Runs that are over"
-        max={batch.runs}
-        value={batch.phase === "building" ? undefined : batch.ended}
-      />
-      <p className="tx-note" role="status">
-        {!active && batch.stopped && <LevelTag level="warn" word="partial" />} {summary}
-        {!active && batch.stopped && `: ${visible(batch.stopped)}`}
-      </p>
-      {cancel.error && (
-        <p className="tx-note">
-          <LevelTag level="error" /> {cancel.error.message}
+          </div>
+        )}
+        <progress
+          className="tx-progress"
+          aria-label="Runs that are over"
+          max={batch.runs}
+          value={batch.phase === "building" ? undefined : batch.ended}
+        />
+        <p className="tx-note" role="status">
+          {!active && batch.stopped && <LevelTag level="warn" word="partial" />} {summary}
+          {!active && batch.stopped && `: ${visible(batch.stopped)}`}
         </p>
-      )}
-      {active && isError && (
-        <p className="tx-note">
-          <LevelTag level="warn" /> The server does not answer just now. The runs go on there; this
-          page asks again.
-        </p>
-      )}
-      <ul className="tx-runs" aria-label="Runs by scenario">
-        {batch.scenarios.map((s) => (
-          <Row key={`${s.dataset}/${s.scenario} ${s.vendor}`} run={s} over={!active} />
-        ))}
-      </ul>
-      {active && (
-        <p className="tx-note">
-          You can close this page: the runs go on. They stop when{" "}
-          {inEditor(transport.host) ? "this window of the IDE closes" : "the server stops"}, and
-          what has ended is kept.
-        </p>
-      )}
-    </Panel>
+        {cancel.error && (
+          <p className="tx-note">
+            <LevelTag level="error" /> {cancel.error.message}
+          </p>
+        )}
+        {active && isError && (
+          <p className="tx-note">
+            <LevelTag level="warn" /> The server does not answer just now. The runs go on there;
+            this page asks again.
+          </p>
+        )}
+        <ul className="tx-runs" aria-label="Runs by scenario">
+          {batch.scenarios.map((s) => (
+            <Row key={`${s.dataset}/${s.scenario} ${s.vendor}`} run={s} over={!active} />
+          ))}
+        </ul>
+        {active && (
+          <p className="tx-note">
+            You can close this page: the runs go on. They stop when{" "}
+            {inEditor(transport.host) ? "this window of the IDE closes" : "the server stops"}, and
+            what has ended is kept.
+          </p>
+        )}
+      </Panel>
+    </div>
   );
 }
 

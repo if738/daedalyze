@@ -994,7 +994,7 @@ describe("Live screen", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Live" }));
     const list = await screen.findByRole("list", { name: "Running sessions" });
     expect(within(list).getByText("not started yet")).toBeTruthy();
-    fireEvent.click(within(list).getByRole("button", { name: /Fix the login/ }));
+    fireEvent.click(within(list).getByRole("link", { name: /Fix the login/ }));
     expect(useUi.getState().live).toEqual({ vendor: VENDOR, sessionId: "L1" });
 
     const feed = await screen.findByRole("list", { name: "Feed, newest first" });
@@ -1034,7 +1034,7 @@ describe("Live screen", () => {
     });
     act(() => useUi.getState().showLive());
     renderWith(<App />, fake);
-    fireEvent.click(await screen.findByRole("button", { name: /Ship it.*needs your permission/ }));
+    fireEvent.click(await screen.findByRole("link", { name: /Ship it.*needs your permission/ }));
     await screen.findByText("Needs your permission: Bash", { selector: ".lv-state" });
   });
 
@@ -1051,7 +1051,7 @@ describe("Live screen", () => {
     });
     act(() => useUi.getState().showLive());
     renderWith(<App />, fake);
-    fireEvent.click(await screen.findByRole("button", { name: /Ship it.*working or asking you/ }));
+    fireEvent.click(await screen.findByRole("link", { name: /Ship it.*working or asking you/ }));
     await screen.findByText("Running Bash, or asking you about it");
     expect(screen.getByText(/does not log hook runs/)).toBeTruthy();
     const hook = { kind: "hook", uses: 0, loaded: false } as unknown as LiveNode;
@@ -1085,12 +1085,14 @@ describe("Live screen", () => {
     const { fake } = transport([session()]);
     act(() => useUi.getState().showLive({ vendor: VENDOR, sessionId: "L1" }));
     renderWith(<App />, fake);
-    const looks = await screen.findByRole("radiogroup", { name: "Look" });
-    const names = within(looks).getAllByRole("radio");
-    expect(names.map((n) => n.textContent)).toEqual(LOOKS.map((l) => l.label));
-    expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Blocks");
-    fireEvent.click(within(looks).getByRole("radio", { name: "Neon" }));
-    expect(within(looks).getByRole("radio", { checked: true }).textContent).toBe("Neon");
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Look: Blocks" }), {
+      key: "Enter",
+    });
+    const looks = await screen.findAllByRole("menuitemradio");
+    expect(looks.map((n) => n.textContent?.replace("✓", ""))).toEqual(LOOKS.map((l) => l.label));
+    expect(looks.filter((l) => l.getAttribute("aria-checked") === "true")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Neon" }));
+    expect(await screen.findByRole("button", { name: "Look: Neon" })).toBeTruthy();
     expect(localStorage.getItem("daedalyze.live.look")).toBe("neon");
     screen.getByText(/a still link = no call now/);
   });
@@ -1207,7 +1209,7 @@ describe("Live screen", () => {
     useUi.getState().showLive();
     renderWith(<App />, fake);
     const list = await screen.findByRole("region", { name: "Replay a session" });
-    fireEvent.click(within(list).getAllByRole("button")[0] as HTMLElement);
+    fireEvent.click(within(list).getAllByRole("link")[0] as HTMLElement);
     expect(useUi.getState().live).toEqual(ref);
     await screen.findByText("Sessions · replay");
     expect(asked[0]).toMatchObject({ ...ref, past: true });
@@ -1224,8 +1226,8 @@ describe("Live screen", () => {
     fireEvent.change(within(bar).getByRole("slider"), { target: { value: "0" } });
     await waitFor(() => expect(within(feed).getAllByRole("button")).toHaveLength(1));
 
-    fireEvent.click(screen.getByRole("button", { name: "Session page" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Replay" }));
+    fireEvent.click(screen.getByRole("link", { name: "Session page" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Replay" }));
     expect(useUi.getState().route).toBe("live");
   });
 });

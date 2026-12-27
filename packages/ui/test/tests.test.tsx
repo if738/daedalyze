@@ -40,7 +40,7 @@ describe("Tests screen", () => {
     ).toContain("0.00 not enough data");
     expect(screen.getByText(/daedalyze run \/w\/basic --dry-run/)).toBeTruthy();
 
-    fireEvent.click(within(reviewer).getByRole("button", { name: /code-reviewer/ }));
+    fireEvent.click(within(reviewer).getByRole("link", { name: /code-reviewer/ }));
     expect(useUi.getState()).toMatchObject({
       route: "item",
       nodeId: "claude-code:agent:project:code-reviewer",

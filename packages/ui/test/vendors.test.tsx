@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it } from "vitest";
 import { VendorsScreen } from "../src/screens/vendors/index.tsx";
 import {
+  blocksOf,
   countStatuses,
   groupRows,
   pairRows,
@@ -21,6 +22,37 @@ afterEach(() => {
 const drift = () => recorded<DriftResult>("drift/get");
 
 describe("Vendors model", () => {
+  it("makes one line of a long run that says the same, never of what differs", () => {
+    const side = (vendor: string, i: number) => ({
+      vendor,
+      nodeId: `${vendor}:${i}`,
+      name: `${i}`,
+    });
+    const row = (i: number, status: string, a = true, b = false) =>
+      ({
+        key: `${status}${i}${a}`,
+        family: "skill",
+        status,
+        ...(a ? { a: side("x", i) } : {}),
+        ...(b ? { b: side("y", i) } : {}),
+      }) as never;
+    const run = (n: number, status: string, a?: boolean, b?: boolean) =>
+      Array.from({ length: n }, (_, i) => row(i, status, a, b));
+    const blocks = blocksOf([
+      ...run(8, "diverged", true, true),
+      ...run(20, "only"),
+      ...run(7, "only", false, true),
+      ...run(6, "same", true, true),
+    ]);
+    expect(blocks.filter((b) => "row" in b)).toHaveLength(14);
+    expect(
+      blocks.flatMap((b) => ("row" in b ? [] : [[b.status, b.missing, b.rows.length]])),
+    ).toEqual([
+      ["only", "b", 20],
+      ["only", "a", 7],
+    ]);
+  });
+
   it("pairs the rows of two vendors and counts them", () => {
     const rows = pairRows(drift(), "claude-code", "codex");
     expect(rows).toHaveLength(13);
@@ -75,8 +107,8 @@ describe("Vendors screen", () => {
   it("shows the two loadouts side by side with counts and status connectors", async () => {
     renderWith(<VendorsScreen />);
     expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Claude Code" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Codex" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Claude Code" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Codex" })).toBeTruthy();
     expect(screen.getByText("= 9 identical")).toBeTruthy();
     expect(screen.getByText("≠ 1 out of sync")).toBeTruthy();
     expect(screen.getByText("○ 3 in one vendor only")).toBeTruthy();
@@ -94,7 +126,7 @@ describe("Vendors screen", () => {
     const transport = fakeTransport();
     renderWith(<VendorsScreen />, transport);
     const row = await screen.findByRole("listitem", { name: "CLAUDE.md: out of sync, 96% alike" });
-    fireEvent.click(within(row).getByRole("button", { name: "AGENTS.md" }));
+    fireEvent.click(within(row).getByRole("link", { name: "AGENTS.md" }));
     expect(useUi.getState()).toMatchObject({
       route: "item",
       nodeId: "codex:instruction:project:AGENTS.md",
@@ -120,7 +152,7 @@ describe("Vendors screen", () => {
     ).toBeTruthy();
     expect(screen.getByText(/add AGENTS.md/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reload config" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open the Claude Code context" }));
+    fireEvent.click(screen.getByRole("link", { name: "Open the Claude Code context" }));
     expect(useUi.getState().route).toBe("context");
   });
 });

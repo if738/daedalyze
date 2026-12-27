@@ -538,9 +538,12 @@ Compared with the snapshot of 2026-12-26 (linux, Daedalyze 0.4.0). 3 differences
 The same UI opens with `dz ui`, in the VS Code extension and in the JetBrains plugin. `dz ui` uses the same port
 for a repository every time, so that the browser keeps your settings; if the port is taken, it picks a free one.
 
-The screens are in four groups: **Context**, **Structure** (Graph, Usage map, Vendors), **Sessions** (History,
-Live, Trends) and **Tests** (Scenarios, Rules). `?` opens the help: first steps, a glossary and the keys. Words with a
+The screens are in four groups: **Context**, **Structure** (Structure, Usage map, Vendors), **Sessions**
+(Sessions, Live, Trends) and **Tests** (Tests, Rules). `?` opens the help: first steps, a glossary and the keys. Words with a
 dotted underline explain themselves on a click.
+
+The address keeps the screen with its filters and view, so a link or a reload brings back what you saw. A click with
+Ctrl or Cmd opens it in a new tab.
 
 `dz ui` and `dz serve` watch the files the harness is made of, imports and scenarios included. After a change the
 screens refresh in place and a note says what happened: "CLAUDE.md changed, +320 tokens at start". While a
@@ -552,7 +555,8 @@ Reload reads the files at any time.
 - With `--stdio` nothing is watched either: the editors watch the files themselves.
 
 - **Context**: what matters now, what each agent carries at session start and what of it is used, and the
-  Fix queue. **Fix** shows the change of the files and writes it once you confirm.
+  Fix queue. **Fix…** and **Remove…** show the change of the files and write it once you confirm. **Set one** or
+  **Change** beside the token limit writes `budgets` in the config. Many small items stand in the bar as one group.
 - **Structure**: the whole harness as a graph folded into groups: vendor, kind, folders. Open a
   group to see what is inside. It draws what each agent loads, may invoke and may delegate to,
   plugins and file references. Orange links were used in the sessions, blue ones are set by the
@@ -562,11 +566,13 @@ Reload reads the files at any time.
   instruction, hook, MCP server) onto a vendor to create it there, or click it; drag the arrow of a
   skill or agent to another agent to hand work on. Each shows the change of the files first.
 - **Usage map**: agents, components in the same groups, sessions. Wires and rows are coloured from
-  blue to red by the tokens they put into contexts, or by uses. Dashed wires are dead weight.
+  blue to red by the tokens they put into contexts, or by uses. Dashed wires are dead weight. Of many agents
+  the twelve that carry most are drawn; **Draw all** adds the rest.
 - **Sessions**: the imported sessions, and a page for each one.
 - **Trends**: a chart for each value of the sessions by week, or a table, with a mark for each commit that changed the harness. Choose a
   commit to compare the sessions before and after it: [what the numbers mean](#trends).
 - **Vendors**: what differs between the vendors configured in the repository. Shown only if there are two.
+  Seven or more components in a row that only one vendor has are one line until you open them.
 - **Tests** and **Rules**: scenarios, runs and the status of each rule, with the commands to copy. **Run** starts the chosen scenarios
   once you confirm the plan and the cost limit: [how it works](TESTING.md).
 - **Live**: a session running now on the graph of its harness: every call as it is logged, nodes

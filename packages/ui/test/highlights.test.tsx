@@ -12,7 +12,7 @@ beforeEach(() => {
   localStorage.clear();
   useQueueState.setState({
     dismissed: new Set(),
-    last: undefined,
+    before: undefined,
     scope: "all",
     order: "tiers",
     wanted: undefined,
@@ -47,24 +47,29 @@ const over = (vendor: string): Finding => ({
 
 const block = () => screen.findByRole("region", { name: "What matters now" });
 const statements = async () => within(await within(await block()).findByRole("list"));
-const press = async (name: string) =>
-  fireEvent.click((await statements()).getByRole("button", { name }));
+/** What a statement offers: a link when it leads somewhere, a button when it does something here. */
+const press = async (name: string) => {
+  const list = await statements();
+  fireEvent.click(list.queryByRole("link", { name }) ?? list.getByRole("button", { name }));
+};
 
 describe("What matters now", () => {
-  it("lists statements above the agent, each button described by its statement", async () => {
+  it("lists statements under the agent, each button described by its statement", async () => {
     renderWith(<ContextScreen />);
     const list = await statements();
-    const rows = list.getAllByRole("listitem");
+    const rows = list
+      .getAllByRole("listitem")
+      .filter((row) => !row.classList.contains("ld-hl-more"));
     expect(rows.length).toBeGreaterThan(1);
     expect(rows.length).toBeLessThanOrEqual(5);
     for (const row of rows) {
-      const button = within(row).getByRole("button");
-      const text = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+      const button = row.querySelector("a, button");
+      const text = document.getElementById(button?.getAttribute("aria-describedby") ?? "");
       expect(text && row.contains(text) && text.textContent).toBeTruthy();
     }
     const heading = await screen.findByRole("heading", { level: 1 });
     expect(
-      (await block()).compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+      (await block()).compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
     // The short copy of the queue is gone: one queue, at the right.
     expect(screen.queryByRole("heading", { name: "To fix" })).toBeNull();
@@ -93,6 +98,7 @@ describe("What matters now", () => {
     renderWith(<ContextScreen />, transport);
     expect((await statements()).getByText(/^Nothing needs your attention/)).toBeTruthy();
     expect((await statements()).queryByRole("button")).toBeNull();
+    expect((await statements()).queryByRole("link")).toBeNull();
   });
 
   it("says when nothing is wrong, also once the finding is dismissed", async () => {

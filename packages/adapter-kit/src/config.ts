@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { LineCounter, parseDocument, parse as parseYaml, stringify } from "yaml";
 import { z } from "zod";
 import { readText } from "./fs.ts";
@@ -156,4 +157,38 @@ export async function readConfig(root: string): Promise<DaedalyzeConfig> {
     return parseWithShared(text, shared);
   }
   return config;
+}
+
+/**
+ * The text of the config with one value set; the rest keeps its order and its comments. `null` as
+ * text: there is no config yet. What comes back is read again, and must say nothing else.
+ */
+export function withConfigValue(
+  text: string | null,
+  path: readonly string[],
+  value: Readonly<Record<string, unknown>>,
+): string | { cannot: string } {
+  const byHand = {
+    cannot: `${CONFIG_FILE} is written in a way that cannot be added to; do it by hand`,
+  };
+  const doc = parseDocument(text ?? "");
+  if (doc.errors.length > 0) return { cannot: `${CONFIG_FILE} is not valid YAML` };
+  const want = structuredClone(doc.toJS() ?? {}) as Record<string, unknown>;
+  let parent = want;
+  for (const [i, key] of path.slice(0, -1).entries()) {
+    // `budgets:` with nothing after it.
+    if (parent[key] === null) doc.deleteIn(path.slice(0, i + 1));
+    parent[key] ??= {};
+    if (typeof parent[key] !== "object" || Array.isArray(parent[key])) return byHand;
+    parent = parent[key] as Record<string, unknown>;
+  }
+  parent[path.at(-1) ?? ""] = value;
+  try {
+    doc.setIn(path, doc.createNode(value, { flow: true }));
+  } catch {
+    return byHand;
+  }
+  const after = doc.toString({ lineWidth: 0 });
+  const read = parseDocument(after);
+  return read.errors.length === 0 && isDeepStrictEqual(read.toJS(), want) ? after : byHand;
 }

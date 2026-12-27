@@ -65,7 +65,7 @@ describe("copying a component to another vendor", () => {
     const { transport, sent } = server();
     useUi.getState().showScreen("vendors");
     renderWith(<App />, transport);
-    await open("Copy release-notes to Codex");
+    await open("Copy to Codex: release-notes");
     const lost = await screen.findByRole("list", { name: "Lost on the way" });
     expect(within(lost).getByText("disable-model-invocation")).toBeTruthy();
     expect(screen.getByText(/so it becomes a skill/)).toBeTruthy();
@@ -80,8 +80,8 @@ describe("copying a component to another vendor", () => {
     const { transport, sent } = server(() => ({ ...planned, losses: [], replaces: "x" }));
     useUi.getState().showScreen("vendors");
     renderWith(<App />, transport);
-    await screen.findByRole("button", { name: "Copy CLAUDE.md to Codex" });
-    await open("Copy AGENTS.md to Claude Code");
+    await screen.findByRole("button", { name: "Copy to Codex: CLAUDE.md" });
+    await open("Copy to Claude Code: AGENTS.md");
     await screen.findByText(/Claude Code has a counterpart, which gets the text of Codex/);
     expect(screen.getByText(/Nothing is lost, and both are the same afterwards/)).toBeTruthy();
     expect(sent("transfer/plan")).toEqual([
@@ -89,7 +89,7 @@ describe("copying a component to another vendor", () => {
     ]);
     const hook = screen.getByText("PostToolUse · Edit|Write").closest("li") as HTMLElement;
     // The dialog hides the page behind it.
-    const copy = { name: "Copy PostToolUse · Edit|Write to Codex", hidden: true };
+    const copy = { name: "Copy to Codex: PostToolUse · Edit|Write", hidden: true };
     expect(within(hook).getByRole("button", copy)).toBeTruthy();
   });
 
@@ -99,7 +99,7 @@ describe("copying a component to another vendor", () => {
     );
     useUi.getState().showScreen("vendors");
     renderWith(<App />, transport);
-    await open("Copy release-notes to Codex");
+    await open("Copy to Codex: release-notes");
     await screen.findByText("codex needs a description");
     expect(button("Write").disabled).toBe(true);
     const input = screen.getByLabelText("When to use it");

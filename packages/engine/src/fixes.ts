@@ -212,11 +212,24 @@ export function fixer(
   const neverUsed = (finding: FixableFinding): FindingFix[] => {
     const node = finding.nodeId ? byId.get(finding.nodeId) : undefined;
     if (!node || (finding.searched ?? 0) < REMOVAL_SESSIONS || obstacle(node)) return [];
+    const removal: FindingFix = {
+      title: `Remove ${node.kind === "mcpServer" ? "MCP server" : node.kind} ${node.name}`,
+      kind: "choice",
+      patch: { ops: [{ op: "remove", id: node.id }] },
+    };
+    // The model picks these by their description: one that is never picked may just be badly described.
+    if (node.kind !== "skill" && node.kind !== "agent") return [removal];
     return [
+      removal,
       {
-        title: `Remove ${node.kind === "mcpServer" ? "MCP server" : node.kind} ${node.name}`,
-        kind: "choice",
-        patch: { ops: [{ op: "remove", id: node.id }] },
+        title: `Keep it, and say better when to use it`,
+        kind: "input",
+        patch: {
+          ops: [
+            { op: "setField", id: node.id, field: "description", value: node.description ?? "" },
+          ],
+        },
+        input: { op: 0, label: `When to use this ${node.kind}` },
       },
     ];
   };

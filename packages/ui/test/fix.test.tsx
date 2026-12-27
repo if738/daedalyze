@@ -17,7 +17,7 @@ const ID = "a".repeat(64);
 
 beforeEach(() => {
   localStorage.clear();
-  useQueueState.setState({ dismissed: new Set(), last: undefined, scope: "all", order: "tiers" });
+  useQueueState.setState({ dismissed: new Set(), before: undefined, scope: "all", order: "tiers" });
 });
 afterEach(() => {
   cleanup();
@@ -115,7 +115,8 @@ const rowOf = async (name: RegExp) => {
   row.focus();
   return row;
 };
-const writeButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Apply" });
+const writeButton = () =>
+  screen.getByRole<HTMLButtonElement>("button", { name: /^(Apply|Delete)$/ });
 
 describe("a finding without a fix", () => {
   it("can be opened in the editor and copied as a task for an agent", async () => {
@@ -129,7 +130,7 @@ describe("a finding without a fix", () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     renderWith(queue, transport);
     const row = within(await rowOf(/security-checklist/));
-    expect(row.queryByRole("button", { name: /^Fix: / })).toBeNull();
+    expect(row.queryByRole("button", { name: /^(Fix|Remove): / })).toBeNull();
     fireEvent.click(row.getByRole("button", { name: /^Open file: / }));
     expect(transport.opened).toMatchObject([{ file: "a.md", line: 3 }]);
     fireEvent.click(row.getByRole("button", { name: "Copy for agent" }));
@@ -157,6 +158,8 @@ describe("the preview of a fix", () => {
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H2"));
 
     await waitFor(() => expect(writeButton().disabled).toBe(false));
+    // The button says what happens, not only that something does.
+    expect(writeButton().textContent).toBe("Delete");
     const text = dialog.textContent ?? "";
     expect(text).toContain("-old");
     // What would reorder the text on screen is written out.
@@ -180,7 +183,7 @@ describe("the preview of a fix", () => {
     const { transport, sent } = server(finding());
     renderWith(queue, transport);
     await rowOf(/security-checklist/);
-    const button = screen.getByRole("button", { name: /^Fix: / });
+    const button = screen.getByRole("button", { name: /^Remove: / });
     button.focus();
     fireEvent.click(button);
     await screen.findByRole("dialog");
@@ -261,7 +264,7 @@ describe("the preview of a fix", () => {
   it("has no button and no key without a fix", async () => {
     renderWith(queue, server(finding({ fixes: undefined })).transport);
     fireEvent.keyDown(await rowOf(/security-checklist/), { key: "f" });
-    expect(screen.queryByRole("button", { name: /^Fix: / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Fix|Remove): / })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -284,10 +287,10 @@ describe("the preview of a fix", () => {
     useUi.getState().showScreen("vendors");
     useUi.getState().showNode(NODE);
     renderWith(<App />, transport);
-    fireEvent.click(await screen.findByRole("button", { name: /^Fix: / }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Remove: / }));
     await waitFor(() => expect(writeButton().disabled).toBe(false));
     // The keys of the page behind it rest.
-    fireEvent.keyDown(window, { key: "5", code: "Digit5", altKey: true });
+    fireEvent.keyDown(window, { key: "3", code: "Digit3", altKey: true });
     expect(useUi.getState().route).toBe("item");
     fireEvent.click(writeButton());
     await waitFor(() => expect(useUi.getState().route).toBe("vendors"));

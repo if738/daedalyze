@@ -9,15 +9,15 @@ import { useId, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { plural } from "../../format.ts";
 import { useHelp } from "../../help.ts";
-import { useAgents, useQueueRows } from "../../shell/data.ts";
+import { sameAgent, useAgents, useCurrentAgent, useQueueRows } from "../../shell/data.ts";
 import { openQueue } from "../../shell/Frame.tsx";
 import { rescueFocus } from "../../shell/focus.ts";
 import { GUIDE_ID } from "../../shell/Help.tsx";
+import { useLimit } from "../../shell/limitState.ts";
 import { countToFix } from "../../shell/queueModel.ts";
 import { useUi } from "../../store.ts";
 import { Button } from "../../ui/index.ts";
 import { limitOf } from "./model.ts";
-import { openLimit } from "./state.ts";
 
 export interface GuideStep {
   id: "queue" | "limit" | "vendors";
@@ -34,6 +34,8 @@ function useGuideSteps(): GuideStep[] | undefined {
   const { agents, isPending } = useAgents();
   const drift = useRpc("drift/get");
   const showScreen = useUi((s) => s.showScreen);
+  const current = useCurrentAgent();
+  const shown = agents.find((a) => sameAgent(a, current)) ?? agents[0];
   if (queue.isPending || isPending || drift.isPending) return undefined;
   const { toFix } = countToFix(queue.rows);
   const diverged = (drift.data?.items ?? []).filter((i) => i.status === "diverged").length;
@@ -43,8 +45,8 @@ function useGuideSteps(): GuideStep[] | undefined {
       done: agents.some((a) => limitOf(a.threshold)),
       title: "Set a token limit",
       why: "Get a warning when the context at start grows, here and in CI.",
-      action: "Show the setting",
-      run: openLimit,
+      action: "Set a limit",
+      run: () => shown && useLimit.getState().open(shown),
     },
     {
       id: "queue",

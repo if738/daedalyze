@@ -26,7 +26,7 @@ export type Topic = Exclude<Tier, "notes"> | "hygiene";
 
 /** The tiers in queue order; inside a tier, except the notes, every row has the same unit and sort key. */
 export const TIERS: readonly { id: Tier; label: string; unit: string }[] = [
-  { id: "tokens", label: "Costs tokens", unit: "tokens × session starts, biggest first" },
+  { id: "tokens", label: "Costs tokens", unit: "severity, then tokens × session starts" },
   { id: "broken", label: "Broken or not in config", unit: "severity, then sessions in the logs" },
   { id: "drift", label: "Drift", unit: "least alike first" },
   { id: "notes", label: "Notes", unit: "topic; nothing here is broken" },
@@ -303,7 +303,7 @@ export function sortQueue(rows: readonly QueueRow[], order: QueueOrder): QueueRo
       (a, b) =>
         byTier(a, b) ||
         TOPIC_RANK[a.topic] - TOPIC_RANK[b.topic] ||
-        (a.tier === "tokens" ? 0 : byLevel(a, b)) ||
+        byLevel(a, b) ||
         byScore(a, b) ||
         byTitle(a, b),
     );
@@ -341,6 +341,12 @@ export function countToFix(rows: readonly QueueRow[]): { toFix: number; notes: n
   const { error, warn, info } = countLevels(rows);
   return { toFix: error + warn, notes: info };
 }
+
+/** The worst level that is to fix, for the mark at a count of rows; `ok` with nothing to fix. */
+export const worstLevel = (rows: readonly QueueRow[]): "error" | "warn" | "ok" => {
+  const { error, warn } = countLevels(rows);
+  return error > 0 ? "error" : warn > 0 ? "warn" : "ok";
+};
 
 /** Counts of a list of rows by level, for badges: `{ error, warn, info }`. */
 export function countLevels(rows: readonly QueueRow[]): Record<"error" | "warn" | "info", number> {

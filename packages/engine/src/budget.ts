@@ -76,6 +76,8 @@ export interface BudgetFinding {
   code: "budget/always-loaded" | "budget/agent-always-loaded" | "budget/mcp-schema";
   level: "warn" | "error";
   message: string;
+  /** What to do about it, naming the largest items. */
+  recommendation: string;
   tokens: number;
   threshold: number;
   agent?: string;
@@ -121,6 +123,22 @@ export interface BudgetOptions {
   measured?: (node: IRNode, part: LoadedItem["part"]) => { tokens: number; at: string } | undefined;
   /** What the loaded items lead to, for `linked`. */
   linked?: (items: readonly LoadedItem[]) => readonly { nodeId: string; reason: string }[];
+}
+
+/** Items named in the recommendation of a crossed limit. */
+const LARGEST = 3;
+
+const CUT = "Shorten what is large, or have it load only when it is needed";
+const RAISE = "or raise the limit in .daedalyze/config.yaml";
+
+/** `The largest: CLAUDE.md (900), skill review (300). …` */
+function cutAdvice(lines: readonly BudgetLine[]): string {
+  const largest = lines
+    .filter((line) => (line.tokens ?? 0) > 0)
+    .sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0))
+    .slice(0, LARGEST)
+    .map(({ name, tokens }) => `${name} (${tokens} tokens)`);
+  return `${CUT}, ${RAISE}.${largest.length > 0 ? ` The largest: ${largest.join(", ")}.` : ""}`;
 }
 
 function check(
@@ -215,6 +233,7 @@ export async function computeBudget(
           tokens: total,
           threshold,
           message: `context at session start is ${total} tokens, over the ${level === "error" ? "fail" : "warn"} threshold of ${threshold}`,
+          recommendation: cutAdvice(lines),
         })),
       );
       // Only schemas that are in context from the start, and only of servers that were asked.
@@ -228,6 +247,7 @@ export async function computeBudget(
             threshold,
             nodeId,
             message: `the tool schemas of MCP server ${name} are ${tokens} tokens, over the ${level === "error" ? "fail" : "warn"} threshold of ${threshold}`,
+            recommendation: `Switch off tools of ${name} that nobody uses, or the whole server where it is not needed, ${RAISE}.`,
           })),
         );
       }
@@ -241,6 +261,7 @@ export async function computeBudget(
           threshold,
           agent,
           message: `context of agent ${agent} at start is ${total} tokens, over the ${level === "error" ? "fail" : "warn"} threshold of ${threshold}`,
+          recommendation: cutAdvice(lines),
         })),
       );
     }
