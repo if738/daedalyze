@@ -21,6 +21,18 @@ export interface Isle {
   mood: Mood;
 }
 
+/** What paints the map. */
+export interface World {
+  /** `still`: reduced motion, nothing may move. Returns when to paint again, or nothing to stop. */
+  draw(
+    ctx: CanvasRenderingContext2D,
+    size: Size,
+    isles: readonly Placed[],
+    now: number,
+    still: boolean,
+  ): number | undefined;
+}
+
 /** An island and its place on the canvas, in pixels: the middle and the room it has. */
 export interface Placed extends Isle, Point {
   w: number;
@@ -298,15 +310,20 @@ interface Kept {
 }
 
 /** Draws the map; keeps what is painted once, and how long each session has worked. */
-export class Archipelago {
+export class Archipelago implements World {
   private readonly blocks = new Blocks();
   private readonly layers = new Layers();
   private readonly lands = new Map<string, Kept | undefined>();
   private readonly spins = new Map<string, number>();
   private last?: number;
 
-  /** `still`: reduced motion, nothing may move. */
-  draw(ctx: Ctx, size: Size, isles: readonly Placed[], now: number, still: boolean): void {
+  draw(
+    ctx: Ctx,
+    size: Size,
+    isles: readonly Placed[],
+    now: number,
+    still: boolean,
+  ): number | undefined {
     const passed = this.last === undefined || still ? 0 : Math.min(now - this.last, 100);
     this.last = now;
     const keys = new Set(isles.map((s) => s.key));
@@ -326,6 +343,7 @@ export class Archipelago {
     for (const isle of sorted)
       if (isCalling(isle.mood))
         this.on(ctx, isle, () => beams(ctx, still ? 0.5 : this.spin(isle) / 750));
+    return awake && !still ? 0 : undefined;
   }
 
   private spin(isle: Isle): number {

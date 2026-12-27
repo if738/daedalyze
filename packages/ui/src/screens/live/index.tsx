@@ -286,6 +286,19 @@ function NoticesButton() {
   );
 }
 
+const SAID_BY_ISLANDS = [
+  "the mill turns = works",
+  "the beam goes round, ! or ? = stopped until you answer",
+  "the lamp is lit = finished, your turn",
+  "dark, zz = your turn for more than an hour",
+];
+const SAID_BY_AGENTS = [
+  "arcs run around it = works",
+  "a beacon, ! or ? = stopped until you answer",
+  "✓ = finished, your turn",
+  "faint, zz = your turn for more than an hour",
+];
+
 /** The sessions of the list as islands, and those that only the page around this one knows. */
 function MapOfSessions({
   sessions,
@@ -298,6 +311,7 @@ function MapOfSessions({
 }) {
   const showLive = useUi((s) => s.showLive);
   const root = useRpc("initialize").data?.root;
+  const [look, setLook] = useState(storedLook);
   const isles = [...sessions, ...elsewhere]
     // The oldest first: a new island does not move the others.
     .sort((a, b) => (a.startedAt ?? "").localeCompare(b.startedAt ?? ""))
@@ -325,13 +339,21 @@ function MapOfSessions({
     });
   return (
     <>
-      <SessionMap isles={isles} />
+      <div className="lv-tools">
+        <LookMenu
+          look={look}
+          onChange={(name) => {
+            setLook(name);
+            storeLook(name);
+          }}
+        />
+      </div>
+      <SessionMap isles={isles} look={look} />
       <div className="dz-mlegend">
         <b>{countText(isles.map((s) => s.mood))}</b>
-        <span>the mill turns = works</span>
-        <span>the beam goes round, ! or ? = stopped until you answer</span>
-        <span>the lamp is lit = finished, your turn</span>
-        <span>dark, zz = your turn for more than an hour</span>
+        {(look === "blocks" ? SAID_BY_ISLANDS : SAID_BY_AGENTS).map((words) => (
+          <span key={words}>{words}</span>
+        ))}
       </div>
     </>
   );

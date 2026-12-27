@@ -76,6 +76,9 @@
   overflow: hidden;
   border: 1px solid var(--dz-border);
   border-radius: 10px;
+  display: grid;
+}
+.lv-map[data-look="blocks"] {
   background: #6cb8dd;
 }
 .lv-map > canvas {
@@ -86,6 +89,7 @@
 }
 .lv-map > ul {
   position: relative;
+  grid-row: 2;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
   align-content: center;
@@ -290,6 +294,12 @@
   gap: 6px 12px;
   min-height: 28px;
   margin-bottom: 8px;
+}
+/* So many looks do not fit in one line of a narrow page. */
+.lv-tools .dz-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+  height: auto;
 }
 .lv-canvas {
   position: relative;

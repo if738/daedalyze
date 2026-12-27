@@ -3,10 +3,13 @@
  * glance. The canvas only paints; every island is a button with its words under it, so the
  * map works with the keyboard and a screen reader as the list does.
  */
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { calm } from "../graph/draw.ts";
 import { hash01 } from "../graph/sim.ts";
-import { Archipelago, type Isle, isMoving, type Placed } from "./archipelago.ts";
+import { Archipelago, type Isle, type Placed, type World } from "./archipelago.ts";
+import { Crowd } from "./crowd.ts";
+import { dressed, liveColors } from "./LiveCanvas.tsx";
+import { type LookName, makeLook } from "./looks/index.ts";
 
 export interface MapIsle extends Isle {
   title: string;
@@ -18,21 +21,26 @@ export interface MapIsle extends Isle {
   onOpen(): void;
 }
 
-export function SessionMap({ isles }: { isles: readonly MapIsle[] }) {
+export function SessionMap({ isles, look }: { isles: readonly MapIsle[]; look: LookName }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef(isles);
   current.current = isles;
   const redraw = useRef(() => {});
+  const rows = useMemo(() => rowsOf(look), [look]);
 
   useEffect(() => {
     const [cv, root] = [canvas.current, box.current];
     const ctx = cv?.getContext?.("2d");
     if (!cv || !root || !ctx) return;
-    const world = new Archipelago();
+    const build = () => worldOf(look, root, ctx);
+    let world = build();
     let frame = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cost = 0;
     const paint = (now: number) => {
       frame = 0;
+      const began = performance.now();
       const still = calm();
       const size = { w: root.clientWidth, h: root.clientHeight };
       if (size.w === 0 || size.h === 0) return;
@@ -40,27 +48,42 @@ export function SessionMap({ isles }: { isles: readonly MapIsle[] }) {
       const [w, h] = [Math.round(size.w * dpr), Math.round(size.h * dpr)];
       if (cv.width !== w || cv.height !== h) [cv.width, cv.height] = [w, h];
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      world.draw(ctx, size, placesOf(root, current.current), now, still);
-      if (!still && current.current.some((s) => isMoving(s.mood))) ask();
+      const next = world.draw(ctx, size, placesOf(root, current.current), now, still);
+      cost += (performance.now() - began - cost) * 0.1;
+      // Never more than half of the time goes into the picture.
+      if (next !== undefined) timer = setTimeout(ask, Math.max(next, cost));
     };
     const ask = () => {
+      clearTimeout(timer);
       if (!frame) frame = requestAnimationFrame(paint);
+    };
+    // Another theme, or the graphics card gave its memory away: what is kept is painted anew.
+    const again = () => {
+      world = build();
+      ask();
     };
     redraw.current = ask;
     const seen = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(ask);
     seen?.observe(root);
+    const theme = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(again);
+    theme?.observe(document.documentElement, { attributes: true });
+    theme?.observe(document.body, { attributes: true });
+    cv.addEventListener("contextrestored", again);
     ask();
     return () => {
       seen?.disconnect();
+      theme?.disconnect();
+      cv.removeEventListener("contextrestored", again);
       cancelAnimationFrame(frame);
+      clearTimeout(timer);
       redraw.current = () => {};
     };
-  }, []);
+  }, [look]);
   // Without a dependency: other sessions, or one of them in another state.
   useLayoutEffect(() => redraw.current());
 
   return (
-    <div className="lv-map" ref={box}>
+    <div className="lv-map" data-look={look} style={rows} ref={box}>
       <canvas ref={canvas} />
       <ul aria-label="Running sessions">
         {isles.map((s) => (
@@ -78,6 +101,21 @@ export function SessionMap({ isles }: { isles: readonly MapIsle[] }) {
       </ul>
     </div>
   );
+}
+
+function worldOf(name: LookName, root: HTMLElement, ctx: CanvasRenderingContext2D): World {
+  if (name === "blocks") return new Archipelago();
+  const look = makeLook(name);
+  return new Crowd(look, dressed(liveColors(root, ctx), look));
+}
+
+/** The sessions stand where the look has room for a graph; only their words may lie on its scenery. */
+function rowsOf(name: LookName): CSSProperties {
+  const { room = 1, head = 0 } = makeLook(name) ?? {};
+  const foot = (1 - room) * 0.6;
+  // Large numbers: parts below 1 would not make the page higher.
+  const rows = [head, 1 - head - foot, foot].map((part) => `${Math.round(part * 1000)}fr`);
+  return { gridTemplateRows: rows.join(" ") };
 }
 
 /** Where the page has put the islands: the canvas follows the layout, not the other way round. */

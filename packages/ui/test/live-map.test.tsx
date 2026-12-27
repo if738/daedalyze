@@ -4,8 +4,17 @@ import type { LiveSessionInfo } from "@daedalyze/server/protocol";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
-import { Archipelago, heights, type Mood } from "../src/screens/live/archipelago.ts";
+import {
+  Archipelago,
+  heights,
+  type Mood,
+  type Placed,
+  type World,
+} from "../src/screens/live/archipelago.ts";
+import { Crowd } from "../src/screens/live/crowd.ts";
 import { countText, moodOf, roughly, sessionsOf } from "../src/screens/live/isles.ts";
+import type { LiveColors } from "../src/screens/live/LiveCanvas.tsx";
+import { LOOKS, makeLook } from "../src/screens/live/looks/index.ts";
 import { forget } from "../src/shell/host.ts";
 import { useUi } from "../src/store.ts";
 import { fakeTransport, renderWith, resetUi } from "./fake.tsx";
@@ -26,8 +35,13 @@ const session = (more: Partial<LiveSessionInfo> = {}): LiveSessionInfo => ({
   ...more,
 });
 
-/** What a canvas is told for one frame of a world with one island. */
-function frame(world: Archipelago, mood: Mood, now: number, still = false): string {
+// The test page has none; the icons are drawn with it.
+vi.stubGlobal("Path2D", class {});
+
+const placed = (key: string, mood: Mood): Placed => ({ key, mood, x: 200, y: 150, w: 372, h: 236 });
+
+/** What a canvas is told for one frame of a world with one session, and when it wants the next. */
+function frame(world: World, mood: Mood, now: number, still = false): string {
   const told: string[] = [];
   const state: Record<string, unknown> = { globalAlpha: 1 };
   const gradient = { addColorStop: () => {} };
@@ -45,30 +59,83 @@ function frame(world: Archipelago, mood: Mood, now: number, still = false): stri
       return true;
     },
   }) as unknown as CanvasRenderingContext2D;
-  const isle = { key: "k", mood, x: 200, y: 150, w: 372, h: 236 };
-  world.draw(ctx, { w: 400, h: 300 }, [isle], now, still);
-  return told.join("\n");
+  const next = world.draw(ctx, { w: 400, h: 300 }, [placed("k", mood)], now, still);
+  return [...told, `next: ${next}`].join("\n");
 }
 
-describe("An island", () => {
+const tones = { bg: "#101010", fg: "#fff", fg2: "#ccc", muted: "#888", dark: true };
+const colors = (of: LiveColors["of"] = () => "#4c8dd6"): LiveColors =>
+  ({
+    ...tones,
+    font: "sans-serif",
+    warn: "#e0a030",
+    ok: "#40b070",
+    kind: () => "#4c8dd6",
+    of,
+  }) as unknown as LiveColors;
+
+const MOODS: Mood[] = ["works", "permission", "answer", "asks", "turn", "left", "runs"];
+
+/** Blocks has islands of its own; in every other look a session is an agent. */
+const worlds: [name: string, make: () => World][] = LOOKS.map(({ value }) => [
+  value,
+  value === "blocks" ? () => new Archipelago() : () => new Crowd(makeLook(value), colors()),
+]);
+
+describe.each(worlds)("The map in the look %s", (_, make) => {
   const moves = (mood: Mood, still = false): boolean => {
-    const world = new Archipelago();
+    const world = make();
     frame(world, mood, 1000, still);
     return frame(world, mood, 1090, still) !== frame(world, mood, 1180, still);
   };
 
-  it("moves only while its session works or is stopped until the user answers", () => {
-    const moods: Mood[] = ["works", "permission", "answer", "asks", "turn", "left", "runs"];
-    expect(moods.filter((mood) => moves(mood))).toEqual(["works", "permission", "answer", "asks"]);
-    expect(moods.filter((mood) => moves(mood, true))).toEqual([]);
+  it("moves only while a session works or is stopped until the user answers", () => {
+    expect(MOODS.filter((mood) => moves(mood))).toEqual(["works", "permission", "answer", "asks"]);
+    expect(MOODS.filter((mood) => moves(mood, true))).toEqual([]);
   });
 
-  it("looks different in every state, with reduced motion too", () => {
-    const moods: Mood[] = ["works", "permission", "answer", "turn", "left", "runs"];
-    const drawn = moods.map((mood) => frame(new Archipelago(), mood, 1000, true));
-    expect(new Set(drawn).size).toBe(moods.length);
+  it("is painted again only as long as something moves", () => {
+    const goesOn = (mood: Mood, still: boolean) =>
+      !frame(make(), mood, 1000, still).endsWith("next: undefined");
+    expect(MOODS.filter((mood) => goesOn(mood, false))).toEqual(MOODS.slice(0, 4));
+    expect(MOODS.filter((mood) => goesOn(mood, true))).toEqual([]);
   });
 
+  it("shows every state differently, with reduced motion too", () => {
+    const states = MOODS.filter((mood) => mood !== "asks");
+    const drawn = states.map((mood) => frame(make(), mood, 1000, true));
+    expect(new Set(drawn).size).toBe(states.length);
+  });
+});
+
+describe("Agents on the map", () => {
+  it("have different colours, and keep them when another session comes or goes", () => {
+    const asked: (number | undefined)[] = [];
+    const world = new Crowd(
+      undefined,
+      colors(({ tint }) => {
+        asked.push(tint);
+        return "#4c8dd6";
+      }),
+    );
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (state, name: string) => state[name] ?? (() => ({ addColorStop: () => {} })),
+    }) as unknown as CanvasRenderingContext2D;
+    const tintsOf = (keys: string[]) => {
+      asked.length = 0;
+      const places = keys.map((key) => placed(key, "turn"));
+      world.draw(ctx, { w: 400, h: 300 }, places, 0, false);
+      return [...asked];
+    };
+    const keys = Array.from({ length: 12 }, (_, i) => `s${i}`);
+    const all = tintsOf(keys);
+    expect(new Set(all).size).toBe(12);
+    expect(tintsOf(keys.slice(3))).toEqual(all.slice(3));
+    expect(tintsOf([...keys, "s12"]).slice(3, 12)).toEqual(all.slice(3));
+  });
+});
+
+describe("An island", () => {
   it("has the same shape every time, and room for what stands on it", () => {
     expect(heights("a")).toEqual(heights("a"));
     expect(heights("a")).not.toEqual(heights("b"));
@@ -185,6 +252,22 @@ describe("The map of running sessions", () => {
     await screen.findByText("Fix it");
     fireEvent.click(screen.getByRole("button", { name: /^Fix it/ }));
     expect(useUi.getState().live).toEqual({ vendor: VENDOR, sessionId: ID });
+  });
+
+  it("has the looks of the graph, one choice for both", async () => {
+    open();
+    await toMap();
+    screen.getByText("the mill turns = works");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Look: Blocks" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Frogs" }));
+    expect(localStorage.getItem("daedalyze.live.look")).toBe("frogs");
+    expect(document.querySelector(".lv-map")?.getAttribute("data-look")).toBe("frogs");
+    screen.getByText("arcs run around it = works");
+    expect(screen.queryByText("the mill turns = works")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^Fix it/ }));
+    await screen.findByRole("link", { name: "Running sessions" });
+    expect(document.querySelector(".lv-map")).toBeNull();
+    await screen.findByRole("button", { name: "Look: Frogs" });
   });
 
   it("has the sessions only the page around it knows, and asks it for their terminal", async () => {

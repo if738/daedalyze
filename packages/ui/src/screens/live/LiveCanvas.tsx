@@ -97,14 +97,14 @@ interface Cover {
 
 type Round = Point & { r: number };
 
-interface LiveColors extends Colors {
+export interface LiveColors extends Colors {
   error: string;
   warn: string;
   ok: string;
   info: string;
   parts: Record<string, string>;
   /** Of a node: that of its kind, or an agent's own once it works. */
-  of: (node: LiveNode) => string;
+  of: (node: Pick<LiveNode, "kind" | "tint">) => string;
   dark: boolean;
 }
 

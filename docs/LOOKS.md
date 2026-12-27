@@ -110,6 +110,9 @@ The pictures are in `packages/ui/shots/`; take one at a time. Without `--motion`
 a still frame. `--query full=0.97` fills the context, for the weather. To see it move, start `pnpm --filter @daedalyze/ui dev` and open `/demo.html?route=look&look=<name>`, or
 `/demo.html?route=live&vendor=claude-code&session=demo&look=<name>`.
 
+The map of the running sessions uses the look too, with nothing to add for it: every session is a main agent without links
+(`crowd.ts`), in all its states. To see it: `/demo.html?route=live&view=map&look=<name>`.
+
 On the sheet each kind is at work (large), was called and not called yet (next to it, from the top), and all three again
 very small, as in a large harness. The works from `approval` to `test` stand on the graph only when a page around Live
 sends them, so check them on the sheet.
