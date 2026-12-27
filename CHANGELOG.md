@@ -6,9 +6,13 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 ## Unreleased
 
 - OpenCode is read too: its instructions, skills, agents, commands, MCP servers and plugins, with `--user` also those of `~/.config/opencode` and of an
-  organization. `scan`, `lint`, `budget`, `drift`, the web UI and the IDEs show them. Its sessions are not read yet.
+  organization. `scan`, `lint`, `budget`, `drift`, the web UI and the IDEs show them.
 - The harness of OpenCode can be changed: `dz new`, `edit`, `transfer`, `handoff` and `init`, and the same in the web UI and the IDEs. `dz launch opencode`
   starts it after the checks, the policy checks its permissions, and `dz snapshot` compares its model and permissions. Hooks are code there and are not written.
+- Sessions of OpenCode: `dz trace import` reads those of both versions from its database, with subagents, skills, MCP calls, instructions of a directory and
+  compactions, and so `dz coverage`, `dz trends`, the hints and the usage in the budget count them. The Live screen and `dz live` follow a running one and replay past ones.
+  The database is opened read-only, and of its tables only those of the sessions are read. OpenCode does not note which hooks ran or that it
+  waits for a permission.
 - Fixed: taking the only entry out of an object that ends with a trailing comma left a comma behind, and the config could no longer be read.
 - Cursor can be changed too: `dz new`, `dz init` with its blueprints, `dz edit`, `dz handoff`, `dz transfer` in both directions, and the same in the web UI and the
   IDEs. Rules are written as `.cursor/rules/*.mdc`, hooks and MCP servers in the words of Cursor (`preToolUse`, `${env:NAME}`). It follows the

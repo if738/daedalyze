@@ -58,4 +58,5 @@ export function percent(part: number, whole: number): string {
 }
 
 /** Short form of a long id: the first 8 characters of a UUID-like id. */
-export const shortId = (id: string): string => (id.length > 12 ? id.slice(0, 8) : id);
+export const shortId = (id: string): string =>
+  id.length > 12 ? (/^(?:[a-z]+_)?.{8}/.exec(id)?.[0] ?? id) : id;

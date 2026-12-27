@@ -1,14 +1,18 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { lint, lintConfig, localCounter } from "@daedalyze/engine";
+import { TraceStore } from "@daedalyze/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   budgetReports,
   HarnessService,
+  importTraces,
   initPlan,
   lintHarness,
   loadHarness,
+  traceState,
   transferPlan,
 } from "../src/index.ts";
 
@@ -38,7 +42,7 @@ describe("OpenCode", () => {
     const service = new HarnessService({ path: root, store: join(root, "dz.db") });
     try {
       const { vendors } = await service.initialize();
-      expect(vendors.find((v) => v.adapter === "opencode")).toMatchObject({ traces: false });
+      expect(vendors.find((v) => v.adapter === "opencode")).toMatchObject({ traces: true });
       expect(vendors.find((v) => v.adapter === "opencode")?.notInFiles).toContain("OpenCode");
     } finally {
       await service.close();
@@ -148,5 +152,54 @@ describe("OpenCode", () => {
     };
     expect(await found({})).toEqual(["policy/permission"]);
     expect(await found({ bash: { "curl *": "deny" } })).toEqual([]);
+  });
+
+  it("reads a session again when it changed, though all share one file", async () => {
+    const root = repoOf({ "opencode.json": "{}" });
+    const home = repoOf({ ".local/share/opencode/x": "" });
+    const db = new DatabaseSync(join(home, ".local/share/opencode/opencode.db"));
+    db.exec(`
+      CREATE TABLE session (id, parent_id, directory, version, time_created INTEGER, time_updated INTEGER);
+      CREATE TABLE message (id, session_id, time_created INTEGER, time_updated INTEGER, data);
+      CREATE TABLE part (id, message_id, session_id, time_created INTEGER, time_updated INTEGER, data);
+    `);
+    const ask = (session: string, at: number) => {
+      db.prepare("INSERT INTO message VALUES (?, ?, ?, ?, ?)").run(
+        `m${at}`,
+        session,
+        at,
+        at,
+        JSON.stringify({ role: "user" }),
+      );
+      db.prepare("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?)").run(
+        `p${at}`,
+        `m${at}`,
+        session,
+        at,
+        at,
+        JSON.stringify({ type: "text", text: "x" }),
+      );
+    };
+    for (const [i, id] of ["a", "b"].entries()) {
+      db.prepare("INSERT INTO session VALUES (?, NULL, ?, '1.19.6', ?, ?)").run(id, root, i, i);
+      ask(id, i + 1);
+    }
+    const store = await TraceStore.open(join(home, "store.db"));
+    try {
+      const run = async () => {
+        const [state] = (await traceState(root, store, { home })).filter(
+          (s) => s.vendor === "opencode",
+        );
+        const { imported, unchanged, failed } = await importTraces(root, store, { home });
+        return [state?.pending, imported, unchanged, failed.length];
+      };
+      expect(await run()).toEqual([2, 2, 0, 0]);
+      expect(await run()).toEqual([0, 0, 2, 0]);
+      ask("b", 9);
+      expect(await run()).toEqual([1, 1, 1, 0]);
+    } finally {
+      store.close();
+      db.close();
+    }
   });
 });

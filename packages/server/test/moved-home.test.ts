@@ -156,6 +156,7 @@ describe("vendor directories that variables move", () => {
       ...VARIABLES,
       OPENCODE_CONFIG_DIR: ".config/opencode",
       XDG_CONFIG_HOME: ".config/opencode",
+      XDG_DATA_HOME: ".local/share/opencode",
     });
     expect(homeRef("given")).toEqual({ homeDir: resolve("given") });
   });

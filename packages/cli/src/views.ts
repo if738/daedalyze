@@ -23,7 +23,7 @@ import {
   SHARE_OF,
   shareText,
 } from "@daedalyze/server";
-import { hookLabel, type Terminal } from "./common.ts";
+import { hookLabel, shortId, type Terminal } from "./common.ts";
 import { itemsBetween } from "./drift.ts";
 import type { Harness } from "./harness.ts";
 import {
@@ -500,7 +500,7 @@ export function sessionsView(
     page.beside(paint("core", pin), pin.length, name, "bold");
     const folder = s.cwd ? relativeToRepo(s.cwd, { root }) : "";
     // The id first and whole enough for `trace show`.
-    const id = s.sessionId.length > 12 ? s.sessionId.slice(0, 8) : s.sessionId;
+    const id = shortId(s.sessionId);
     const facts = [
       id,
       vendorName(s.vendor),

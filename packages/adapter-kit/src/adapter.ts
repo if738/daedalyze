@@ -354,6 +354,13 @@ export interface TraceSource {
    * logs). The store compares their size and mtime to skip unchanged sessions.
    */
   files: string[];
+  /**
+   * Another value whenever the session changed; compared in place of size and
+   * mtime, where many sessions share one file.
+   */
+  revision?: string;
+  /** Names of the configured MCP servers, where a log has only the tools that carry them. */
+  mcpServers?: readonly string[];
 }
 
 export interface TraceSourceOptions {

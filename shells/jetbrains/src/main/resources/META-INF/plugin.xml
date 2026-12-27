@@ -11,10 +11,10 @@
     <ul>
       <li>What each agent loads at session start, in tokens, and whether past sessions used it</li>
       <li>Findings ranked by the tokens they cost, also as an inspection in the editor, and fixes you confirm</li>
-      <li>A running session of Claude Code, Codex or Copilot CLI on the graph of its harness, and replay of past ones</li>
+      <li>A running session of Claude Code, Codex, Copilot CLI or OpenCode on the graph of its harness, and replay of past ones</li>
       <li>Component pages, sessions with a context chart, a graph of the harness, a comparison of vendors</li>
       <li>New skills, agents, hooks and MCP servers from a form that shows the files first</li>
-      <li>Import of local session logs of Claude Code, Codex and Copilot CLI (sizes and digests, not the text)</li>
+      <li>Import of local session logs of Claude Code, Codex, Copilot CLI and OpenCode (sizes and digests, not the text)</li>
     </ul>
     <p>Everything runs locally and there is no telemetry. Files of the harness change only as you confirmed. The
     hooks and plugins of the project run only inside the Docker sandbox of the scenarios you start, which call a model with

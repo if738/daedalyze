@@ -83,3 +83,7 @@ export function hookLabel(node: IRNode | undefined, fallback: string): string {
         : "?";
   return `${node.rawEvent}${matcher} → ${handler}`;
 }
+
+/** The start of an id; `ses_` before it says nothing about the session. */
+export const shortId = (id: string) =>
+  id.length > 12 ? (/^(?:[a-z]+_)?.{8}/.exec(id)?.[0] ?? id) : id;

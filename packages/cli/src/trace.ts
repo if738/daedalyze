@@ -42,6 +42,7 @@ import {
   json,
   pad,
   padStart,
+  shortId,
   withCommon,
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
@@ -75,7 +76,6 @@ async function readLabels(io: IO): Promise<Map<string, SessionLabel>> {
   }
 }
 
-export const shortId = (id: string) => (id.length > 12 ? id.slice(0, 8) : id);
 const day = (ts: string | null | undefined) => (ts ? ts.replace("T", " ").slice(0, 16) : "-");
 
 /** A hint on two lines: when, who and what; then what to do. */
@@ -312,7 +312,7 @@ export function registerTraceCommands(root: Command, io: IO, onExit: (code: numb
           const name = plainText(s.label?.name ?? s.summary?.name ?? "");
           const where = s.cwd ? relativeToRepo(s.cwd, { root: repoRoot }) : "";
           io.stdout(
-            `${day(s.startedAt)}  ${pad(s.vendor, 12)} ${pad(shortId(s.sessionId), 10)} ${pad(s.model ?? "?", 20)} ${padStart(s.events, 6)} events  ${[where === s.cwd ? "" : where || ".", name, s.label?.pinned ? "(pinned)" : ""].filter(Boolean).join("  ")}\n`,
+            `${day(s.startedAt)}  ${pad(s.vendor, 12)} ${pad(shortId(s.sessionId), 12)} ${pad(s.model ?? "?", 20)} ${padStart(s.events, 6)} events  ${[where === s.cwd ? "" : where || ".", name, s.label?.pinned ? "(pinned)" : ""].filter(Boolean).join("  ")}\n`,
           );
         }
       }

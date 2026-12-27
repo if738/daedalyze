@@ -2,7 +2,7 @@
 
 See, measure, lint and test the agent harness of a repository — instructions, rules, skills, agents,
 hooks and MCP servers of Claude Code, Codex and GitHub Copilot CLI — and connect it with what past
-sessions actually used. The files of Cursor and OpenCode are read too.
+sessions actually used. The files of Cursor and OpenCode are read too, and the sessions of OpenCode.
 
 ```sh
 npm install -g @daedalyze/cli     # Node 22.15 or later; commands: daedalyze, or dz for short

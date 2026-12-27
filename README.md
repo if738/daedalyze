@@ -56,7 +56,7 @@ To keep it:
 ```sh
 npm install -g @daedalyze/cli     # commands: daedalyze, or dz for short
 dz                                # the harness at a glance, what matters now, the next command
-dz trace import                   # bring in your past Claude Code, Codex and Copilot CLI sessions
+dz trace import                   # bring in your past Claude Code, Codex, Copilot CLI and OpenCode sessions
 dz ui                             # open the web UI in the browser
 dz                                # the start screen again, now with what was used
 ```
@@ -301,8 +301,8 @@ A click carries a component over. In the terminal: `dz drift` and `dz transfer`.
 
 ### Watch a session, or replay it
 
-**Live** follows a running session of Claude Code, Codex or Copilot CLI on the graph of its harness: every call, failure and
-denial, and the tokens each one added. Past sessions can be replayed with pause, rewind and speed.
+**Live** follows a running session of Claude Code, Codex, Copilot CLI or OpenCode on the graph of its harness: every call,
+failure and denial, and the tokens each one added. Past sessions can be replayed with pause, rewind and speed.
 It only reads the log and stores nothing.
 
 - **Signals**: a session that waits for you, a call that runs far longer than usual, calls that keep failing, a context
@@ -337,16 +337,16 @@ with your login: `claude`, `codex`, `copilot` or `opencode`.
 
 ### Supported agents
 
-|                                            | Claude Code | Codex                              | Copilot CLI                        | Cursor (Grok Build)                 | OpenCode                               |
-| ------------------------------------------ | ----------- | ---------------------------------- | ---------------------------------- | ----------------------------------- | -------------------------------------- |
-| Instructions, rules, skills, agents, hooks | ✅          | ✅                                 | ✅                                 | ✅, not compared with a running one | ✅, versions 1 and 2                   |
-| MCP servers and plugins                    | ✅          | ✅                                 | ✅                                 | ✅, not those of a marketplace      | ✅, hooks found in the text of plugins |
-| Your personal files, with `--user`         | ✅          | ✅                                 | ✅                                 | ✅                                  | ✅                                     |
-| Files an organization sets, with `--user`  | ✅          | ✅                                 | ✅                                 | hooks only                          | ✅                                     |
-| Import of past sessions                    | ✅          | ✅, without hook runs              | ✅                                 | —                                   | —                                      |
-| Watching a running session                 | ✅          | ✅, without waits and hook runs    | ✅                                 | —                                   | —                                      |
-| Changing the harness                       | ✅          | ✅                                 | ✅                                 | ✅, not tried with a running one    | ✅, no hooks                           |
-| Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model | —                                   | —                                      |
+|                                            | Claude Code | Codex                              | Copilot CLI                        | Cursor (Grok Build)                 | OpenCode                                   |
+| ------------------------------------------ | ----------- | ---------------------------------- | ---------------------------------- | ----------------------------------- | ------------------------------------------ |
+| Instructions, rules, skills, agents, hooks | ✅          | ✅                                 | ✅                                 | ✅, not compared with a running one | ✅, versions 1 and 2                       |
+| MCP servers and plugins                    | ✅          | ✅                                 | ✅                                 | ✅, not those of a marketplace      | ✅, hooks found in the text of plugins     |
+| Your personal files, with `--user`         | ✅          | ✅                                 | ✅                                 | ✅                                  | ✅                                         |
+| Files an organization sets, with `--user`  | ✅          | ✅                                 | ✅                                 | hooks only                          | ✅                                         |
+| Import of past sessions                    | ✅          | ✅, without hook runs              | ✅                                 | —                                   | ✅, without hook runs                      |
+| Watching a running session                 | ✅          | ✅, without waits and hook runs    | ✅                                 | —                                   | ✅, without permission waits and hook runs |
+| Changing the harness                       | ✅          | ✅                                 | ✅                                 | ✅, not tried with a running one    | ✅, no hooks                               |
+| Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model | —                                   | —                                          |
 
 Copilot CLI, Cursor and OpenCode also read the files of other tools, so each counts as a tool of the repository only when a file is
 written for it, such as `.github/copilot-instructions.md`, `.cursor/rules/style.mdc` or `opencode.json`. Otherwise `dz budget --vendor copilot-cli`,
@@ -399,7 +399,7 @@ before 1.0.
 - [x] Past sessions, coverage, web UI, VS Code extension, GitHub Action
 - [x] Scenarios and rule checks on Claude Code
 - [x] JetBrains plugin, Open VSX
-- [x] Live: running sessions of Claude Code, Codex and Copilot CLI, replay of past ones
+- [x] Live: running sessions of Claude Code, Codex, Copilot CLI and OpenCode, replay of past ones
 - [x] Changing the harness: fixes of findings, `dz new`, `dz handoff`, `dz edit`, `dz optimize`
 - [x] Carrying a component over to another vendor: `dz transfer`
 - [x] Starting a harness, also from a blueprint of agents: `dz init`
@@ -452,7 +452,7 @@ welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities a
 | `@daedalyze/adapter-codex`       | Config, context, rollouts and the headless CLI of Codex                                        |
 | `@daedalyze/adapter-copilot-cli` | Config, context, session logs and the headless CLI of GitHub Copilot CLI                       |
 | `@daedalyze/adapter-cursor`      | Config and context of Cursor (Grok Build)                                                      |
-| `@daedalyze/adapter-opencode`    | Config and context of OpenCode, versions 1 and 2                                               |
+| `@daedalyze/adapter-opencode`    | Config, context and sessions of OpenCode, versions 1 and 2                                     |
 | `@daedalyze/adapter-custom`      | IR from a neutral layout (e.g. `.ai/`) described in `.daedalyze/config.yaml`                   |
 | `@daedalyze/engine`              | Token counting, context budget, lint rules, SARIF, graph export, binding of logs to the config |
 | `@daedalyze/store`               | Imported sessions and run results in SQLite (`node:sqlite`)                                    |

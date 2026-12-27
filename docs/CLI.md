@@ -47,7 +47,7 @@ dz edit <component> [path] --remove
 dz edit [path] --patch patch.json                           # several operations, new components
 
 # Past sessions
-dz trace import [path]       # import Claude Code, Codex and Copilot CLI session logs of the repository
+dz trace import [path]       # import Claude Code, Codex, Copilot CLI and OpenCode sessions of the repository
 dz trace list [path]         # imported sessions by name; pinned first, then newest first
 dz trace show <id> [path]    # timeline of one session, then what in it is worth a second look
 dz trace export <id> [path] --out s.json   # the session as OpenTelemetry spans, for other tools; a file, nothing is sent
@@ -58,7 +58,7 @@ dz usage export [path] --out ann.json   # these counts as a file for your team; 
 dz usage merge <files or directories...> --out .daedalyze/usage.json   # add the exports of everyone up
 dz optimize [path] --usage .daedalyze/usage.json   # judge by the whole team; also in coverage and report
 
-# Running sessions (Claude Code, Codex, Copilot CLI)
+# Running sessions (Claude Code, Codex, Copilot CLI, OpenCode)
 dz live [path] --list        # sessions running now in the repository
 dz live [path]               # follow one: tools, skills, agents, hooks, tokens and hints as they come
 dz live [path] --new         # wait for the next session; --session <id> picks a running one
@@ -213,7 +213,7 @@ your login and its own questions: nothing is added to its context and no permiss
 - Without a vendor it starts the only one the repository has a harness for. `claude`, `codex`, `copilot` and `opencode` work as names too.
 - `--launch <dir>` is the directory the CLI starts in. What is after `--` goes to the CLI as it is.
 - `--live` opens the [Live](#screens-of-the-web-ui) screen in the browser. It follows the session as soon as the vendor lists it and
-  closes with the CLI. Codex and Copilot CLI are listed once their log is written, which may take until the first prompt.
+  closes with the CLI. The other vendors are listed once their log is written, which may take until the first prompt.
 - The exit code is that of the CLI. Before the start it is 1 when a check stopped it, 3 when you did not agree.
 - The checks are printed on stderr, so that the output of the CLI can go to a file.
 
@@ -427,7 +427,7 @@ vendor on its own. Below are the commits that changed its harness. `--weeks` tak
   other commits to the harness. To know whether a change of the harness helps, run the same tasks on both: `dz run --base <ref>`.
 - Under five sessions a week or a side is marked **few**: one long session can move its values.
 - A merge counts as one commit, at the time of the merge. Changes you did not commit and your personal files leave no mark.
-- Import new sessions first with `dz trace import`. Sessions of Cursor and OpenCode are not read, so they have no trends.
+- Import new sessions first with `dz trace import`. Sessions of Cursor are not read, so they have no trends.
 
 ## Budget
 

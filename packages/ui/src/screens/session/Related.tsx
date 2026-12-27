@@ -143,7 +143,11 @@ export function Related({
             <li key={f.path} className="rl-row" title={f.path}>
               <Icon name="file" size={13} />
               <span className="rl-name dz-mono">{baseName(f.path)}</span>
-              <span className="rl-r">{shortTokens(f.size)} B</span>
+              <span className="rl-r">
+                {f.revision === undefined
+                  ? `${shortTokens(f.size)} B`
+                  : "shared with other sessions"}
+              </span>
             </li>
           ))}
         </ul>

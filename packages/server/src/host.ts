@@ -30,6 +30,7 @@ import {
   recordReads,
   type SourceDiagnostic,
   type TraceGaps,
+  type TraceSource,
   toPosix,
   type VendorBuiltins,
 } from "@daedalyze/adapter-kit";
@@ -654,9 +655,11 @@ export interface ImportProgress {
   total: number;
 }
 
-async function sourceFiles(files: readonly string[]): Promise<SourceFile[]> {
+/** What the store compares to tell whether a session changed. */
+async function sourceFiles({ files, revision }: TraceSource): Promise<SourceFile[]> {
   return Promise.all(
     files.map(async (path) => {
+      if (revision !== undefined) return { path, size: 0, mtimeMs: 0, revision };
       const info = await stat(path);
       return { path, size: info.size, mtimeMs: Math.trunc(info.mtimeMs) };
     }),
@@ -693,7 +696,7 @@ export async function importTraces(
       hooks.signal?.throwIfAborted();
       const sessionId = source.sessionId ?? source.path;
       try {
-        const files = await sourceFiles(source.files);
+        const files = await sourceFiles(source);
         const importer = String(adapter.traceVersion ?? 0);
         if (source.sessionId && store.isCurrent(adapter.id, source.sessionId, files, importer)) {
           result.unchanged += 1;
@@ -747,7 +750,7 @@ export async function traceState(
     let pending = 0;
     for (const source of sources) {
       // A log that went away since the listing, or cannot be read, is not imported either.
-      const files = await sourceFiles(source.files).catch(() => null);
+      const files = await sourceFiles(source).catch(() => null);
       const current =
         files &&
         source.sessionId &&

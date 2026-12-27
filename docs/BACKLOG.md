@@ -1061,7 +1061,7 @@ writing would mean two previews.
 
 ### N5. OpenCode adapter
 
-- **State:** steps 1 and 2 are done (2026-12-28), steps 3 to 5 are open.
+- **State:** steps 1 to 4 are done (2026-12-28), step 5 is open.
 - **Scope:** one adapter for both versions in use, `opencode-ai` 1 and `@opencode/cli` 2, chosen by `versions.opencode` in the config.
   Hooks are plugin code: they are listed, never executed.
   1. `detect`, `parse`, `resolveContext`, compared with the real CLIs of both versions.
