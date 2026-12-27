@@ -266,8 +266,16 @@ describe("docker driver", () => {
     const { exec, calls } = fakeDocker();
     const driver = dockerDriver(stubCli({}), { image: "img:1", exec, hostEnv: {} });
     await expect(driver(request())).rejects.toThrow(
-      "no credentials: set one of STUB_KEY, STUB_TOKEN",
+      "no credentials for this run: set STUB_KEY or STUB_TOKEN",
     );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("names the key this run needs, not every key the CLI takes", async () => {
+    const { exec, calls } = fakeDocker();
+    const cli = { ...stubCli({}), credentials: ["STUB_KEY", "STUB_TOKEN", "OTHER_KEY"] };
+    const driver = dockerDriver(cli, { image: "img:1", exec, hostEnv: { OTHER_KEY: "o" } });
+    await expect(driver(request())).rejects.toThrow(/: set STUB_KEY or STUB_TOKEN$/);
     expect(calls).toHaveLength(0);
   });
 

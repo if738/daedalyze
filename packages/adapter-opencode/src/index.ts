@@ -25,6 +25,7 @@ import { configOf, DIR, dirsOf, FILES, upwards } from "./config.ts";
 import { resolveContext } from "./context.ts";
 import { DATA_DIR } from "./database.ts";
 import { forbiddenGrants, sessionDefaults } from "./grants.ts";
+import { headlessOf } from "./headless.ts";
 import { instructionsOf } from "./instructions.ts";
 import { followTrace, liveSessions } from "./live.ts";
 import { otherRuns } from "./other-runs.ts";
@@ -59,8 +60,8 @@ export const adapter: HarnessAdapter = {
     instructionLoad: "computed",
     hooks: "code",
     traceImport: true,
-    headlessRun: false,
-    mcpMock: false,
+    headlessRun: true,
+    mcpMock: true,
     write: true,
   },
   detect,
@@ -91,6 +92,11 @@ export const adapter: HarnessAdapter = {
   minePrompts,
   liveSessions: (repo) => liveSessions(repo, () => serverNames(repo)),
   followTrace,
+  headless: headlessOf(parse, async (repo) => {
+    const { settings } = sessionDefaults((await settingsOf(repo, DEFAULT_LAYERS)).docs);
+    const model = settings.find(({ name }) => name === "model")?.value;
+    return model ? { model } : {};
+  }),
   cli: { command: "opencode" },
   handsOn,
   ownParts,

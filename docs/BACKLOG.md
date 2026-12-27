@@ -62,7 +62,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Done        |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
 | N4  | Token counts with a sense of scale    | Nice to have | S    | Specified            | —          | Done        |
-| N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | In progress |
+| N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Done        |
 | N6  | Several repositories in one table     | Nice to have | M    | Specified            | —          | Done        |
 
 **Suggested order** (since 2026-12-26): nothing that can start at once is left. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
@@ -1061,7 +1061,7 @@ writing would mean two previews.
 
 ### N5. OpenCode adapter
 
-- **State:** steps 1 to 4 are done (2026-12-28), step 5 is open.
+- **State:** all steps are done (2026-12-28). Left is a run and a session with a real model, which need a key.
 - **Scope:** one adapter for both versions in use, `opencode-ai` 1 and `@opencode/cli` 2, chosen by `versions.opencode` in the config.
   Hooks are plugin code: they are listed, never executed.
   1. `detect`, `parse`, `resolveContext`, compared with the real CLIs of both versions.

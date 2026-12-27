@@ -1,4 +1,10 @@
-import type { MinedPrompt, RepoRef, TraceSource, TraceSourceOptions } from "@daedalyze/adapter-kit";
+import {
+  asObject,
+  type MinedPrompt,
+  type RepoRef,
+  type TraceSource,
+  type TraceSourceOptions,
+} from "@daedalyze/adapter-kit";
 import type { TraceEvent } from "@daedalyze/ir";
 import { VENDOR } from "./common.ts";
 import { type Database, databasesOf, type State, type Tree, withDatabase } from "./database.ts";
@@ -91,3 +97,26 @@ export async function* minePrompts(source: TraceSource): AsyncIterable<MinedProm
   for (const prompt of (await logOf(source))?.events().prompts ?? [])
     yield { sessionId, ...prompt };
 }
+
+/**
+ * Tool inputs and the cost of a headless run, for the graders. They stay in
+ * memory; `importTrace` keeps digests only.
+ */
+export const runDetails = ({
+  path,
+  sessionId = "",
+}: TraceSource): Promise<{ toolInputs: Map<string, unknown>; costUsd: number }> =>
+  withDatabase(path, (db) => {
+    const toolInputs = new Map<string, unknown>();
+    let costUsd = 0;
+    const tree = db.treeOf(sessionId);
+    for (const { id } of tree?.sessions ?? []) {
+      for (const { data } of db.messages(tree?.version ?? 2, id))
+        if (typeof data.cost === "number") costUsd += data.cost;
+      for (const part of db.parts(tree?.version ?? 2, id)) {
+        const input = asObject(asObject(part.data)?.state)?.input;
+        if (input !== undefined) toolInputs.set(part.id, input);
+      }
+    }
+    return { toolInputs, costUsd };
+  });

@@ -171,8 +171,7 @@ describe("dz launch: the checks", () => {
   });
 
   it("every vendor with sessions has a CLI to start", () => {
-    // Its runs come later.
-    for (const a of ADAPTERS.filter(({ id }) => id !== "opencode"))
+    for (const a of ADAPTERS)
       expect(Boolean(a.cli), a.id).toBe(a.capabilities.headlessRun || a.model !== undefined);
   });
 });

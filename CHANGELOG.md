@@ -13,6 +13,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   compactions, and so `dz coverage`, `dz trends`, the hints and the usage in the budget count them. The Live screen and `dz live` follow a running one and replay past ones.
   The database is opened read-only, and of its tables only those of the sessions are read. OpenCode does not note which hooks ran or that it
   waits for a permission.
+- Scenarios run on OpenCode 2 as well: `dz run`, `dz prove`, `dz optimize --verify` and the Tests screen, with mocks, tool lists and the cost. The
+  key is that of the provider of the model, such as `ANTHROPIC_API_KEY`. Built and tried with a stand-in, not with a real model.
+- The sandbox image has OpenCode in it, so it is built anew once, before your next run.
 - Fixed: taking the only entry out of an object that ends with a trailing comma left a comma behind, and the config could no longer be read.
 - Cursor can be changed too: `dz new`, `dz init` with its blueprints, `dz edit`, `dz handoff`, `dz transfer` in both directions, and the same in the web UI and the
   IDEs. Rules are written as `.cursor/rules/*.mdc`, hooks and MCP servers in the words of Cursor (`preToolUse`, `${env:NAME}`). It follows the
