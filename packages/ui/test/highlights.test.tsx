@@ -54,10 +54,12 @@ const press = async (name: string) => {
 };
 
 describe("What matters now", () => {
-  it("lists statements above the agent, each button described by its statement", async () => {
+  it("lists statements under the agent, each button described by its statement", async () => {
     renderWith(<ContextScreen />);
     const list = await statements();
-    const rows = list.getAllByRole("listitem");
+    const rows = list
+      .getAllByRole("listitem")
+      .filter((row) => !row.classList.contains("ld-hl-more"));
     expect(rows.length).toBeGreaterThan(1);
     expect(rows.length).toBeLessThanOrEqual(5);
     for (const row of rows) {
@@ -67,7 +69,7 @@ describe("What matters now", () => {
     }
     const heading = await screen.findByRole("heading", { level: 1 });
     expect(
-      (await block()).compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+      (await block()).compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
     // The short copy of the queue is gone: one queue, at the right.
     expect(screen.queryByRole("heading", { name: "To fix" })).toBeNull();

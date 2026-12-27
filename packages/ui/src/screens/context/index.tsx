@@ -50,6 +50,7 @@ import {
   StatTile,
   Term,
 } from "../../ui/index.ts";
+import { useViewOf } from "../../view.ts";
 import { useSessionsList } from "../sessions/state.ts";
 import { Guide } from "./Guide.tsx";
 import { Highlights } from "./Highlights.tsx";
@@ -148,6 +149,7 @@ function AgentContext() {
       <div className="dz-stage ld-stage">
         {!error && !isPending && !missing && (
           <>
+            {agent && <AgentHead agent={agent} summary={agents.find((a) => sameAgent(agent, a))} />}
             <Highlights agent={agent} />
             <Guide />
           </>
@@ -248,6 +250,78 @@ function useFirstCalls(
   };
 }
 
+/**
+ * The agent and what it costs: the first thing on the page, above what is wrong with the whole
+ * harness. It stays while the parts under it change from one agent to the next.
+ */
+function AgentHead({ agent, summary }: { agent: ContextRef; summary?: ContextSummary }) {
+  const report = useRpc("context/get", { vendor: agent.vendor, agent: agent.agent }).data?.report;
+  const nodes = useNodes();
+  const off = useLoadout((s) => s.off);
+  const name = agentLabel(agent.agent);
+  const vendor = vendorLabel(agent.vendor);
+  const agentNode = summary?.nodeId ? nodes.get(summary.nodeId) : undefined;
+  const model = agentNode?.kind === "agent" ? agentNode.model : undefined;
+  const origin: OriginTagKind = report?.counter.method === "local" ? "est" : "config";
+  const lines = report?.lines ?? [];
+  const saved = lines.reduce((s, l) => s + (off.has(l.nodeId) ? (l.tokens ?? 0) : 0), 0);
+  const total = report?.total ?? 0;
+  const eff = total - saved;
+  const level = report && levelOf(eff, limitOf(report.threshold));
+  const unknown = lines.filter((l) => l.tokens === null).length;
+  return (
+    <>
+      <PageHeader
+        eyebrow={`${vendor} · ${agent.agent === null ? "main agent" : "subagent"}`}
+        title={name}
+        meta={
+          <>
+            What this agent carries into its <Term id="context">context</Term> at every session
+            start, before the first prompt.
+            {model ? (
+              <>
+                {" "}
+                Model: <b>{model}</b>.
+              </>
+            ) : null}
+          </>
+        }
+        aside={
+          report && (
+            <BigNumber
+              value={
+                <>
+                  {saved > 0 && <s className="ld-was">{formatNumber(total)}</s>}
+                  {formatNumber(eff)}
+                </>
+              }
+              unit="tok"
+              origin={origin}
+              tone={level ? "bad" : undefined}
+              caption={
+                <>
+                  your items at session start
+                  {unknown > 0 && ` · +${unknown} of unknown size`}
+                  {saved > 0 && <span className="text-ok"> · what-if {minus(saved)}</span>}
+                  {level && (
+                    <span className={level === "error" ? "text-error" : "text-warn"}>
+                      {" "}
+                      · over the {level === "error" ? "fail" : "warn"} limit
+                    </span>
+                  )}
+                </>
+              }
+            />
+          )
+        }
+      />
+
+      <UserLayerNote />
+      <NotInFilesNote vendor={agent.vendor} />
+    </>
+  );
+}
+
 function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSummary }) {
   const report = useRpc("context/get", { vendor: agent.vendor, agent: agent.agent });
   const nodes = useNodes();
@@ -262,6 +336,13 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   const setView = useLoadout((s) => s.setView);
   const bar = useLoadout((s) => s.bar);
   const setBar = useLoadout((s) => s.setBar);
+  useViewOf(
+    { view: view === "cards" ? undefined : view, bar: bar === "first" ? bar : undefined },
+    (said) => {
+      setView(said.view === "list" || said.view === "treemap" ? said.view : "cards");
+      setBar(said.bar === "first" ? "first" : "items");
+    },
+  );
   const resetOff = useLoadout((s) => s.resetOff);
   const showNode = useUi((s) => s.showNode);
 
@@ -284,7 +365,6 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   const saved = lines.reduce((s, l) => s + (off.has(l.nodeId) ? (l.tokens ?? 0) : 0), 0);
   const eff = r.total - saved;
   const limit = limitOf(r.threshold);
-  const level = levelOf(eff, limit);
   const unknown = lines.filter((l) => l.tokens === null).length;
   // Dead weight of unknown size (MCP tool schemas) is not 0: say so instead of "0 tok".
   const deadUnknown = lines.filter((l) => l.usage?.uses === 0 && l.tokens === null).length;
@@ -305,8 +385,6 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   const own = countToFix(rows.filter((row) => rowConcerns(row, agent, carried, summary?.nodeId)));
   const stats = firstCallStats(first.calls);
   const base = mode === "first" && stats ? Math.max(stats.median - eff, 0) : 0;
-  const agentNode = summary?.nodeId ? nodes.get(summary.nodeId) : undefined;
-  const model = agentNode?.kind === "agent" ? agentNode.model : undefined;
 
   const segments: CapacitySegment[] = lines.map((l) => ({
     id: l.nodeId,
@@ -378,52 +456,6 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           </span>
         </output>
       )}
-      <PageHeader
-        eyebrow={`${vendor} · ${agent.agent === null ? "main agent" : "subagent"}`}
-        title={name}
-        meta={
-          <>
-            What this agent carries into its <Term id="context">context</Term> at every session
-            start, before the first prompt.
-            {model ? (
-              <>
-                {" "}
-                Model: <b>{model}</b>.
-              </>
-            ) : null}
-          </>
-        }
-        aside={
-          <BigNumber
-            value={
-              <>
-                {saved > 0 && <s className="ld-was">{formatNumber(r.total)}</s>}
-                {formatNumber(eff)}
-              </>
-            }
-            unit="tok"
-            origin={origin}
-            tone={level ? "bad" : undefined}
-            caption={
-              <>
-                your items at session start
-                {unknown > 0 && ` · +${unknown} of unknown size`}
-                {saved > 0 && <span className="text-ok"> · what-if {minus(saved)}</span>}
-                {level && (
-                  <span className={level === "error" ? "text-error" : "text-warn"}>
-                    {" "}
-                    · over the {level === "error" ? "fail" : "warn"} limit
-                  </span>
-                )}
-              </>
-            }
-          />
-        }
-      />
-
-      <UserLayerNote />
-      <NotInFilesNote vendor={agent.vendor} />
-
       <div className="ld-barhead">
         <CapacityLegend
           kinds={kinds}
@@ -455,6 +487,10 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           warn={mode === "items" ? limit?.warn : undefined}
           fail={mode === "items" ? limit?.fail : undefined}
           onSelect={showNode}
+          onFold={() => {
+            setView("list");
+            document.getElementById("ld-items")?.scrollIntoView({ block: "start" });
+          }}
           label={`Context of ${name} at session start, by item`}
         />
       ) : null}
@@ -543,6 +579,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           value={own.toFix}
           unit="for this agent"
           detail={own.notes > 0 ? `and ${plural(own.notes, "note")}` : "no notes"}
+          className="ld-tofix"
           onClick={openQueue}
           title={`Open the fix queue: ${own.toFix} to fix about ${name}`}
         />

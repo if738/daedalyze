@@ -127,6 +127,16 @@
 .ld-hl + .ld-hl {
   border-top: 1px solid var(--dz-border);
 }
+.ld-hl-more {
+  padding: 4px 12px;
+  border-top: 1px solid var(--dz-border);
+}
+/* Beside the queue itself the number says nothing new. */
+@media (min-width: 1181px) {
+  .ld-tofix {
+    display: none;
+  }
+}
 .ld-hl-text {
   overflow-wrap: anywhere;
 }
@@ -331,7 +341,7 @@
 }
 .ld-slot[data-dead] .ld-nm,
 .ld-slot[data-dead] .ld-ctop {
-  opacity: 0.62;
+  opacity: 0.82;
 }
 .ld-slot[data-off] .ld-card.dz-blade {
   --edge: var(--dz-control-border);
@@ -813,7 +823,7 @@
 .ld-ikind {
   font-weight: 600;
   font-size: var(--dz-text-xs);
-  color: var(--k);
+  color: color-mix(in srgb, var(--k) 60%, var(--dz-fg));
 }
 .ld-ihero h1 {
   margin: 2px 0 8px;
@@ -925,7 +935,7 @@
   font-weight: 600;
   font-size: var(--dz-text-lg);
   line-height: 1.2;
-  color: var(--k);
+  color: color-mix(in srgb, var(--k) 60%, var(--dz-fg));
 }
 .ld-ucell span {
   font-family: var(--dz-mono);

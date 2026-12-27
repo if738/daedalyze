@@ -5,7 +5,7 @@
  */
 import { type Highlight, type HighlightTarget, highlights } from "@daedalyze/server/highlights";
 import type { Finding } from "@daedalyze/server/protocol";
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useImport, useImporting, useRpc } from "../../api.ts";
 import { agentLabel, vendorLabel } from "../../labels.ts";
 import { sameAgent, useQueueRows } from "../../shell/data.ts";
@@ -16,6 +16,9 @@ import type { QueueRow } from "../../shell/queueModel.ts";
 import { CountUserLayer } from "../../shell/UserLayer.tsx";
 import type { ContextRef, Place } from "../../store.ts";
 import { Button, ErrorView, LevelTag, LinkButton, SectionHeader, Term } from "../../ui/index.ts";
+
+/** Statements shown at first: the queue beside them lists everything they are made of. */
+const FIRST = 3;
 
 /** The statements, once everything they are made of has been read. */
 function useHighlights(findings: readonly Finding[], ready: boolean): Highlight[] | undefined {
@@ -188,6 +191,9 @@ export function Highlights({ agent }: { agent?: ContextRef }) {
   const findings = useMemo(() => rows.flatMap((r) => r.findings), [rows]);
   const items = useHighlights(findings, !isPending && !error);
   const titleId = useId();
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items?.slice(0, FIRST);
+  const more = (items?.length ?? 0) - (shown?.length ?? 0);
   return (
     <section aria-labelledby={titleId} className="ld-hls">
       <SectionHeader
@@ -201,16 +207,28 @@ export function Highlights({ agent }: { agent?: ContextRef }) {
       />
       {error ? (
         <ErrorView error={error} retry={refetch} />
-      ) : items ? (
+      ) : shown ? (
         <ol className="ld-hl-list">
-          {items.map((item) => (
+          {shown.map((item) => (
             <Statement
               key={item.code}
               item={item}
               rows={rows}
-              target={item.target && targetHere(item.target, agent, findings)}
+              // The note under the number of the agent has this button already.
+              target={
+                item.target && item.target.to !== "user-layer"
+                  ? targetHere(item.target, agent, findings)
+                  : undefined
+              }
             />
           ))}
+          {more > 0 && (
+            <li className="ld-hl-more">
+              <Button kind="text" size="sm" onClick={() => setAll(true)}>
+                {more} more
+              </Button>
+            </li>
+          )}
         </ol>
       ) : (
         <p className="ld-note">Reading the findings and sessions…</p>

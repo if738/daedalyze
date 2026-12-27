@@ -58,6 +58,7 @@ import {
 } from "../../ui/index.ts";
 import { PlaceLink } from "../../ui/PlaceLink.tsx";
 import { LevelTag } from "../../ui/primitives.tsx";
+import { useViewChoice, useViewSet } from "../../view.ts";
 import { handsFrom, linkStart, refusal } from "./connect.ts";
 import { type DrawNode, GraphCanvas, type Halo, type Landing, strandText } from "./GraphCanvas.tsx";
 import {
@@ -190,9 +191,9 @@ const EMPTY = new Set<GroupKey>();
 export function GraphScreen() {
   const ui = useUi.getState;
   const query = useRpc("structure/get");
-  const [view, setView] = useState<View>("graph");
-  const [layers, setLayers] = useState<ReadonlySet<string>>(new Set());
-  const [hidden, setHidden] = useState<ReadonlySet<StructureLinkType>>(new Set());
+  const [view, setView] = useViewChoice<View>("view", "graph", ["graph", "table"]);
+  const [layers, setLayers] = useViewSet("layers");
+  const [hidden, setHidden] = useViewSet<StructureLinkType>("hide");
   const [expanded, setExpanded] = useState<Set<GroupKey>>();
   const [selected, setSelected] = useState<GKey>();
   const [fit, setFit] = useState(0);
@@ -242,6 +243,16 @@ export function GraphScreen() {
   const local = useLayout((s) => s.local);
   const places = useMemo(() => placesOf(saved, local, moved), [saved, local, moved]);
   const { move } = useLayout.getState();
+  /** What Reset let go; a node moved since makes a layout of its own. */
+  const [undo, setUndo] = useState<{
+    moved: typeof moved;
+    local: typeof local;
+    expanded: typeof expanded;
+  }>();
+  const placed = places.size > 0;
+  useEffect(() => {
+    if (placed) setUndo(undefined);
+  }, [placed]);
 
   // A selection the filters removed is let go.
   const current =
@@ -458,7 +469,7 @@ export function GraphScreen() {
           <fieldset className="dz-mkinds" aria-label="Layers">
             <span className="dz-gfl">Layers</span>
             {present.layers.map((l) => (
-              <Chip key={l} pressed={layers.has(l)} onClick={() => setLayers((s) => toggle(s, l))}>
+              <Chip key={l} pressed={layers.has(l)} onClick={() => setLayers(toggle(layers, l))}>
                 {l}
               </Chip>
             ))}
@@ -476,10 +487,10 @@ export function GraphScreen() {
                       type="button"
                       className="dz-glink"
                       aria-pressed={!hidden.has(t)}
-                      onClick={() => setHidden((s) => toggle(s, t))}
-                      title={`${hidden.has(t) ? "Show" : "Hide"}: ${RELATION_HINT[r]}`}
+                      onClick={() => setHidden(toggle(hidden, t))}
+                      title={`${hidden.has(t) ? "Show" : "Hide"}: ${TYPE_HINT[t] ?? RELATION_HINT[r]}`}
                     >
-                      <Stroke relation={r} />
+                      <Stroke relation={r} type={t} />
                       {LINK_META[t].label}
                     </button>
                   ))}
@@ -508,6 +519,7 @@ export function GraphScreen() {
               size="sm"
               title="Every group and node as the graph lays them out by itself"
               onClick={() => {
+                if (places.size > 0) setUndo({ moved, local, expanded });
                 setExpanded(undefined);
                 useLayout.getState().release([...places.keys()], saved);
                 setFit((f) => f + 1);
@@ -515,6 +527,20 @@ export function GraphScreen() {
             >
               Reset
             </Button>
+            {undo && (
+              <Button
+                kind="text"
+                size="sm"
+                title={`Puts ${plural(placesOf(saved, undo.local, undo.moved).size, "node")} back where you had moved them`}
+                onClick={() => {
+                  useLayout.setState({ moved: undo.moved, local: undo.local });
+                  setExpanded(undo.expanded);
+                  setUndo(undefined);
+                }}
+              >
+                Undo the reset
+              </Button>
+            )}
             <SaveLayout saved={saved} problem={query.data.layoutProblem} />
             <output className="dz-gsaid">{refused}</output>
           </span>
@@ -620,8 +646,15 @@ const RELATION_HINT: Record<Relation, string> = {
   can: "links the model may choose, not used so far",
 };
 
+/** What tells the three kinds of a choice of the model apart. */
+const TYPE_HINT: Partial<Record<StructureLinkType, string>> = {
+  canInvoke: "skills and commands the model may start in its own context",
+  canDelegate: "subagents the model may hand work to; they have a context of their own",
+  canUse: "MCP servers whose tools the model may call",
+};
+
 /** The stroke of a relation, as on the canvas. */
-function Stroke({ relation }: { relation: Relation }) {
+function Stroke({ relation, type }: { relation: Relation; type?: StructureLinkType }) {
   const color = `var(${RELATION_TOKEN[relation]})`;
   return (
     <svg className="dz-gstroke" width="26" height="10" viewBox="0 0 26 10" aria-hidden="true">
@@ -629,7 +662,15 @@ function Stroke({ relation }: { relation: Relation }) {
         d="M1 5H18"
         stroke={color}
         strokeWidth={relation === "used" ? 2 : 1.4}
-        strokeDasharray={relation === "can" ? "3.5 4" : relation === "asked" ? "7 3" : undefined}
+        strokeDasharray={
+          type === "canDelegate"
+            ? "6 3 0.1 3"
+            : relation === "can"
+              ? "3.5 4"
+              : relation === "asked"
+                ? "7 3"
+                : undefined
+        }
         strokeLinecap="round"
       />
       <path d="M25 5L16.5 1.6L18.8 5L16.5 8.4Z" fill={color} />
@@ -1076,7 +1117,7 @@ function Details({
       {sections.map((s) => (
         <section key={`${s.side}-${s.type}`} className="dz-sd-group">
           <h3>
-            <Stroke relation={relationOfType(s.type)} />
+            <Stroke relation={relationOfType(s.type)} type={s.type} />
             {LINK_META[s.type][s.side]} <span className="text-muted">{s.links.length}</span>
           </h3>
           {s.type === "asks" && (

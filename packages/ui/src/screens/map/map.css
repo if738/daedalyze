@@ -45,6 +45,14 @@
 [data-hot] .dz-wire:not([data-on]) {
   opacity: 0.07;
 }
+.dz-wires[data-dense] .dz-wire[data-cold]:not([data-on]) {
+  stroke-opacity: 0.12;
+}
+.dz-mrest {
+  margin: 12px 0 0;
+  font-size: var(--dz-text-sm);
+  color: var(--dz-fg-2);
+}
 .dz-wlab {
   font-size: var(--dz-text-2xs);
   fill: var(--dz-fg-2);

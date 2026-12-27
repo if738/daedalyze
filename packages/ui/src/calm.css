@@ -262,7 +262,7 @@
 /* ---------- capacity bar ---------- */
 
 :root:root .dz-capwrap {
-  margin: 16px 0 26px;
+  margin: 24px 0 26px;
 }
 :root:root .dz-capbar {
   height: 52px;
@@ -566,7 +566,7 @@
 
 :root:root .dz-vs,
 :root:root .dz-vrow {
-  grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 156px minmax(0, 1fr);
 }
 :root:root .dz-vs-side[data-right] {
   flex-direction: row;

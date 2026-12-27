@@ -29,7 +29,9 @@ import {
   SourceLink,
   Term,
 } from "../../ui/index.ts";
+import { useViewChoice } from "../../view.ts";
 import {
+  blocksOf,
   countStatuses,
   type DriftSide,
   type FamilyGroup,
@@ -37,6 +39,7 @@ import {
   type PairRow,
   type PairStatus,
   pairRows,
+  type RowBlock,
   type RowOrder,
   vendorPairs,
 } from "./model.ts";
@@ -56,12 +59,12 @@ export function VendorsScreen() {
   const drift = useRpc("drift/get");
   const ir = useRpc("workspace/ir", { rules: true });
   const contexts = useRpc("context/list");
-  const [pairAt, setPairAt] = useState(0);
-  const [order, setOrder] = useState<RowOrder>("first");
+  const [pairName, setPairName] = useViewChoice<string>("pair", "");
+  const [order, setOrder] = useViewChoice<RowOrder>("rows", "first", ["first", "diff", "all"]);
 
   const vendors = drift.data?.vendors ?? [];
   const pairs = useMemo(() => vendorPairs(vendors), [vendors]);
-  const pair = pairs[Math.min(pairAt, Math.max(pairs.length - 1, 0))];
+  const pair = pairs.find((p) => p.join(",") === pairName) ?? pairs[0];
   const rows = useMemo(
     () => (drift.data && pair ? pairRows(drift.data, pair[0], pair[1]) : []),
     [drift.data, pair],
@@ -99,7 +102,7 @@ export function VendorsScreen() {
               value: String(i),
               label: `${vendorLabel(x)} vs ${vendorLabel(y)}`,
             }))}
-            onChange={(v) => setPairAt(Number(v))}
+            onChange={(v) => setPairName(v === "0" ? "" : (pairs[Number(v)]?.join(",") ?? ""))}
           />
         </div>
       )}
@@ -250,23 +253,26 @@ function Family({
   const tokens = useBodyTokens(ir);
   const nodes = useMemo(() => new Map((ir?.nodes ?? []).map((n) => [n.id, n])), [ir]);
   const id = `dz-fam-${group.family}`;
+  const common: RowProps = {
+    a,
+    b,
+    tokens,
+    name: (s) => {
+      const n = nodes.get(s.nodeId);
+      return n ? nodeDisplayName(n as NamedNode) : s.name;
+    },
+  };
   return (
     <section aria-labelledby={id} className="mb-5">
       <SectionHeader id={id} title={group.title} aside={group.rows.length} />
       <ul className="m-0 list-none p-0">
-        {group.rows.map((row) => (
-          <Row
-            key={row.key}
-            row={row}
-            a={a}
-            b={b}
-            tokens={tokens}
-            name={(s) => {
-              const n = nodes.get(s.nodeId);
-              return n ? nodeDisplayName(n as NamedNode) : s.name;
-            }}
-          />
-        ))}
+        {blocksOf(group.rows).map((block) =>
+          "row" in block ? (
+            <Row key={block.row.key} row={block.row} {...common} />
+          ) : (
+            <FoldedRows key={`${block.status} ${block.missing}`} block={block} {...common} />
+          ),
+        )}
       </ul>
     </section>
   );
@@ -326,36 +332,80 @@ function CopyArrow({
   from,
   to,
   name,
-  arrow,
+  left,
 }: {
   from: DriftSide;
   to: string;
   name: string;
-  arrow: string;
+  /** The other vendor stands at the left. */
+  left?: boolean;
 }) {
   const copy = useCopy()(from, to, name);
   if (!copy) return null;
-  const label = `Copy ${name} to ${vendorLabel(to)}`;
+  // Starts with the visible words: a voice command says those.
+  const label = `Copy to ${vendorLabel(to)}: ${name}`;
   return (
-    <button type="button" className="dz-vcopy" title={label} aria-label={label} onClick={copy}>
-      {arrow}
+    <button
+      type="button"
+      className="dz-vcopy"
+      title={`${label}: shows the change first`}
+      aria-label={label}
+      onClick={copy}
+    >
+      {left && <span aria-hidden="true">← </span>}
+      Copy to {vendorLabel(to)}
+      {!left && <span aria-hidden="true"> →</span>}
     </button>
   );
 }
 
-function Row({
-  row,
-  a,
-  b,
-  tokens,
-  name,
-}: {
-  row: PairRow;
+interface RowProps {
   a: string;
   b: string;
   tokens: Map<string, number | null>;
   name: (side: DriftSide) => string;
-}) {
+}
+
+/** Many rows with one answer: how many and which, and the rows themselves when asked for. */
+function FoldedRows({
+  block: { status, missing, rows },
+  ...common
+}: RowProps & { block: Extract<RowBlock, { rows: PairRow[] }> }) {
+  const [open, setOpen] = useState(false);
+  const { a, b, name } = common;
+  const [here, there] = (missing === "a" ? [b, a] : [a, b]).map(vendorLabel);
+  const what = {
+    same: "the same in both",
+    diverged: "out of sync",
+    only: `only in ${here}, missing in ${there}`,
+    intended: `meant for ${here} only`,
+    noCounterpart: `only in ${here}: ${there} has no such kind`,
+  }[status];
+  const names = rows.slice(0, 5).map((r) => {
+    const side = r.a ?? r.b;
+    return side ? name(side) : "";
+  });
+  return (
+    <>
+      <li className="dz-vfold" style={{ "--c": STATUS_COLOR[status] } as CSSProperties}>
+        <span>
+          <b>
+            {rows.length} {what}
+          </b>
+          <small>
+            {names.join(", ")} and {rows.length - names.length} more
+          </small>
+        </span>
+        <Button kind="secondary" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Fold" : "Show them"}
+        </Button>
+      </li>
+      {open && rows.map((row) => <Row key={row.key} row={row} {...common} />)}
+    </>
+  );
+}
+
+function Row({ row, a, b, tokens, name }: RowProps & { row: PairRow }) {
   const s = statusText(row);
   const one = row.a ?? row.b;
   const label = `${one ? name(one) : ""}: ${s.spoken}`;
@@ -375,8 +425,8 @@ function Row({
         <span>{s.label}</span>
         {row.status === "diverged" && row.a && row.b && (
           <div className="dz-vcopies">
-            <CopyArrow from={row.b} to={a} name={name(row.b)} arrow="←" />
-            <CopyArrow from={row.a} to={b} name={name(row.a)} arrow="→" />
+            <CopyArrow from={row.b} to={a} name={name(row.b)} left />
+            <CopyArrow from={row.a} to={b} name={name(row.a)} />
           </div>
         )}
       </div>
@@ -467,7 +517,7 @@ function EmptySlot({
             <Button
               kind="secondary"
               size="sm"
-              aria-label={`Copy ${nameOf(other)} to ${name}`}
+              aria-label={`Copy to ${name}: ${nameOf(other)}`}
               onClick={copy}
             >
               Copy to {name}

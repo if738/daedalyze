@@ -29,6 +29,7 @@ import {
   kindLabel,
   nodeDisplayName,
   shortDateTime,
+  shortDay,
   vendorLabel,
   vendorMono,
 } from "../../labels.ts";
@@ -46,6 +47,7 @@ import {
   Segmented,
   Term,
 } from "../../ui/index.ts";
+import { useViewChoice, useViewSet } from "../../view.ts";
 import {
   type GKey,
   type GroupKey,
@@ -56,6 +58,7 @@ import {
 } from "../graph/hierarchy.ts";
 import {
   buildModel,
+  busiest,
   curve,
   filterModel,
   HEAT,
@@ -113,10 +116,10 @@ function useMapModel() {
 export function MapScreen() {
   const { model, structure, error, isPending, refetch } = useMapModel();
   const sessions = useRpc("sessions/list");
-  const [view, setView] = useState<View>("wires");
-  const [metric, setMetric] = useState<Metric>("tokens");
-  const [vendor, setVendor] = useState("all");
-  const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set());
+  const [view, setView] = useViewChoice<View>("view", "wires", ["wires", "table"]);
+  const [metric, setMetric] = useViewChoice<Metric>("by", "tokens", ["tokens", "uses"]);
+  const [vendor, setVendor] = useViewChoice<string>("vendor", "all");
+  const [kinds, setKinds] = useViewSet("kinds");
   const [expanded, setExpanded] = useState<Set<GroupKey>>();
 
   const shown = useMemo(
@@ -216,13 +219,12 @@ export function MapScreen() {
     );
   }
 
-  const toggleKind = (k: string) =>
-    setKinds((s) => {
-      const next = new Set(s);
-      if (next.has(k)) next.delete(k);
-      else next.add(k);
-      return next;
-    });
+  const toggleKind = (k: string) => {
+    const next = new Set(kinds);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    setKinds(next);
+  };
   const toggleGroup = (key: GroupKey) => {
     const next = new Set(open);
     if (next.has(key)) next.delete(key);
@@ -370,7 +372,7 @@ function agentSaid(a: MapAgent): string {
   return `${vendorLabel(a.vendor)}, ${formatNumber(a.total ?? 0)} tokens at start${unknown}`;
 }
 
-const day = (iso: string | undefined) => (iso ? shortDateTime(iso).split(",")[0] : "");
+const day = (iso: string | undefined) => (iso ? shortDay(iso) : "");
 
 /** A value of the metric as text. */
 const valueText = (v: number, metric: Metric) =>
@@ -395,8 +397,11 @@ function useWidth(fallback: number) {
   return [ref, width] as const;
 }
 
+/** With so many wires the thin ones step back until a node is pointed at. */
+const DENSE = 60;
+
 function Wires({
-  model,
+  model: whole,
   tree,
   open,
   metric,
@@ -410,7 +415,21 @@ function Wires({
 }) {
   const [ref, width] = useWidth(1100);
   const rows = useMemo(() => rowsOf(tree, open), [tree, open]);
-  const wires = useMemo(() => wiring(model, tree, open, metric), [model, tree, open, metric]);
+  const everything = useMemo(() => wiring(whole, tree, open, metric), [whole, tree, open, metric]);
+  const [all, setAll] = useState(false);
+  const chosen = useMemo(() => busiest(whole, everything, metric), [whole, everything, metric]);
+  const drawn = all ? undefined : chosen;
+  const model = useMemo(
+    () => (drawn ? { ...whole, agents: whole.agents.filter((a) => drawn.has(a.key)) } : whole),
+    [whole, drawn],
+  );
+  const wires = useMemo(
+    () =>
+      drawn
+        ? { ...everything, left: everything.left.filter((w) => drawn.has(w.agent)) }
+        : everything,
+    [everything, drawn],
+  );
   const layout = useMemo(
     () => layoutMap(model, rows, wires, width - 2 * PAD - 2),
     [model, rows, wires, width],
@@ -479,7 +498,17 @@ function Wires({
   const rightWires = [...wires.right].sort((p, q) => wireValue(p, metric) - wireValue(q, metric));
 
   return (
-    <div className="dz-wires" ref={ref}>
+    <div className="dz-wires" ref={ref} data-dense={wires.left.length > DENSE ? "" : undefined}>
+      {chosen && (
+        <p className="dz-mrest">
+          {drawn
+            ? `${drawn.size} of ${whole.agents.length} agents: those that ${metric === "tokens" ? "carry" : "use"} most.`
+            : `All ${whole.agents.length} agents.`}{" "}
+          <Button kind="text" size="sm" onClick={() => setAll(!all)}>
+            {drawn ? "Draw all" : "Draw fewer"}
+          </Button>
+        </p>
+      )}
       <fieldset
         className="dz-wires-in"
         aria-label={`Usage map: ${plural(model.agents.length, "agent")}, ${plural(model.items.length, "item")} in ${plural(rows.length, "row")}, ${plural(model.sessions.length, "session")}. Arrow keys move between linked nodes; a group row opens and closes; the Table view lists the same.`}

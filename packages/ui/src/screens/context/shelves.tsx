@@ -26,6 +26,11 @@ export function GrowthTable({
   total: number;
   vendorName: string;
 }) {
+  // One scale for all of them: a curve twice as high is a context twice as large.
+  const top = Math.max(
+    1,
+    ...sessions.flatMap((s) => s.summary?.sparkline ?? []).map((v) => v ?? 0),
+  );
   return (
     <section aria-labelledby="ld-growth" className="ld-sec">
       <SectionHeader
@@ -33,7 +38,8 @@ export function GrowthTable({
         title="Growth in real sessions"
         aside={
           <>
-            peak and context curve of the main agent per session <OriginTag origin="logs" />
+            peak and context curve of the main agent per session, all to one scale{" "}
+            <OriginTag origin="logs" />
           </>
         }
       />
@@ -82,6 +88,7 @@ export function GrowthTable({
                         points={sum.sparkline}
                         width={150}
                         height={26}
+                        max={top}
                         label={`Main-agent context per model call, peak ${formatNumber(sum.peakContext ?? 0)} tokens`}
                       />
                     ) : (

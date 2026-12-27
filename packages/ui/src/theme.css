@@ -173,7 +173,8 @@
   --dz-kind-rule: var(--dz-chart-1);
   --dz-kind-document: var(--dz-chart-6);
   --dz-kind-skill: var(--dz-chart-3);
-  --dz-kind-command: var(--dz-chart-3);
+  /* Unlike a skill: the two stand side by side in every list. */
+  --dz-kind-command: var(--dz-chart-5);
   --dz-kind-agent: var(--dz-chart-4);
   --dz-kind-hook: var(--dz-chart-2);
   /*
@@ -576,7 +577,7 @@ button {
   background: color-mix(in srgb, var(--dz-warn) 14%, transparent);
 }
 .dz-count[data-tone="error"] {
-  color: var(--dz-error);
+  color: color-mix(in srgb, var(--dz-error) 75%, var(--dz-fg));
   background: color-mix(in srgb, var(--dz-error) 14%, transparent);
 }
 .dz-search {
@@ -1415,7 +1416,7 @@ button {
   font-weight: 600;
   font-size: var(--dz-text-xs);
   letter-spacing: 0.04em;
-  color: var(--k);
+  color: color-mix(in srgb, var(--k) 60%, var(--dz-fg));
 }
 .dz-kdot {
   display: inline-block;
@@ -1575,7 +1576,7 @@ button.dz-kchip:hover {
 }
 .dz-seg-k {
   position: relative;
-  min-width: 6px;
+  min-width: 4px;
   height: 100%;
   padding: 0;
   border: 0;
@@ -1691,6 +1692,11 @@ button.dz-kchip:hover {
   gap: 6px 8px;
   margin: -16px 0 14px;
 }
+.dz-callmore {
+  align-self: center;
+  font-size: var(--dz-text-xs);
+  color: var(--dz-muted);
+}
 .dz-caplegend {
   display: flex;
   flex-wrap: wrap;
@@ -1775,6 +1781,13 @@ button.dz-kchip:hover {
   font-size: var(--dz-text-xs);
   color: var(--dz-muted);
   white-space: nowrap;
+}
+/* The fill of the chosen agent is darker than the page: its small text is stronger too. */
+.dz-char[aria-current="true"] .dz-char-sub {
+  color: var(--dz-fg-2);
+}
+.dz-char[aria-current="true"] .dz-char-sub .text-accent-text {
+  color: color-mix(in srgb, var(--dz-accent-text) 80%, var(--dz-fg));
 }
 .dz-char .dz-mini {
   grid-column: 1 / -1;
@@ -2234,6 +2247,18 @@ button.dz-kchip:hover {
 .dz-btn:focus-visible {
   outline-offset: 1px;
 }
+.dz-midcut {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+.dz-midcut > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dz-midcut > :last-child:not(:first-child) {
+  flex: none;
+}
 .dz-textbtn {
   display: inline;
   padding: 0;
@@ -2263,7 +2288,10 @@ button.dz-kchip:hover {
 .dz-link:hover {
   text-decoration-color: currentColor;
 }
+/* The padding is for the pointer (24 px); it takes no room in the row. */
 .dz-file {
+  padding-block: 3px;
+  margin-block: -3px;
   display: inline-flex;
   align-items: center;
   gap: 4px;

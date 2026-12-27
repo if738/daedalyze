@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type GroupKey, initialExpansion } from "../src/screens/graph/hierarchy.ts";
 import { MapScreen } from "../src/screens/map/index.tsx";
 import {
+  AGENTS_FIRST,
   buildModel,
+  busiest,
   carrierOf,
   filterModel,
   HEAT,
@@ -44,6 +46,29 @@ const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(" ")})`;
 
 describe("Usage map model", () => {
+  it("draws the agents that carry most when there are many, and the main ones always", () => {
+    const m = model();
+    const wires = wiring(m, treeOf(m), new Set(), "tokens");
+    expect(busiest(m, wires, "tokens")).toBeUndefined();
+    const first = m.agents[0] as (typeof m.agents)[number];
+    const extra = Array.from({ length: 30 }, (_, i) => ({
+      ...first,
+      key: `x${i}`,
+      agent: `x${i}`,
+    }));
+    const wire = wires.left[0] as (typeof wires.left)[number];
+    const left = extra.map((a, i) => ({ ...wire, agent: a.key, cost: 1000 * i }));
+    const drawn = busiest(
+      { ...m, agents: [...extra, ...m.agents] },
+      { ...wires, left: [...wires.left, ...left] },
+      "tokens",
+    );
+    expect(drawn?.size).toBe(AGENTS_FIRST);
+    expect(drawn?.has(first.key)).toBe(true);
+    expect(drawn?.has("x29")).toBe(true);
+    expect(drawn?.has("x0")).toBe(false);
+  });
+
   it("knows an agent of the vendor's CLI from one missing in the config", () => {
     const map = recorded<UsageMapResult>("usage/map");
     const agent = map.agents.find((a) => a.agent === "agent");

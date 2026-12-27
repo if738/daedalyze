@@ -20,19 +20,10 @@ export interface LoadoutState {
   setBar(bar: BarMode): void;
 }
 
-/** `?view=list|treemap` and `?bar=first` of the address, as in the concept (links, screenshots). */
-function fromAddress(): { view: ItemsView; bar: BarMode } {
-  const query = new URLSearchParams(globalThis.location?.search ?? "");
-  const view = query.get("view");
-  return {
-    view: view === "list" || view === "treemap" ? view : "cards",
-    bar: query.get("bar") === "first" ? "first" : "items",
-  };
-}
-
 export const useLoadout = create<LoadoutState>((set) => ({
   off: new Set(),
-  ...fromAddress(),
+  view: "cards",
+  bar: "items",
   toggleOff: (nodeId) =>
     set((s) => {
       const off = new Set(s.off);
