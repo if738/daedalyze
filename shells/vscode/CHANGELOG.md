@@ -1,12 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-28)
 
 - OpenCode: its instructions, skills, agents, commands, MCP servers and plugins are shown, for version 2 or, with `versions: { opencode: 1 }` in
   `.daedalyze/config.yaml`, for version 1.
   They can be created, edited and carried over to and from other tools, except hooks, which are code of a plugin there. Its past sessions can be imported, and **Live** follows a running one.
 - Components can be created, changed, deleted and copied for Cursor too, in `.cursor/`. It follows the documentation; no running Cursor has read the
   result.
+- **Structure** creates by dragging: a shelf with agent, skill, command, instruction, hook and MCP server beside the graph, and an arrow from a skill or an
+  agent to an agent hands work on. A node stays where you put it, and **Save layout** keeps the places for your team.
+- Components can be deleted: **Delete…** in the details, the Delete key, or the bin in the graph. The dialog says first how often it was used and whether
+  git can bring it back.
+- The Vendors screen carries over hooks and MCP servers too; OpenCode takes only the servers.
+- The form for a new component has two steps, and its files come in seconds. **+** is called **New** now. Dialogs ask before they drop what you typed.
+- The token limit is set from a form on Context, and big harnesses stay readable on Context, the Usage map and Vendors.
+- **Live**: the looks are one menu, and sessions that wait for you come first.
+- The Tests screen says when the cost of a run is not known, instead of $0.00.
+- With your personal files counted, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `COPILOT_HOME` are followed.
 - A harness of your own, such as `.ai/`, can be added from the panel: **Add it…** where it is named, or **New**, **Own directory** for any
   directory. You see the change of `.daedalyze/config.yaml` before it is written, and the panel refreshes when these files change.
 - The Fix queue says how a fix is applied: **Fix…** shows the change, **Apply** writes it. Findings without a fix have **Open file** and

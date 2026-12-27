@@ -3,8 +3,8 @@
 See what your coding agents load, what they actually use, and what is broken in their setup.
 
 The plugin shows the Daedalyze UI in a tool window and the findings as an inspection in the editor.
-It analyses the open project (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.github/`, `.mcp.json`) and the
-session logs of Claude Code, Codex, GitHub Copilot CLI and OpenCode on your machine. The files of Cursor (`.cursor/`) are read too, its sessions are not.
+It analyses the open project (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.github/`, `.cursor/`, `.opencode/`, `.mcp.json`) and the
+session logs of Claude Code, Codex, GitHub Copilot CLI and OpenCode on your machine. Sessions of Cursor are not read.
 
 ## Requirements
 
@@ -20,8 +20,8 @@ session logs of Claude Code, Codex, GitHub Copilot CLI and OpenCode on your mach
   was used. With **Import New Sessions on Opening** in the same menu the plugin does it by itself from then on, in
   the background, whenever this project opens. It is off until you turn it on, and the choice is not shared with
   the project.
-- **+** at the top creates a skill, an agent, a command, an instruction, a hook, an MCP server or a workflow of several agents, and shows the files before writing them.
-- **Fix** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
+- **New** at the top creates a skill, an agent, a command, an instruction, a hook, an MCP server or a workflow of several agents, and shows the files before writing them.
+- **Fix…** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
 - **Live** follows a running session of Claude Code, Codex, Copilot CLI or OpenCode on the graph of its harness, and replays past ones. **Notify me** tells when a session waits for you, ended, may be stuck or is close to a compaction.
 - **Tests** runs your scenarios with the real agent in a Docker sandbox. The runs, the estimate and the cost limit come first. This calls a model with the key in the
   environment of the IDE and costs money.

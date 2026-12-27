@@ -1,7 +1,8 @@
 # @daedalyze/adapter-cursor
 
 The Cursor adapter: the rules, skills, subagents, commands, hooks and MCP servers of a repository as
-Cursor (since 2026-11-30 "Grok Build") loads them. It only reads: no edits, sessions or runs.
+Cursor (since 2026-11-30 "Grok Build") loads them. It also changes them. Sessions are not read, and there are no
+scenario runs.
 
 Part of [Daedalyze](https://github.com/naruhin/daedalyze), a tool that analyses the agent harness of a
 repository: instructions, rules, skills, agents, hooks and MCP servers.

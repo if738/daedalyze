@@ -32,7 +32,7 @@ dz handoff <component> <agent> [path] --task "..."  # a step in its text that ha
 dz transfer <component> [path] --to codex           # carry it over to another vendor; says what is lost on the way
 
 # Work
-dz launch [vendor] [path]                  # checks the harness, then starts claude, codex or copilot in this terminal
+dz launch [vendor] [path]                  # checks the harness, then starts claude, codex, copilot or opencode here
 dz launch claude-code -- --continue        # what is after -- goes to that CLI; --live opens the Live screen next to it
 dz launch [vendor] [path] --without <component>  # a trial session in a git worktree, the harness changed there; also --patch
 dz launch [vendor] [path] --check          # only the checks, for scripts: 1 when one would stop the start
@@ -127,7 +127,7 @@ scenarios to test it. Both show the files first and write once you confirm. File
 - Start the skill by its name (`/feature-chain` in Claude Code, `$feature-chain` in Codex), or describe a task it is meant for.
 - `dz run --dataset chain --dry-run` shows what a test of it does and costs; see [Testing a harness](TESTING.md). A run calls several
   agents, so each case has a limit of its own, 1 to 3 dollars.
-- In the web UI and the IDEs the same is **Workflow** in the form behind **+**, or "New workflow" in the palette (`Ctrl+K`).
+- In the web UI and the IDEs the same is **Workflow** in the form behind **New**, or "New workflow" in the palette (`Ctrl+K`).
 - A file such as `AGENTS.md` belongs to no single tool, so OpenCode does not count as used by it alone. The output says so; `--vendor opencode` shows
   its view all the same.
 - The texts are a start. Change the names, steps and criteria to what your project needs.

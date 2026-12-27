@@ -1,7 +1,7 @@
 # Daedalyze GitHub Action
 
 Checks the agent harness of a pull request (instructions, rules, skills, agents, hooks and MCP
-servers of Claude Code, Codex and GitHub Copilot CLI) without calling a model. On a label it can also run your
+servers of Claude Code, Codex, GitHub Copilot CLI, Cursor and OpenCode) without calling a model. On a label it can also run your
 [scenarios](#scenarios-on-a-label) before and after the change. In seconds it:
 
 - lints the harness and uploads the findings to **code scanning** as SARIF;

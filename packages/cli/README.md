@@ -1,8 +1,8 @@
 # Daedalyze CLI
 
 See, measure, lint and test the agent harness of a repository — instructions, rules, skills, agents,
-hooks and MCP servers of Claude Code, Codex and GitHub Copilot CLI — and connect it with what past
-sessions actually used. The files of Cursor and OpenCode are read too, and the sessions of OpenCode.
+hooks and MCP servers of Claude Code, Codex, GitHub Copilot CLI, Cursor and OpenCode — and connect it with what
+past sessions actually used. For Cursor only the files are read, not the sessions.
 
 ```sh
 npm install -g @daedalyze/cli     # Node 22.15 or later; commands: daedalyze, or dz for short
@@ -12,6 +12,7 @@ dz doctor               # is everything ready: Node.js, config, stores, logs, Do
 dz scan                 # components by vendor, layer and load mode, with token estimates
 dz lint                 # static findings; --format text|json|sarif; --fix for the fixes that need no decision
 dz budget               # what every agent loads at session start; --base main for the change
+dz budget --measure-mcp # also the size of the tools of MCP servers: starts the servers, asks first
 dz drift                # components that differ between the vendors of the repository
 dz optimize             # what to remove so that sessions start with fewer tokens; --apply writes it once you confirm
 dz init --blueprint chain   # start with agents that plan, build and review, and scenarios to test them
@@ -21,10 +22,11 @@ dz handoff <component> <agent>   # a step in its text that hands work to an agen
 dz transfer <component> --to codex   # carry it over to another vendor: names what is lost, shows the change
 dz edit <component>     # change or remove a component: shows the change, writes it once you confirm
 dz trace import         # import local session logs (sizes and digests only, never prompt text)
+dz trace export <id> --out s.json   # a session as OpenTelemetry traces, for other tools
 dz coverage             # which components the sessions used, and which never
 dz trends               # past sessions week by week, and before and after a commit that changed the harness
 dz overview ~/work/*/   # several repositories in one table
-dz launch --live        # check the harness, start claude, codex or copilot in this terminal, open Live next to it
+dz launch --live        # check the harness, start claude, codex, copilot or opencode in this terminal, open Live next to it
 dz live                 # follow a running session: calls, agents and tokens as they come
 dz report --base main   # lint, budget change and drift for a pull request (Markdown, JSON, SARIF)
 dz ui                   # the web UI in your browser, on 127.0.0.1
@@ -41,9 +43,9 @@ are a local estimate unless you ask for `--tokens api`, which sends the counted 
 Anthropic count-tokens endpoint.
 
 Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and Fix, New component, Hand work to, Copy to and Delete in the web UI change the harness: they show
-the change and write it once you confirm. Apart from these runs, Daedalyze never runs the hooks of the repository it analyses, and it
-never runs its MCP servers. The exception is `dz launch`: it starts the vendor CLI on your machine, as you would, and asks
-before the first start in a repository. Imported sessions stay in your user cache directory, run results in
+the change and write it once you confirm. Apart from these runs, Daedalyze runs neither the hooks nor the MCP servers of the repository it
+analyses, with two exceptions. `dz launch` starts the vendor CLI on your machine, as you would, and asks before the first start in a
+repository and when what runs there has changed. `dz budget --measure-mcp` starts the MCP servers to ask for their tools, and asks you first. Imported sessions stay in your user cache directory, run results in
 your user data directory.
 
 Source, issues and documentation: <https://github.com/naruhin/daedalyze>.
