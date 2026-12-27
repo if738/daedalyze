@@ -1,0 +1,3 @@
+# Mine
+
+- Prefer short answers.

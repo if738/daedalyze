@@ -95,6 +95,9 @@ export function NoHarness() {
             Copilot CLI and Cursor: their files in <code>.github/</code> and <code>.cursor/</code>
           </li>
           <li>
+            OpenCode: <code>opencode.json</code>, <code>.opencode/</code>
+          </li>
+          <li>
             Any other layout: the sources in <code>.daedalyze/config.yaml</code>.{" "}
             <button
               type="button"

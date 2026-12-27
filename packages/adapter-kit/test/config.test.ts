@@ -23,6 +23,7 @@ describe("readConfig", () => {
     expect(await readConfig(repoWith())).toEqual({
       rules: { mode: "strict", markers: [] },
       sources: [],
+      versions: {},
     });
   });
 

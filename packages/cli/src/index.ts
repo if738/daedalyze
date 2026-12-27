@@ -377,7 +377,10 @@ export function program(
       .description("context composition at session start and budget thresholds"),
     ["text", "json"],
   )
-    .option("--vendor <id>", "only this adapter (claude-code, codex, copilot-cli, cursor)")
+    .option(
+      "--vendor <id>",
+      "only this adapter (claude-code, codex, copilot-cli, cursor, opencode)",
+    )
     .option("--agent <name>", "only this agent; default: the main agent and every agent")
     .addOption(
       new Option("--tokens <method>", "token counting").choices(["local", "api"]).default("local"),

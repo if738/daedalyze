@@ -62,7 +62,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N2  | Automatic import of new logs          | Nice to have | S    | New                  | —          | Done        |
 | N3  | Explanations of terms in place        | Nice to have | S    | Specified            | —          | Done        |
 | N4  | Token counts with a sense of scale    | Nice to have | S    | Specified            | —          | Done        |
-| N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Deferred    |
+| N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | In progress |
 | N6  | Several repositories in one table     | Nice to have | M    | Specified            | —          | Done        |
 
 **Suggested order** (since 2026-12-26): nothing that can start at once is left. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
@@ -71,7 +71,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
 Not planned: rankings of developers and costs by person. A tool that watches people gets no data from them.
 
-**Not now:** the component library, I13 (Grok), N5 (OpenCode) and new looks of Live. The workflow canvas is planned again since
+**Not now:** the component library, I13 (Grok) and new looks of Live. The workflow canvas is planned again since
 2026-12-26, with a first part in D4.
 
 ### Six words
@@ -90,7 +90,7 @@ The README promises six things. Every one needs a command that does it.
 Launch is not hosting or deployment of agents: that stays a non-goal of `SPEC.md`.
 
 **Order of vendors:** I7 (Codex) → I10 (custom harnesses) → I11 (Copilot CLI) → I12 (Cursor) → I13 (Grok)
-→ N5 (OpenCode). New adapters are deferred since 2026-12-25: the other open tasks come first.
+→ N5 (OpenCode). New adapters were deferred on 2026-12-25; N5 was taken up on 2026-12-27, I13 still waits.
 
 ---
 
@@ -1060,9 +1060,14 @@ writing would mean two previews.
 
 ### N5. OpenCode adapter
 
-- **State:** deferred with the other new adapters.
-- **Scope:** `detect`, `parse` and `resolveContext` first; sessions (SQLite) and headless runs later.
+- **State:** step 1 is done (2026-12-27), steps 2 to 5 are open.
+- **Scope:** one adapter for both versions in use, `opencode-ai` 1 and `@opencode/cli` 2, chosen by `versions.opencode` in the config.
   Hooks are plugin code: they are listed, never executed.
+  1. `detect`, `parse`, `resolveContext`, compared with the real CLIs of both versions.
+  2. Creating, editing, transferring, permissions and the policy.
+  3. Past sessions. All of them are in one SQLite file, so its size and time do not tell which session changed: `TraceSource` needs a revision.
+  4. Running sessions on the Live screen.
+  5. Headless runs in the sandbox.
 - **Requirements:** a custom harness next to it works as in I10.
 - **Done when:** it passes the conformance suite without incompatible changes to the IR. A good entry
   point for outside contributors.

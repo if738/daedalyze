@@ -10,6 +10,8 @@ const ROOT_MARKERS = [
   ".codex",
   ".agents",
   ".opencode",
+  "opencode.json",
+  "opencode.jsonc",
   "CLAUDE.md",
   "AGENTS.md",
   ".cursorrules",
@@ -31,8 +33,8 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * Repo-relative directories that carry harness configuration of any vendor:
- * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `CLAUDE.md`, `AGENTS.md` or
- * `.cursorrules`, or a `.github/` with files for Copilot, or a `.cursor/` with
+ * `.claude/`, `.codex/`, `.agents/`, `.opencode/`, `opencode.json`, `CLAUDE.md`,
+ * `AGENTS.md` or `.cursorrules`, or a `.github/` with files for Copilot, or a `.cursor/` with
  * more than settings of the editor.
  * The root is `"."`. Dependency and VCS directories are skipped.
  */
@@ -166,8 +168,8 @@ export function homePathOf(repo: RepoRef, path: string): string | null {
 
 /**
  * Home-relative paths an adapter must never open: credentials, transcripts,
- * history, caches and per-session state of Claude Code, Codex, Copilot CLI and Cursor, and where
- * other programs keep keys. Checked on every read and walk of the home
+ * history, caches and per-session state of Claude Code, Codex, Copilot CLI, Cursor and OpenCode, and
+ * where other programs keep keys. Checked on every read and walk of the home
  * directory, so neither a bug in an adapter nor the config of a repository
  * can leak them into the IR.
  */
@@ -186,6 +188,8 @@ const SENSITIVE_HOME = [
   /^\.copilot\/(session-state|logs|mcp-oauth-config|mcp-secrets|plugin-data|ide)(\/|$)/,
   /^\.cursor\/(?!(?:rules|skills|agents|commands|plugins)(?:\/|$)|(?:mcp|hooks)\.json$).+/,
   /^\.cursor\/plugins\/(?!local(?:\/|$)).+/,
+  // Tokens stand in the database of the sessions too, a password in the state.
+  /^\.(?:local\/(?:share|state)|cache)\/opencode(\/|$)/,
   /\.heapsnapshot$/,
   /^\.(ssh|gnupg|aws|azure|kube|docker|password-store)(\/|$)/,
   /^\.config\/(gcloud|gh|github-copilot|op)(\/|$)/,

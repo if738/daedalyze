@@ -1,0 +1,146 @@
+{
+  "1.19.6": {
+    "instructions of the root, the launch directory and between": ["I-b", "I-root"],
+    "only CLAUDE.md": ["I-a", "I-root"],
+    "only CONTEXT.md": ["I-a", "I-root"],
+    "files that are not read": ["I-yes"],
+    "an empty file": [],
+    "instructions of the home and above the repository": ["I-global", "I-repo"],
+    "instructions of Claude Code in the home": ["I-global-claude", "I-repo"],
+    "instructions below the launch directory": [
+      "I-root",
+      "on view: I-a",
+      "on view: I-b-claude",
+      "on view: I-c-context"
+    ],
+    "a file next to the launch directory": ["I-a"],
+    "instructions the config names": ["I-mine", "I-more-a", "I-more-b", "I-one", "I-root"],
+    "a pattern of the config from a launch directory": ["I-a", "I-root"],
+    "config files with comments, the closer one stronger": ["agent r: D-jsonc", "agent s: D-s"],
+    "skills by place": [
+      "skill agents: D-agents",
+      "skill claude: D-claude",
+      "skill deep: D-deep",
+      "skill global: D-global",
+      "skill home-agents: D-home-agents",
+      "skill home-claude: D-home-claude",
+      "skill home-dot: D-home-dot",
+      "skill near: D-near",
+      "skill one: D-one",
+      "skill two: D-two"
+    ],
+    "headers of skills": [
+      "skill colon: D-colon: with a colon",
+      "skill meta: D-meta",
+      "skill named: D-other",
+      "skill user: D-user"
+    ],
+    "skills in directories the config names": ["skill more: D-more"],
+    "agents and their modes": [
+      "agent both: D-both",
+      "agent default: D-default",
+      "agent hidden: D-hidden",
+      "agent other: D-named",
+      "agent silent",
+      "agent sub: D-sub",
+      "agent team/deep: D-deep",
+      "subagent: I-sub"
+    ],
+    "one agent in several places": ["agent sub: D-json", "agent text: D-near", "subagent: I-file"],
+    "an agent switched off and defined again": [],
+    "a prompt in a file": ["agent r: D-r", "subagent: I-from-file"],
+    "agents under the new key": ["agent n: D-n", "subagent: I-n"],
+    "a main agent of one's own": ["I-lead"],
+    "a subagent cannot be the main agent": ["I-build", "agent general: D-general"],
+    "what permissions take away": [
+      "agent good-one: D-good-one",
+      "skill open: D-open",
+      "subagent: I-good-one",
+      "subagent: agent good-one: D-good-one"
+    ],
+    "servers": ["tool flat_one", "tool full_three", "tool table_four"],
+    "one server in several files": ["tool x_near"],
+    "a file of the organization": ["agent r: D-managed"]
+  },
+  "2.6.7": {
+    "instructions of the root, the launch directory and between": ["I-a-claude", "I-b", "I-root"],
+    "only CLAUDE.md": ["I-a", "I-root"],
+    "only CONTEXT.md": [],
+    "files that are not read": ["I-yes"],
+    "an empty file": [],
+    "instructions of the home and above the repository": [
+      "I-above",
+      "I-global",
+      "I-home",
+      "I-repo"
+    ],
+    "instructions of Claude Code in the home": ["I-global-claude", "I-repo"],
+    "instructions below the launch directory": ["I-root", "on view: I-a", "on view: I-b-claude"],
+    "a file next to the launch directory": ["I-a", "on view: I-y", "on view: I-z"],
+    "instructions the config names": ["I-mine", "I-more-a", "I-more-b", "I-one", "I-root"],
+    "a pattern of the config from a launch directory": ["I-a", "I-root"],
+    "config files with comments, the closer one stronger": ["agent r: D-jsonc", "agent s: D-s"],
+    "skills by place": [
+      "skill above-claude: D-above-claude",
+      "skill above: D-above",
+      "skill agents: D-agents",
+      "skill claude: D-claude",
+      "skill deep: D-deep",
+      "skill global: D-global",
+      "skill home-agents: D-home-agents",
+      "skill home-claude: D-home-claude",
+      "skill home-dot: D-home-dot",
+      "skill near: D-near",
+      "skill one: D-one",
+      "skill two: D-two"
+    ],
+    "headers of skills": [
+      "skill colon: D-colon: with a colon",
+      "skill flat: D-flat",
+      "skill nameless: D-nameless",
+      "skill other: D-other"
+    ],
+    "one skill in several places": ["skill dup: D-near"],
+    "skills in directories the config names": [
+      "skill mine: D-mine",
+      "skill more: D-more",
+      "skill near: D-near"
+    ],
+    "agents and their modes": [
+      "agent both: D-both",
+      "agent other: D-named",
+      "agent silent",
+      "agent sub: D-sub",
+      "agent team/deep: D-deep",
+      "subagent: I-sub",
+      "subagent: agent both: D-both",
+      "subagent: agent other: D-named",
+      "subagent: agent silent",
+      "subagent: agent sub: D-sub",
+      "subagent: agent team/deep: D-deep"
+    ],
+    "a header of Claude Code": ["agent ok: D-ok"],
+    "one agent in several places": [
+      "agent sub: D-json",
+      "agent text: D-near",
+      "subagent: I-file",
+      "subagent: agent sub: D-json",
+      "subagent: agent text: D-near"
+    ],
+    "an agent switched off and defined again": ["agent x: D-x"],
+    "a prompt in a file": ["agent r: D-r", "subagent: I-from-file", "subagent: agent r: D-r"],
+    "agents under the new key": ["agent n: D-n", "subagent: I-n", "subagent: agent n: D-n"],
+    "a main agent of one's own": ["I-lead"],
+    "a subagent cannot be the main agent": ["I-build", "agent general: D-general"],
+    "what permissions take away": [
+      "agent good-one: D-good-one",
+      "skill open: D-open",
+      "subagent: I-good-one",
+      "subagent: agent good-one: D-good-one"
+    ],
+    "permissions as a list": ["skill ab: D-ab"],
+    "servers": ["server flat", "server table", "tool full_three"],
+    "one server in several files": ["server x", "server y"],
+    "invalid JSON": ["skill one: D-one"]
+  }
+}

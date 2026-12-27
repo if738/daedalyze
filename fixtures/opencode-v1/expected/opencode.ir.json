@@ -1,0 +1,416 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "opencode"
+  ],
+  "nodes": [
+    {
+      "id": "opencode:agent:project:careful",
+      "kind": "agent",
+      "name": "careful",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/mode/careful.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Asks before every step"
+      },
+      "description": "Asks before every step",
+      "ext": {
+        "mode": "primary",
+        "notListed": "primary"
+      }
+    },
+    {
+      "id": "opencode:agent:project:tester",
+      "kind": "agent",
+      "name": "tester",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/agent/tester.md",
+        "range": [
+          1,
+          5
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Writes tests"
+      },
+      "description": "Writes tests",
+      "ext": {
+        "mode": "all",
+        "modeByDefault": true
+      }
+    },
+    {
+      "id": "opencode:command:project:verify",
+      "kind": "command",
+      "name": "verify",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/command/check.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "verify",
+        "description": "Check the build"
+      },
+      "description": "Check the build"
+    },
+    {
+      "id": "opencode:hook:project:notify:event",
+      "kind": "hook",
+      "name": "notify:event",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/plugin/notify.ts",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "eventsFrom": "text"
+      },
+      "event": "other",
+      "rawEvent": "event",
+      "handler": {
+        "type": "code",
+        "file": ".opencode/plugin/notify.ts"
+      }
+    },
+    {
+      "id": "opencode:hook:project:notify:tool.execute.after",
+      "kind": "hook",
+      "name": "notify:tool.execute.after",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/plugin/notify.ts",
+        "range": [
+          7,
+          7
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "eventsFrom": "text"
+      },
+      "event": "post-tool-use",
+      "rawEvent": "tool.execute.after",
+      "handler": {
+        "type": "code",
+        "file": ".opencode/plugin/notify.ts"
+      }
+    },
+    {
+      "id": "opencode:instruction:project:CLAUDE.md",
+      "kind": "instruction",
+      "name": "CLAUDE.md",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "opencode:instruction:project:lib/CONTEXT.md",
+      "kind": "instruction",
+      "name": "lib/CONTEXT.md",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "lib/CONTEXT.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "lib/**"
+        ]
+      },
+      "raw": {}
+    },
+    {
+      "kind": "mcpServer",
+      "name": "db",
+      "vendor": "opencode",
+      "load": "always",
+      "raw": {
+        "type": "local",
+        "command": [
+          "node",
+          "db.js"
+        ]
+      },
+      "transport": "stdio",
+      "command": "node",
+      "args": [
+        "db.js"
+      ],
+      "id": "opencode:mcpServer:project:db",
+      "layer": "project",
+      "source": {
+        "file": "opencode.json",
+        "range": [
+          3,
+          9
+        ]
+      }
+    },
+    {
+      "kind": "mcpServer",
+      "name": "search",
+      "vendor": "opencode",
+      "load": "never",
+      "raw": {
+        "type": "local",
+        "command": [
+          "node",
+          "search.js"
+        ],
+        "enabled": false
+      },
+      "transport": "stdio",
+      "command": "node",
+      "args": [
+        "search.js"
+      ],
+      "id": "opencode:mcpServer:project:search",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/opencode.json",
+        "range": [
+          3,
+          5
+        ]
+      },
+      "ext": {
+        "mergedFrom": [
+          "opencode.json",
+          ".opencode/opencode.json"
+        ],
+        "notLoaded": "disabled"
+      }
+    },
+    {
+      "kind": "mcpServer",
+      "name": "search",
+      "vendor": "opencode",
+      "load": "never",
+      "raw": {
+        "type": "local",
+        "command": [
+          "node",
+          "search.js"
+        ]
+      },
+      "transport": "stdio",
+      "command": "node",
+      "args": [
+        "search.js"
+      ],
+      "id": "opencode:mcpServer:project:search@opencode.json",
+      "layer": "project",
+      "source": {
+        "file": "opencode.json",
+        "range": [
+          10,
+          16
+        ]
+      },
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "opencode:mcpServer:project:search"
+      }
+    },
+    {
+      "id": "opencode:plugin:project:guard",
+      "kind": "plugin",
+      "name": "guard",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/plugin/guard.ts",
+        "range": [
+          1,
+          12
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "notLoaded": "other-version"
+      }
+    },
+    {
+      "id": "opencode:plugin:project:notify",
+      "kind": "plugin",
+      "name": "notify",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/plugin/notify.ts",
+        "range": [
+          1,
+          8
+        ]
+      },
+      "load": "never",
+      "raw": {}
+    },
+    {
+      "id": "opencode:rule:project:CLAUDE.md#3569ba06e492",
+      "kind": "rule",
+      "name": "Never edit generated files.",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "CLAUDE.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never edit generated files."
+    },
+    {
+      "id": "opencode:rule:project:lib/CONTEXT.md#42a259d786de",
+      "kind": "rule",
+      "name": "Must stay free of dependencies.",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "lib/CONTEXT.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:must"
+      },
+      "text": "Must stay free of dependencies.",
+      "scope": {
+        "paths": [
+          "lib/**"
+        ]
+      }
+    },
+    {
+      "id": "opencode:skill:project:lint",
+      "kind": "skill",
+      "name": "lint",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/skills/lint/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "lint",
+        "description": "Fix lint errors"
+      },
+      "description": "Fix lint errors",
+      "ext": {
+        "winner": "random"
+      }
+    },
+    {
+      "id": "opencode:skill:project:lint@.claude/skills/lint/SKILL.md",
+      "kind": "skill",
+      "name": "lint",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".claude/skills/lint/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "lint",
+        "description": "Fix lint errors, the old way"
+      },
+      "description": "Fix lint errors, the old way",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "opencode:skill:project:lint",
+        "winner": "random"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "opencode:instruction:project:CLAUDE.md",
+      "to": "opencode:rule:project:CLAUDE.md#3569ba06e492"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:instruction:project:lib/CONTEXT.md",
+      "to": "opencode:rule:project:lib/CONTEXT.md#42a259d786de"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:plugin:project:notify",
+      "to": "opencode:hook:project:notify:event"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:plugin:project:notify",
+      "to": "opencode:hook:project:notify:tool.execute.after"
+    },
+    {
+      "type": "overrides",
+      "from": "opencode:mcpServer:project:search",
+      "to": "opencode:mcpServer:project:search@opencode.json"
+    },
+    {
+      "type": "overrides",
+      "from": "opencode:skill:project:lint",
+      "to": "opencode:skill:project:lint@.claude/skills/lint/SKILL.md"
+    }
+  ]
+}

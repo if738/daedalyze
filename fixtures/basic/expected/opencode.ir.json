@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "opencode"
+  ],
+  "nodes": [
+    {
+      "id": "opencode:instruction:project:AGENTS.md",
+      "kind": "instruction",
+      "name": "AGENTS.md",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          1,
+          25
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "opencode:instruction:project:src/api/AGENTS.md",
+      "kind": "instruction",
+      "name": "src/api/AGENTS.md",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "src/api/AGENTS.md",
+        "range": [
+          1,
+          4
+        ]
+      },
+      "load": "conditional",
+      "scope": {
+        "paths": [
+          "src/api/**"
+        ]
+      },
+      "raw": {}
+    },
+    {
+      "id": "opencode:rule:project:AGENTS.md#ad0763f31629",
+      "kind": "rule",
+      "name": "Run `npm test` before every commit.",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          7,
+          7
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:run"
+      },
+      "text": "Run `npm test` before every commit."
+    },
+    {
+      "id": "opencode:rule:project:AGENTS.md#c7e18d75da3e",
+      "kind": "rule",
+      "name": "Never access the database directly from request handlers;...",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          8,
+          9
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never access the database directly from request handlers; go through the repository layer."
+    },
+    {
+      "id": "opencode:rule:project:src/api/AGENTS.md#259cb1d144db",
+      "kind": "rule",
+      "name": "Return errors in the problem+json format.",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "src/api/AGENTS.md",
+        "range": [
+          4,
+          4
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:return"
+      },
+      "text": "Return errors in the problem+json format.",
+      "scope": {
+        "paths": [
+          "src/api/**"
+        ]
+      }
+    },
+    {
+      "id": "opencode:rule:project:src/api/AGENTS.md#c2b1bb1158e3",
+      "kind": "rule",
+      "name": "Validate every request body with the shared schema helpers.",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "src/api/AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "conditional",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:validate"
+      },
+      "text": "Validate every request body with the shared schema helpers.",
+      "scope": {
+        "paths": [
+          "src/api/**"
+        ]
+      }
+    },
+    {
+      "id": "opencode:skill:project:security-checklist",
+      "kind": "skill",
+      "name": "security-checklist",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".agents/skills/security-checklist/SKILL.md",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "security-checklist",
+        "description": "Checks a change against the team security checklist. Use when a change touches auth, payments or user data."
+      },
+      "description": "Checks a change against the team security checklist. Use when a change touches auth, payments or user data."
+    },
+    {
+      "id": "opencode:skill:project:security-checklist@.claude/skills/security-checklist/SKILL.md",
+      "kind": "skill",
+      "name": "security-checklist",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".claude/skills/security-checklist/SKILL.md",
+        "range": [
+          1,
+          10
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "security-checklist",
+        "description": "Checks a change against the team security checklist. Use when a change touches auth, payments or user data."
+      },
+      "description": "Checks a change against the team security checklist. Use when a change touches auth, payments or user data.",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "opencode:skill:project:security-checklist"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "opencode:instruction:project:AGENTS.md",
+      "to": "opencode:rule:project:AGENTS.md#ad0763f31629"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:instruction:project:AGENTS.md",
+      "to": "opencode:rule:project:AGENTS.md#c7e18d75da3e"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:instruction:project:src/api/AGENTS.md",
+      "to": "opencode:rule:project:src/api/AGENTS.md#259cb1d144db"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:instruction:project:src/api/AGENTS.md",
+      "to": "opencode:rule:project:src/api/AGENTS.md#c2b1bb1158e3"
+    },
+    {
+      "type": "overrides",
+      "from": "opencode:skill:project:security-checklist",
+      "to": "opencode:skill:project:security-checklist@.claude/skills/security-checklist/SKILL.md"
+    }
+  ]
+}

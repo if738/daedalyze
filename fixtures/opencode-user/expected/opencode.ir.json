@@ -1,0 +1,476 @@
+{
+  "schemaVersion": "0.3.0",
+  "vendors": [
+    "opencode"
+  ],
+  "nodes": [
+    {
+      "id": "opencode:agent:managed:helper",
+      "kind": "agent",
+      "name": "helper",
+      "vendor": "opencode",
+      "layer": "managed",
+      "source": {
+        "file": "managed:opencode/opencode.json",
+        "range": [
+          9,
+          11
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "description": "Helps, by the rules of the company"
+      },
+      "description": "Helps, by the rules of the company",
+      "model": "local/small",
+      "ext": {
+        "mode": "subagent",
+        "textAt": [
+          "agent",
+          "helper",
+          "prompt"
+        ],
+        "textFile": "opencode.json",
+        "mergedFrom": [
+          "~/.config/opencode/opencode.json",
+          "opencode.json",
+          "managed:opencode/opencode.json"
+        ],
+        "mergedFields": [
+          "request",
+          "mode"
+        ]
+      }
+    },
+    {
+      "id": "opencode:agent:project:helper",
+      "kind": "agent",
+      "name": "helper",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "opencode.json",
+        "range": [
+          3,
+          7
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "description": "Helps",
+        "mode": "subagent",
+        "prompt": "Help."
+      },
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "opencode:agent:managed:helper"
+      }
+    },
+    {
+      "id": "opencode:agent:user:helper",
+      "kind": "agent",
+      "name": "helper",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/opencode.json",
+        "range": [
+          14,
+          21
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "model": "local/small"
+      },
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "opencode:agent:managed:helper"
+      }
+    },
+    {
+      "id": "opencode:hook:user:log:plugin",
+      "kind": "hook",
+      "name": "log:plugin",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/plugin/log.js",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": {},
+      "ext": {
+        "eventsFrom": "text"
+      },
+      "event": "other",
+      "rawEvent": "plugin",
+      "handler": {
+        "type": "code",
+        "file": "~/.config/opencode/plugin/log.js"
+      }
+    },
+    {
+      "id": "opencode:instruction:project:AGENTS.md",
+      "kind": "instruction",
+      "name": "AGENTS.md",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "opencode:instruction:user:~/.config/opencode/AGENTS.md",
+      "kind": "instruction",
+      "name": "~/.config/opencode/AGENTS.md",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/AGENTS.md",
+        "range": [
+          1,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "id": "opencode:instruction:user:~/notes/tone.md",
+      "kind": "instruction",
+      "name": "~/notes/tone.md",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/notes/tone.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": {}
+    },
+    {
+      "kind": "mcpServer",
+      "name": "audit",
+      "vendor": "opencode",
+      "load": "always",
+      "raw": {
+        "type": "remote",
+        "url": "https://audit.example.com/mcp"
+      },
+      "transport": "http",
+      "url": "https://audit.example.com/mcp",
+      "ext": {
+        "codemode": true
+      },
+      "id": "opencode:mcpServer:managed:audit",
+      "layer": "managed",
+      "source": {
+        "file": "managed:opencode/opencode.json",
+        "range": [
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "kind": "mcpServer",
+      "name": "private",
+      "vendor": "opencode",
+      "load": "always",
+      "raw": {
+        "type": "local",
+        "command": [
+          "npx",
+          "server",
+          "--api-key",
+          "<redacted>"
+        ],
+        "environment": {
+          "API_KEY": "<redacted>",
+          "OTHER": "{env:OTHER_KEY}"
+        }
+      },
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "server",
+        "--api-key",
+        "<redacted>"
+      ],
+      "ext": {
+        "codemode": true
+      },
+      "id": "opencode:mcpServer:user:private",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/opencode.json",
+        "range": [
+          24,
+          36
+        ]
+      }
+    },
+    {
+      "kind": "mcpServer",
+      "name": "remote",
+      "vendor": "opencode",
+      "load": "always",
+      "raw": {
+        "type": "remote",
+        "url": "https://mcp.example.com/x",
+        "headers": {
+          "Authorization": "Bearer {env:REMOTE_KEY}"
+        }
+      },
+      "transport": "http",
+      "url": "https://mcp.example.com/x",
+      "ext": {
+        "codemode": true
+      },
+      "id": "opencode:mcpServer:user:remote",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/opencode.json",
+        "range": [
+          37,
+          43
+        ]
+      }
+    },
+    {
+      "id": "opencode:plugin:user:git+https://example.com/plugin.git",
+      "kind": "plugin",
+      "name": "git+https://example.com/plugin.git",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/opencode.json",
+        "range": [
+          46,
+          46
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "package": "git+https://example.com/plugin.git"
+      },
+      "ext": {
+        "fromPackage": true
+      }
+    },
+    {
+      "id": "opencode:plugin:user:log",
+      "kind": "plugin",
+      "name": "log",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/plugin/log.js",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "never",
+      "raw": {}
+    },
+    {
+      "id": "opencode:plugin:user:opencode-wakatime",
+      "kind": "plugin",
+      "name": "opencode-wakatime",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/opencode.json",
+        "range": [
+          47,
+          52
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "package": "opencode-wakatime"
+      },
+      "ext": {
+        "fromPackage": true
+      }
+    },
+    {
+      "id": "opencode:rule:project:AGENTS.md#d47fa340b167",
+      "kind": "rule",
+      "name": "Always answer in English.",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": "AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:always"
+      },
+      "text": "Always answer in English."
+    },
+    {
+      "id": "opencode:rule:user:~/.config/opencode/AGENTS.md#0d0c79209ac9",
+      "kind": "rule",
+      "name": "Prefer short answers.",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/AGENTS.md",
+        "range": [
+          3,
+          3
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "imperative:prefer"
+      },
+      "text": "Prefer short answers."
+    },
+    {
+      "id": "opencode:rule:user:~/notes/tone.md#e775e005c4db",
+      "kind": "rule",
+      "name": "Never use emoji.",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/notes/tone.md",
+        "range": [
+          1,
+          1
+        ]
+      },
+      "load": "always",
+      "raw": null,
+      "ext": {
+        "ruleConfidence": "high",
+        "ruleSignal": "marker:never"
+      },
+      "text": "Never use emoji."
+    },
+    {
+      "id": "opencode:skill:project:release",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "opencode",
+      "layer": "project",
+      "source": {
+        "file": ".opencode/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "release",
+        "description": "Release the tools"
+      },
+      "description": "Release the tools"
+    },
+    {
+      "id": "opencode:skill:user:notes",
+      "kind": "skill",
+      "name": "notes",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.agents/skills/notes/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "on-invoke",
+      "raw": {
+        "name": "notes",
+        "description": "Take notes"
+      },
+      "description": "Take notes"
+    },
+    {
+      "id": "opencode:skill:user:release",
+      "kind": "skill",
+      "name": "release",
+      "vendor": "opencode",
+      "layer": "user",
+      "source": {
+        "file": "~/.config/opencode/skills/release/SKILL.md",
+        "range": [
+          1,
+          6
+        ]
+      },
+      "load": "never",
+      "raw": {
+        "name": "release",
+        "description": "Release, my way"
+      },
+      "description": "Release, my way",
+      "ext": {
+        "notLoaded": "overridden",
+        "overriddenBy": "opencode:skill:project:release"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "type": "contains",
+      "from": "opencode:instruction:project:AGENTS.md",
+      "to": "opencode:rule:project:AGENTS.md#d47fa340b167"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:instruction:user:~/.config/opencode/AGENTS.md",
+      "to": "opencode:rule:user:~/.config/opencode/AGENTS.md#0d0c79209ac9"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:instruction:user:~/notes/tone.md",
+      "to": "opencode:rule:user:~/notes/tone.md#e775e005c4db"
+    },
+    {
+      "type": "contains",
+      "from": "opencode:plugin:user:log",
+      "to": "opencode:hook:user:log:plugin"
+    },
+    {
+      "type": "overrides",
+      "from": "opencode:agent:managed:helper",
+      "to": "opencode:agent:project:helper"
+    },
+    {
+      "type": "overrides",
+      "from": "opencode:agent:project:helper",
+      "to": "opencode:agent:user:helper"
+    },
+    {
+      "type": "overrides",
+      "from": "opencode:skill:project:release",
+      "to": "opencode:skill:user:release"
+    }
+  ]
+}

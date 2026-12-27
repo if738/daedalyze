@@ -1,0 +1,3 @@
+# Shop
+
+Read AGENTS.md.

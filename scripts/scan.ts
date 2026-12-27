@@ -14,6 +14,7 @@ import {
   mergeIR,
   type RepoRef,
 } from "../packages/adapter-kit/src/index.ts";
+import { adapter as opencode } from "../packages/adapter-opencode/src/index.ts";
 import type { HarnessIR } from "../packages/ir/src/index.ts";
 
 const args = process.argv.slice(2);
@@ -39,7 +40,7 @@ console.log(`каталог запуска: ${launchDir ?? "."}, слои: ${lay
 console.log(`корни харнесса: ${(await discoverRoots(repo)).join(", ")}`);
 
 const parts: HarnessIR[] = [];
-for (const adapter of [claudeCode, codex, copilotCli, cursor, custom]) {
+for (const adapter of [claudeCode, codex, copilotCli, cursor, opencode, custom]) {
   if (!(await adapter.detect(repo))) {
     console.log(`\n${adapter.id}: не найден`);
     continue;

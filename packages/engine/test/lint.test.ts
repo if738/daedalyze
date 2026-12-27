@@ -67,6 +67,26 @@ describe("lint rules", () => {
     expect(findings[1]?.message).toContain("env.GITHUB_TOKEN (GitHub token)");
   });
 
+  it("take a reference of OpenCode for no secret, and name its syntax for a real one", () => {
+    const server = (name: string, token: string): IRNode => ({
+      ...base(`v:mcpServer:project:${name}`, "opencode.json"),
+      vendor: "opencode",
+      kind: "mcpServer",
+      load: "always",
+      transport: "http",
+      raw: { url: "https://x", headers: { API_TOKEN: token } },
+    });
+    const findings = lint(
+      ir([
+        server("variable", "{env:LONG_ENOUGH_TOKEN}"),
+        server("file", "{file:~/.secrets/api-token}"),
+        server("literal", "a1b2c3d4e5f6a7b8c9d0"),
+      ]),
+    ).filter((f) => f.code === "security/secret-in-config");
+    expect(findings.map((f) => f.nodeId)).toEqual(["v:mcpServer:project:literal"]);
+    expect(findings[0]?.recommendation).toContain("{env:VAR}");
+  });
+
   it("flag missing, short and duplicate descriptions", () => {
     const skill = (name: string, description?: string): IRNode => ({
       ...base(`v:skill:project:${name}`, `${name}.md`),

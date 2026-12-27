@@ -19,6 +19,7 @@ const VENDOR: Record<string, string> = {
   codex: "Codex",
   "copilot-cli": "Copilot CLI",
   cursor: "Cursor (Grok Build)",
+  opencode: "OpenCode",
   custom: "Custom",
 };
 export const vendorName = (vendor: string): string => plainText(VENDOR[vendor] ?? vendor);

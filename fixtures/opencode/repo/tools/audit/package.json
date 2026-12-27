@@ -1,0 +1,7 @@
+{
+  "name": "audit",
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts"
+  }
+}

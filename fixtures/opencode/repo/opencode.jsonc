@@ -1,0 +1,32 @@
+{
+  // Settings of the team.
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["docs/*.md", "https://example.com/rules.md"],
+  "default_agent": "lead",
+  "permission": {
+    "skill": { "internal-*": "deny" },
+  },
+  "agent": {
+    "explore": { "disable": true },
+    "reviewer": {
+      "description": "Reviews a change",
+      "mode": "subagent",
+      "model": "anthropic/claude-sonnet-5-6",
+      "prompt": "{file:./.opencode/prompts/review.txt}",
+    },
+    "writer": { "description": "Writes the docs", "mode": "subagent", "prompt": "Write short sentences." },
+  },
+  "command": {
+    "changelog": { "description": "Update the changelog", "template": "Add $ARGUMENTS to CHANGELOG.md" },
+  },
+  "mcp": {
+    "browser": {
+      "type": "local",
+      "command": ["npx", "-y", "@playwright/mcp@1.40.0"],
+      "environment": { "TOKEN": "{env:BROWSER_TOKEN}" },
+    },
+    "issues": { "type": "remote", "url": "https://mcp.example.com/mcp", "codemode": false },
+    "old": { "type": "local", "command": ["node", "old.js"], "enabled": false },
+  },
+  "plugin": ["opencode-notifier@1.2.3", "./tools/audit"],
+}

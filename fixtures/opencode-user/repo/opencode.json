@@ -1,0 +1,9 @@
+{
+  "agent": {
+    "helper": {
+      "description": "Helps",
+      "mode": "subagent",
+      "prompt": "Help."
+    }
+  }
+}

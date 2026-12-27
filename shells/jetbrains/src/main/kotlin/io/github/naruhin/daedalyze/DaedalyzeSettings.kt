@@ -88,7 +88,7 @@ class DaedalyzeConfigurable : BoundConfigurable("Daedalyze") {
                     .comment("Colours of the Daedalyze tool window.")
             }
             row {
-                checkBox("Also count your personal files (~/.claude, ~/.codex, ~/.copilot, ~/.cursor, ~/.agents)")
+                checkBox("Also count your personal files (~/.claude, ~/.codex, ~/.copilot, ~/.cursor, ~/.config/opencode, ~/.agents)")
                     .bindSelected(values::userLayer)
                     .comment("Agents load them in every project. Files with credentials are never opened.")
             }

@@ -8,11 +8,11 @@ import java.nio.file.Path
 object HarnessFiles {
     /** Entries of a project root that show it has a harness. */
     val MARKERS = listOf("CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".agents", ".ai", ".daedalyze/config.yaml", ".mcp.json", ".cursor",
-        ".cursorrules", ".github/copilot-instructions.md")
+        ".cursorrules", ".github/copilot-instructions.md", ".opencode", "opencode.json", "opencode.jsonc")
 
     private val EXCLUDED = Regex("""(^|/)(node_modules|\.git)(/|$)""")
-    private val INSTRUCTION = Regex("""(^|/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md|GEMINI\.md)$""")
-    private val DIRECTORY = Regex("""(^|/)(\.claude|\.codex|\.agents|\.ai)(/|$)""")
+    private val INSTRUCTION = Regex("""(^|/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|AGENTS\.override\.md|GEMINI\.md|CONTEXT\.md|opencode\.jsonc?)$""")
+    private val DIRECTORY = Regex("""(^|/)(\.claude|\.codex|\.agents|\.ai|\.opencode)(/|$)""")
 
     /** Directories that hold more than the harness: only the places the adapters of Cursor and Copilot CLI read. */
     private val SHARED = Regex(
@@ -36,15 +36,22 @@ object HarnessFiles {
         else -> INSTRUCTION.containsMatchIn(path) || DIRECTORY.containsMatchIn(path) || SHARED.containsMatchIn(path)
     }
 
-    private val USER_DIRS = setOf(".claude", ".codex", ".agents", ".copilot", ".cursor")
+    private val USER_DIRS = setOf(".claude", ".codex", ".agents", ".copilot", ".cursor", ".config/opencode", ".opencode")
 
     /** Variables that move one of them out of the home, as the adapters declare them. */
-    private val VARIABLES = mapOf(".claude" to "CLAUDE_CONFIG_DIR", ".codex" to "CODEX_HOME", ".copilot" to "COPILOT_HOME")
+    private val VARIABLES = listOf(
+        Triple(".claude", "CLAUDE_CONFIG_DIR", ""),
+        Triple(".codex", "CODEX_HOME", ""),
+        Triple(".copilot", "COPILOT_HOME", ""),
+        // Of two for one directory the last that is set counts.
+        Triple(".config/opencode", "XDG_CONFIG_HOME", "opencode"),
+        Triple(".config/opencode", "OPENCODE_CONFIG_DIR", ""),
+    )
 
     /** Where those variables lead; a relative path starts at [directory], where the server runs. */
-    fun moved(environment: Map<String, String>, directory: Path): Map<String, Path> = VARIABLES.mapNotNull { (dir, name) ->
+    fun moved(environment: Map<String, String>, directory: Path): Map<String, Path> = VARIABLES.mapNotNull { (dir, name, below) ->
         try {
-            environment[name]?.takeIf { it.isNotEmpty() }?.let { dir to directory.resolve(it) }
+            environment[name]?.takeIf { it.isNotEmpty() }?.let { dir to directory.resolve(it).resolve(below) }
         } catch (_: InvalidPathException) {
             null
         }
@@ -59,10 +66,16 @@ object HarnessFiles {
             """^\.copilot/(copilot-instructions\.md$|(settings|mcp-config)\.json$|(instructions|skills|agents|hooks|installed-plugins)/)""",
         ),
         ".cursor" to Regex("""^\.cursor/((mcp|hooks)\.json$|(rules|skills|agents|commands|plugins/local)/)"""),
+        ".config/opencode" to Regex(
+            """^\.config/opencode/((agents\.md|config\.json|opencode\.jsonc?)$|(agents?|commands?|modes?|skills?|plugins?)/)""",
+        ),
     )
 
     private fun isSecret(path: String): Boolean =
-        path in SECRETS || ONLY[path.substringBefore('/')]?.containsMatchIn(path) == false
+        path in SECRETS || ONLY[userDir(path)]?.containsMatchIn(path) == false
+
+    /** The one of [USER_DIRS] a path with `/` is in. */
+    private fun userDir(path: String): String? = USER_DIRS.find { path.startsWith("$it/") }
 
     /**
      * An existing file the server or the UI named: project-relative and inside
@@ -72,12 +85,12 @@ object HarnessFiles {
     fun resolve(root: Path, home: Path?, file: String, moved: Map<String, Path> = emptyMap()): Path? {
         if (!file.startsWith("~")) return inside(root, file)
         if (home == null || !(file.startsWith("~/") || file.startsWith("~\\"))) return null
-        val parts = file.drop(2).split('/', '\\')
-        if (parts.size < 2 || parts[0] !in USER_DIRS) return null
-        val directory = moved[parts[0]] ?: home.resolve(parts[0])
-        val target = inside(directory, parts.drop(1).joinToString("/")) ?: return null
+        val path = file.drop(2).replace('\\', '/')
+        val name = userDir(path) ?: return null
+        val directory = moved[name] ?: home.resolve(name)
+        val target = inside(directory, path.drop(name.length + 1)) ?: return null
         val real = directory.toRealPath().relativize(target.toRealPath()).joinToString("/").lowercase()
-        return target.takeIf { !isSecret("${parts[0]}/$real") }
+        return target.takeIf { !isSecret("$name/$real") }
     }
 
     private fun inside(root: Path, file: String): Path? = try {

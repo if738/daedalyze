@@ -1,0 +1,21 @@
+{
+  "mcp": {
+    "db": {
+      "type": "local",
+      "command": [
+        "node",
+        "db.js"
+      ]
+    },
+    "search": {
+      "type": "local",
+      "command": [
+        "node",
+        "search.js"
+      ]
+    }
+  },
+  "tools": {
+    "task": true
+  }
+}
