@@ -83,7 +83,7 @@ README, `--format markdown` writes it for a pull request.
 > [!IMPORTANT]
 > `dz run` and `dz prove` need Docker and call a model with your API key or, for Claude Code, the token of your
 > subscription, so they cost money or use up its limits. They show the plan first and wait for your confirmation. `dz doctor` tells you beforehand what is missing. With a real model they are checked on
-> Claude Code only; for Codex and Copilot CLI they are built, but not tried with one.
+> Claude Code only; for Codex, Copilot CLI and OpenCode they are built, but not tried with one.
 
 ### Before you merge a change
 
@@ -346,7 +346,7 @@ with your login: `claude`, `codex`, `copilot` or `opencode`.
 | Import of past sessions                    | ✅          | ✅, without hook runs              | ✅                                 | —                                   | ✅, without hook runs                      |
 | Watching a running session                 | ✅          | ✅, without waits and hook runs    | ✅                                 | —                                   | ✅, without permission waits and hook runs |
 | Changing the harness                       | ✅          | ✅                                 | ✅                                 | ✅, not tried with a running one    | ✅, no hooks                               |
-| Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model | —                                   | —                                          |
+| Scenario runs in Docker                    | ✅          | built, not tried with a real model | built, not tried with a real model | —                                   | version 2, not tried with a real model     |
 
 Copilot CLI, Cursor and OpenCode also read the files of other tools, so each counts as a tool of the repository only when a file is
 written for it, such as `.github/copilot-instructions.md`, `.cursor/rules/style.mdc` or `opencode.json`. Otherwise `dz budget --vendor copilot-cli`,
@@ -409,7 +409,7 @@ before 1.0.
 - [x] One command that proves a component: `dz prove`
 - [x] Comparing models on one harness, and a harness before and after a change: `dz run`
 - [x] Trends, several repositories in one table, usage and policy of a team
-- [ ] Scenario runs verified on Codex and Copilot CLI
+- [ ] Scenario runs verified on Codex, Copilot CLI and OpenCode
 
 Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog](docs/BACKLOG.md).
 
@@ -452,7 +452,7 @@ welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities a
 | `@daedalyze/adapter-codex`       | Config, context, rollouts and the headless CLI of Codex                                        |
 | `@daedalyze/adapter-copilot-cli` | Config, context, session logs and the headless CLI of GitHub Copilot CLI                       |
 | `@daedalyze/adapter-cursor`      | Config and context of Cursor (Grok Build)                                                      |
-| `@daedalyze/adapter-opencode`    | Config, context and sessions of OpenCode, versions 1 and 2                                     |
+| `@daedalyze/adapter-opencode`    | Config, context and sessions of OpenCode 1 and 2, and the headless CLI of version 2            |
 | `@daedalyze/adapter-custom`      | IR from a neutral layout (e.g. `.ai/`) described in `.daedalyze/config.yaml`                   |
 | `@daedalyze/engine`              | Token counting, context budget, lint rules, SARIF, graph export, binding of logs to the config |
 | `@daedalyze/store`               | Imported sessions and run results in SQLite (`node:sqlite`)                                    |

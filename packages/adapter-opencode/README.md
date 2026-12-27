@@ -1,8 +1,8 @@
 # @daedalyze/adapter-opencode
 
 The OpenCode adapter: the instructions, skills, agents, commands, MCP servers and plugins of a repository as
-OpenCode loads them, for both versions in use (`opencode-ai` 1 and `@opencode/cli` 2). It only reads: no edits,
-sessions or runs, and the code of plugins is never executed.
+OpenCode loads them, for both versions in use (`opencode-ai` 1 and `@opencode/cli` 2). It also changes them,
+reads past and running sessions, and starts version 2 for scenario runs in a sandbox. Reading never executes the code of plugins.
 
 Part of [Daedalyze](https://github.com/naruhin/daedalyze), a tool that analyses the agent harness of a
 repository: instructions, rules, skills, agents, hooks and MCP servers.

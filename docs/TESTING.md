@@ -21,7 +21,8 @@ expect:
 ```
 
 Tools have the names of the vendor, in `allowed_tools`, `disallowed_tools` and graders alike: `Bash(npm test *)`
-of Claude Code is `shell(npm test)` in the lists of Copilot CLI, and `bash(npm test *)` in a grader. A scenario that
+of Claude Code is `shell(npm test)` in the lists of Copilot CLI, and `bash(npm test *)` in a grader. OpenCode has `shell(npm test *)`,
+`edit` for every change of a file and `<server>_<tool>` for MCP; the lists take the names of Claude Code as well. A scenario that
 names tools is therefore for one vendor (`vendors`).
 
 Deterministic graders: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawned`, `hook_fired`,
@@ -143,5 +144,10 @@ shows that before it starts, and writes proposals for `dataset accept`.
   fine-grained token with the account permission "Copilot Requests"; `GH_TOKEN` and `GITHUB_TOKEN` are not
   used). Codex enforces no turn limit and no tool lists and reports no cost, Copilot CLI no turn limit and
   no cost; the plan says so.
+- OpenCode takes the key of the provider its model is from: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`,
+  `OPENROUTER_API_KEY` or `OPENCODE_API_KEY`. Name the model with its provider, `--model anthropic/claude-sonnet-5-6`, or in `opencode.json`:
+  then only that key and that host are open to the run. Without a model every key you have set goes in. Other providers do not work in
+  the sandbox. The version is 2; with `versions: { opencode: 1 }` a run is refused. It enforces no turn limit and cannot stop at a cost by itself,
+  and it reports the cost when it knows the price of the model.
 - Stores events (sizes and digests), verdicts, cost and time in `runs.sqlite`; never the reply,
   the transcript or tool inputs.

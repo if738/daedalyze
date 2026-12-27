@@ -228,6 +228,9 @@ Its sessions, of both versions:
 - Not logged: which hooks ran, that a session waits for a permission, and commands, which look like a prompt.
 - Nothing says that a session is open. One that was written to in the last 2 minutes is listed as running, and one in the middle of its work for 30.
 
+Its scenario runs use version 2, whichever the user has; [Testing](TESTING.md) has the keys and the names of tools. Rules in the header of an agent are
+stronger than the tool lists of a scenario.
+
 What is written for OpenCode, tried with both versions:
 
 - Skills go to `.opencode/skills/<name>/SKILL.md`, agents and commands to `.opencode/agents` and `.opencode/commands`, an MCP server into the config that

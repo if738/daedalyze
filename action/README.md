@@ -196,7 +196,7 @@ jobs:
   `pull_request_target` with a key: it would hand your secrets to a run on foreign code.
 - The agent runs in a Docker sandbox that reaches only the API of the vendor. The hooks of the pull request run there too, next
   to the key, so set the label only after a look at the change. Anyone who may set labels can start runs.
-- The limit works for Claude Code. Codex and Copilot CLI report no cost, so the action does not start them.
+- The limit works for Claude Code, and for OpenCode with a model whose price it knows. Codex and Copilot CLI report no cost, so the action does not start them.
 - Lower scores are a warning and do not fail the check: a few runs can differ by chance, and the comment says
   whether they do. Scenarios that were asked for and could not start do fail it, with the reason in the comment.
 - The first run builds the sandbox image, which takes a few minutes each time on a new runner.
