@@ -1,6 +1,7 @@
 import type { NewHook, NewServer } from "@daedalyze/server/protocol";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { CreateBody, useVendors } from "./CreateBody.tsx";
+import { Field, useDraft } from "./fields.tsx";
 import { VendorPicker } from "./VendorPicker.tsx";
 
 /** The forms for what runs code: a hook and an MCP server. What will run is shown before the files. */
@@ -25,9 +26,9 @@ const EVENTS: { event: string; label: string; tool?: true }[] = [
 
 export function HookBody({ kindPicker, onWritten }: Props) {
   const { creates, vendors, onPick, named } = useVendors();
-  const [event, setEvent] = useState("pre-tool-use");
-  const [matcher, setMatcher] = useState("");
-  const [command, setCommand] = useState("");
+  const [event, setEvent] = useDraft("event", "pre-tool-use");
+  const [matcher, setMatcher] = useDraft("matcher", "");
+  const [command, setCommand] = useDraft("command", "");
   const tool = EVENTS.some((e) => e.event === event && e.tool);
   const component: NewHook = {
     kind: "hook",
@@ -39,7 +40,10 @@ export function HookBody({ kindPicker, onWritten }: Props) {
   return (
     <CreateBody
       component={component}
-      complete={component.command !== "" && vendors.length > 0}
+      missing={{
+        ...(component.command === "" ? { command: "Type the command to run." } : {}),
+        ...(vendors.length === 0 ? { vendors: "Choose at least one." } : {}),
+      }}
       onWritten={onWritten}
     >
       {kindPicker}
@@ -54,37 +58,38 @@ export function HookBody({ kindPicker, onWritten }: Props) {
         </select>
       </label>
       {tool && (
-        <>
-          <label data-wide="">
-            Only for these tools (all when empty)
+        <Field
+          name="matcher"
+          label="Only for these tools (all when empty)"
+          hint="The matcher: names as the vendor writes them, such as Bash or Edit|Write."
+        >
+          {(field) => (
             <input
+              {...field}
               value={matcher}
               autoComplete="off"
               spellCheck={false}
-              aria-describedby="dz-new-matcher"
               onChange={(e) => setMatcher(e.target.value)}
             />
-          </label>
-          <small id="dz-new-matcher">
-            The matcher: names as the vendor writes them, such as Bash or Edit|Write.
-          </small>
-        </>
+          )}
+        </Field>
       )}
-      <label data-wide="">
-        Command
-        <input
-          data-autofocus=""
-          value={command}
-          autoComplete="off"
-          spellCheck={false}
-          aria-describedby="dz-new-command"
-          onChange={(e) => setCommand(e.target.value)}
-        />
-      </label>
-      <small id="dz-new-command">
-        One line for the shell, such as node scripts/check.mjs. It gets the event as JSON on its
-        standard input.
-      </small>
+      <Field
+        name="command"
+        label="Command"
+        hint="One line for the shell, such as node scripts/check.mjs. It gets the event as JSON on its standard input."
+      >
+        {(field) => (
+          <input
+            {...field}
+            data-autofocus=""
+            value={command}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setCommand(e.target.value)}
+          />
+        )}
+      </Field>
       <VendorPicker creates={creates} vendors={vendors} onPick={onPick} />
     </CreateBody>
   );
@@ -98,12 +103,12 @@ const lines = (text: string): string[] =>
 
 export function ServerBody({ kindPicker, onWritten }: Props) {
   const { creates, vendors, onPick, named } = useVendors();
-  const [name, setName] = useState("");
-  const [remote, setRemote] = useState(false);
-  const [command, setCommand] = useState("");
-  const [variables, setVariables] = useState("");
-  const [url, setUrl] = useState("");
-  const [bearer, setBearer] = useState("");
+  const [name, setName] = useDraft("name", "");
+  const [remote, setRemote] = useDraft("remote", false);
+  const [command, setCommand] = useDraft("command", "");
+  const [variables, setVariables] = useDraft("variables", "");
+  const [url, setUrl] = useDraft("url", "");
+  const [bearer, setBearer] = useDraft("bearer", "");
   const given = lines(variables);
   const component: NewServer = {
     kind: "mcpServer",
@@ -113,24 +118,32 @@ export function ServerBody({ kindPicker, onWritten }: Props) {
       : { command: command.trim(), ...(given.length > 0 ? { variables: given } : {}) },
     ...named,
   };
-  const start = remote ? url : command;
   return (
     <CreateBody
       component={component}
-      complete={component.name !== "" && start.trim() !== "" && vendors.length > 0}
+      missing={{
+        ...(component.name === "" ? { name: "Give the server a name." } : {}),
+        ...(remote && url.trim() === "" ? { url: "Type the address of the server." } : {}),
+        ...(!remote && command.trim() === ""
+          ? { command: "Type the command that starts the server." }
+          : {}),
+        ...(vendors.length === 0 ? { vendors: "Choose at least one." } : {}),
+      }}
       onWritten={onWritten}
     >
       {kindPicker}
-      <label data-wide="">
-        Name
-        <input
-          data-autofocus=""
-          value={name}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
+      <Field name="name" label="Name">
+        {(field) => (
+          <input
+            {...field}
+            data-autofocus=""
+            value={name}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
+      </Field>
       <fieldset>
         <legend>Server</legend>
         <label>
@@ -154,60 +167,67 @@ export function ServerBody({ kindPicker, onWritten }: Props) {
       </fieldset>
       {remote ? (
         <>
-          <label data-wide="">
-            Address
-            <input
-              value={url}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="https://"
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          </label>
-          <label data-wide="">
-            Variable with its token (optional)
-            <input
-              value={bearer}
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby="dz-new-bearer"
-              onChange={(e) => setBearer(e.target.value)}
-            />
-          </label>
-          <small id="dz-new-bearer">
-            The name of an environment variable, such as DOCS_TOKEN, never the token itself.
-          </small>
+          <Field name="url" label="Address">
+            {(field) => (
+              <input
+                {...field}
+                value={url}
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://"
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            name="bearer"
+            label="Variable with its token (optional)"
+            hint="The name of an environment variable, such as DOCS_TOKEN, never the token itself."
+          >
+            {(field) => (
+              <input
+                {...field}
+                value={bearer}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => setBearer(e.target.value)}
+              />
+            )}
+          </Field>
         </>
       ) : (
         <>
-          <label data-wide="">
-            Command
-            <input
-              value={command}
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby="dz-new-start"
-              onChange={(e) => setCommand(e.target.value)}
-            />
-          </label>
-          <small id="dz-new-start">
-            With an exact version, such as npx -y docs-mcp@1.2.3: another release is code you have
-            not checked.
-          </small>
-          <label data-wide="">
-            Variables, one per line (optional)
-            <textarea
-              value={variables}
-              rows={2}
-              spellCheck={false}
-              aria-describedby="dz-new-env"
-              onChange={(e) => setVariables(e.target.value)}
-            />
-          </label>
-          <small id="dz-new-env">
-            NAME hands on a variable of your environment, NAME=value sets one. Secrets go by name
-            only.
-          </small>
+          <Field
+            name="command"
+            label="Command"
+            hint="With an exact version, such as npx -y docs-mcp@1.2.3: another release is code you have not checked."
+          >
+            {(field) => (
+              <input
+                {...field}
+                value={command}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => setCommand(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            name="variables"
+            label="Variables, one per line (optional)"
+            hint="NAME hands on a variable of your environment, NAME=value sets one. Secrets go by name only."
+          >
+            {(field) => (
+              <textarea
+                {...field}
+                value={variables}
+                rows={2}
+                spellCheck={false}
+                onChange={(e) => setVariables(e.target.value)}
+              />
+            )}
+          </Field>
         </>
       )}
       <VendorPicker creates={creates} vendors={vendors} onPick={onPick} />

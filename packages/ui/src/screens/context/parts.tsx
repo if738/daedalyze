@@ -2,7 +2,8 @@
 import type { ComponentResult, Finding } from "@daedalyze/server/protocol";
 import { type ReactNode, useMemo } from "react";
 import { useRpc } from "../../api.ts";
-import { Icon, kindStyle } from "../../ui/index.ts";
+import type { Place } from "../../store.ts";
+import { Icon, kindStyle, PlaceLink } from "../../ui/index.ts";
 import { useLoadout } from "./state.ts";
 
 /** A node of the IR, as the protocol gives it. */
@@ -72,7 +73,7 @@ export function MiniCard({
   sub,
   right,
   tone,
-  onClick,
+  place,
   title,
   label,
 }: {
@@ -81,7 +82,7 @@ export function MiniCard({
   sub: ReactNode;
   right?: ReactNode;
   tone?: "dead" | "ghost";
-  onClick?: () => void;
+  place?: Place;
   title?: string;
   label?: string;
 }) {
@@ -101,10 +102,10 @@ export function MiniCard({
     style: kindStyle(kind),
     title,
   };
-  return onClick ? (
-    <button type="button" onClick={onClick} aria-label={label} {...props}>
+  return place ? (
+    <PlaceLink place={place} aria-label={label} {...props}>
       {body}
-    </button>
+    </PlaceLink>
   ) : (
     <div {...props}>{body}</div>
   );

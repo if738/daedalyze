@@ -38,10 +38,11 @@ import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { agentLabel, kindLabel, nodeDisplayName, vendorLabel } from "../../labels.ts";
 import { isTyping } from "../../shell/AgentRail.tsx";
 import { keepReason, useDelete } from "../../shell/deleteState.ts";
+import { dialogOpen } from "../../shell/dialogs.ts";
 import { Hold } from "../../shell/HandOffDialog.tsx";
 import { type HandOffStart, useHandOff } from "../../shell/handOffState.ts";
 import { useNew } from "../../shell/newState.ts";
-import { useUi } from "../../store.ts";
+import { type Place as AppPlace, useUi } from "../../store.ts";
 import {
   Button,
   Chip,
@@ -55,6 +56,7 @@ import {
   SourceLink,
   Term,
 } from "../../ui/index.ts";
+import { PlaceLink } from "../../ui/PlaceLink.tsx";
 import { LevelTag } from "../../ui/primitives.tsx";
 import { handsFrom, linkStart, refusal } from "./connect.ts";
 import { type DrawNode, GraphCanvas, type Halo, type Landing, strandText } from "./GraphCanvas.tsx";
@@ -113,6 +115,13 @@ const LEVEL_TEXT: Record<Group["level"], string> = {
   kind: "Kind",
   folder: "Folder",
 };
+
+/** The page of a component or an agent; an agent that the config lacks is known from the sessions. */
+function pageOf({ agent, item }: Leaf): AppPlace {
+  if (agent && !agent.ghost)
+    return { route: "context", context: { vendor: agent.vendor, agent: agent.agent } };
+  return item ? { route: "item", nodeId: item.nodeId } : { route: "sessions" };
+}
 
 const isGroup = (key: GKey): key is GroupKey => key.startsWith("g:");
 
@@ -337,19 +346,14 @@ export function GraphScreen() {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.defaultPrevented)
         return;
-      if (!onDeleteKey.current || isTyping(e.target) || document.querySelector("[role='dialog']"))
-        return;
+      if (!onDeleteKey.current || isTyping(e.target) || dialogOpen()) return;
       e.preventDefault();
       onDeleteKey.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const openPage = (leaf: Leaf) => {
-    if (leaf.agent?.ghost) ui().showScreen("sessions");
-    else if (leaf.agent) ui().showContext({ vendor: leaf.agent.vendor, agent: leaf.agent.agent });
-    else if (leaf.item) ui().showNode(leaf.item.nodeId);
-  };
+  const openPage = (leaf: Leaf) => ui().navigate(pageOf(leaf));
   const toggle = <T,>(set: ReadonlySet<T>, value: T): ReadonlySet<T> => {
     const next = new Set(set);
     if (next.has(value)) next.delete(value);
@@ -596,7 +600,7 @@ export function GraphScreen() {
       ) : (
         <>
           {shelf}
-          <GraphTable tree={tree} hidden={hidden} onPage={openPage} />
+          <GraphTable tree={tree} hidden={hidden} />
         </>
       )}
       <Legend
@@ -1312,15 +1316,7 @@ function LinkFacts({ link }: { link: StructureLink }) {
 
 // ---------- table ----------
 
-function GraphTable({
-  tree,
-  hidden,
-  onPage,
-}: {
-  tree: Tree;
-  hidden: ReadonlySet<StructureLinkType>;
-  onPage: (leaf: Leaf) => void;
-}) {
+function GraphTable({ tree, hidden }: { tree: Tree; hidden: ReadonlySet<StructureLinkType> }) {
   // Leaves in the order of the outline, each with the path of its groups.
   const rows: { leaf: Leaf; path: string }[] = [];
   const walk = (key: GKey, path: string[]) => {
@@ -1370,9 +1366,7 @@ function GraphTable({
           {rows.map(({ leaf, path }) => (
             <tr key={leaf.key}>
               <th scope="row">
-                <button type="button" className="dz-link dz-textbtn" onClick={() => onPage(leaf)}>
-                  {leaf.name}
-                </button>
+                <PlaceLink place={pageOf(leaf)}>{leaf.name}</PlaceLink>
               </th>
               <td>{vendorLabel(leaf.vendor)}</td>
               <td>{path}</td>

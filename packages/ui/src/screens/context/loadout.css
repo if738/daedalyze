@@ -96,36 +96,6 @@
   line-height: 1.7;
   color: var(--dz-fg-2);
 }
-.ld-snippet {
-  margin: 4px 0 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--dz-border-strong);
-  background: var(--dz-panel);
-  font-size: var(--dz-text-sm);
-  color: var(--dz-fg-2);
-}
-.ld-snippet p {
-  margin: 0 0 8px;
-}
-.ld-snippet-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.ld-snippet pre {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 6px 8px;
-  overflow-x: auto;
-  border: 1px solid var(--dz-border-strong);
-  background: var(--dz-input);
-  font-family: var(--dz-mono);
-  font-size: var(--dz-text-xs);
-  color: var(--dz-fg);
-  user-select: text;
-}
-
 .dz-tiles.ld-tiles {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 18px 0 24px;
@@ -1008,7 +978,7 @@
   max-width: 46px;
   height: 100%;
 }
-.ld-track button {
+.ld-track :is(button, a) {
   display: flex;
   align-items: flex-end;
   width: 100%;
@@ -1018,7 +988,7 @@
   background: transparent;
   cursor: pointer;
 }
-.ld-track button:hover {
+.ld-track :is(button, a):hover {
   background: color-mix(in srgb, var(--dz-fg) 4%, transparent);
 }
 .ld-track i {
@@ -1069,13 +1039,13 @@
   text-align: left;
   color: var(--dz-fg);
 }
-button.ld-row {
+:is(button, a).ld-row {
   cursor: pointer;
 }
-button.ld-row:hover {
+:is(button, a).ld-row:hover {
   background: var(--dz-raised);
 }
-button.ld-row:focus-visible {
+:is(button, a).ld-row:focus-visible {
   outline-offset: -2px;
 }
 .ld-row-n {
@@ -1249,7 +1219,7 @@ button.ld-row:focus-visible {
     grid-template-columns: 18px minmax(0, 1fr);
     align-items: baseline;
   }
-  .ld-hl > button,
+  .ld-hl > :is(button, a),
   .ld-step > button {
     grid-column: 2;
     justify-self: start;

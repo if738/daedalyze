@@ -455,13 +455,14 @@ export function TopBar() {
         {traces && (
           <button
             type="button"
-            className="dz-iconbtn"
+            className="dz-iconbtn dz-importbtn"
             disabled={busy}
             onClick={() => importing.mutate(undefined)}
             aria-label={busy ? "Importing…" : "Import sessions"}
             title="Import sessions: read the session logs of this repository again"
           >
             <Icon name="import" size={16} />
+            <span className="dz-label">{busy ? "Importing…" : "Import"}</span>
           </button>
         )}
         <button

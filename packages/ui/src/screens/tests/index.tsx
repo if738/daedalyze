@@ -12,7 +12,6 @@ import { useRpc } from "../../api.ts";
 import { Button } from "../../components.tsx";
 import { plural } from "../../format.ts";
 import { kindLabel, shortDateTime, vendorLabel } from "../../labels.ts";
-import { useUi } from "../../store.ts";
 import {
   EmptyState,
   ErrorView,
@@ -22,6 +21,7 @@ import {
   OriginTag,
   PageHeader,
   Panel,
+  PlaceLink,
   SectionHeader,
   Segmented,
   SourceLink,
@@ -299,7 +299,6 @@ function Coverage({ data }: { data: Tests }) {
     () => [...new Set(expected.flatMap((c) => c.cells.map((x) => x.scenario)))].sort(),
     [expected],
   );
-  const show = useUi.getState;
 
   return (
     <section aria-labelledby="tx-coverage" className="tx-section">
@@ -348,13 +347,12 @@ function Coverage({ data }: { data: Tests }) {
               {expected.map((c) => (
                 <tr key={c.nodeId}>
                   <th scope="row">
-                    <button
-                      type="button"
+                    <PlaceLink
                       className="dz-link dz-textbtn tx-comp"
-                      onClick={() => show().showNode(c.nodeId)}
+                      place={{ route: "item", nodeId: c.nodeId }}
                     >
                       <KindDot kind={c.kind} /> {c.name}
-                    </button>
+                    </PlaceLink>
                     <div className="tx-sub">
                       {kindLabel(c.kind)} · {vendorLabel(c.vendor)}
                     </div>
@@ -393,13 +391,12 @@ function Coverage({ data }: { data: Tests }) {
           <ul className="tx-gaplist">
             {gap.map((c) => (
               <li key={c.nodeId}>
-                <button
-                  type="button"
+                <PlaceLink
                   className="dz-link dz-textbtn tx-comp"
-                  onClick={() => show().showNode(c.nodeId)}
+                  place={{ route: "item", nodeId: c.nodeId }}
                 >
                   <KindDot kind={c.kind} /> {c.name}
-                </button>
+                </PlaceLink>
                 <span className="tx-muted">
                   {kindLabel(c.kind)} · {vendorLabel(c.vendor)} ·{" "}
                   {c.outcome === "unexpected"

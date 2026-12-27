@@ -57,7 +57,7 @@ function manySessions(total: number) {
   };
 }
 
-const rowOf = (re: RegExp) => screen.getByRole("button", { name: re });
+const rowOf = (re: RegExp) => screen.getByRole("link", { name: re });
 
 // happy-dom has no layout: give scroll containers a height so the virtualizers render rows.
 const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
@@ -177,7 +177,7 @@ describe("sessions history", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Biggest context" }));
     await waitFor(() => {
       const rows = screen
-        .getAllByRole("button")
+        .getAllByRole("link")
         .filter((b) => b.classList.contains("sx-row"))
         .map((b) => b.getAttribute("aria-label") ?? "");
       expect(rows.map((r) => /gpt|opus|sonnet/.exec(r)?.[0])).toEqual(["gpt", "opus", "sonnet"]);
@@ -192,7 +192,7 @@ describe("sessions history", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Compacted" }));
     expect(await screen.findByText("No session matches")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show any outcome" }));
-    expect(await screen.findByRole("button", { name: /claude-sonnet/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /claude-sonnet/ })).toBeTruthy();
   });
 
   it("loads the next page when the list is scrolled to its end", async () => {
@@ -246,7 +246,7 @@ describe("sessions history", () => {
     await waitFor(() =>
       expect(transport.requests.some((r) => r.method === "trace/import")).toBe(true),
     );
-    fireEvent.click(screen.getByRole("button", { name: "How it works" }));
+    fireEvent.click(screen.getByRole("link", { name: "How it works" }));
     expect(useUi.getState().route).toBe("firstrun");
   });
 

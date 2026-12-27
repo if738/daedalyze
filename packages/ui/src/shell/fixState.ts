@@ -16,5 +16,13 @@ export const useFix = create<FixState>((set, get) => ({
   close: (written = false) => set({ row: undefined, written: written ? get().row?.id : undefined }),
 }));
 
+type Fix = NonNullable<QueueRow["findings"][number]["fixes"]>[number];
+
+/**
+ * A component goes with the fix, and with most kinds its file. A rule is a line of a file that stays.
+ */
+export const deletes = (fix: Fix | undefined): boolean =>
+  fix?.patch.ops.some((op) => op.op === "remove" && op.id.split(":")[1] !== "rule") ?? false;
+
 /** The fixes of all findings of a row. */
 export const fixesOf = (row: QueueRow) => row.findings.flatMap((f) => f.fixes ?? []);

@@ -11,7 +11,6 @@ import { useReload, useRpc } from "../../api.ts";
 import { formatNumber, plural } from "../../format.ts";
 import { kindLabel, type NamedNode, nodeDisplayName, vendorLabel } from "../../labels.ts";
 import { useTransfer } from "../../shell/transferState.ts";
-import { useUi } from "../../store.ts";
 import {
   Button,
   Chip,
@@ -20,9 +19,11 @@ import {
   ErrorView,
   KindIcon,
   kindStyle,
+  LinkButton,
   Loading,
   OriginTag,
   Panel,
+  PlaceLink,
   SectionHeader,
   Segmented,
   SourceLink,
@@ -197,21 +198,19 @@ function VendorSide({
   main: ContextSummary | undefined;
   right?: boolean;
 }) {
-  const showContext = useUi((s) => s.showContext);
   const items = ir?.nodes.filter((n) => n.vendor === vendor && n.kind !== "rule").length;
   const rules = ir?.nodes.filter((n) => n.vendor === vendor && n.kind === "rule").length;
   return (
     <div className="dz-vs-side" data-right={right ? "" : undefined}>
       <Emblem vendor={vendor} size={52} />
       <div className="min-w-0">
-        <button
-          type="button"
+        <PlaceLink
           className="dz-vs-name"
           title={`Context of the ${vendorLabel(vendor)} main agent`}
-          onClick={() => showContext({ vendor, agent: null })}
+          place={{ route: "context", context: { vendor, agent: null } }}
         >
           {vendorLabel(vendor)}
-        </button>
+        </PlaceLink>
         <span className="dz-vs-sub">
           {main ? (
             <>
@@ -399,18 +398,16 @@ function SideCard({
   tokens: number | null | undefined;
   name: string;
 }) {
-  const showNode = useUi((s) => s.showNode);
   return (
     <Panel className="dz-vcard" style={kindStyle(side.kind)}>
       <KindIcon kind={side.kind} size={18} title={kindLabel(side.kind)} />
-      <button
-        type="button"
+      <PlaceLink
         className="dz-vcard-name"
         title={`${kindLabel(side.kind)} ${name}: open its page`}
-        onClick={() => showNode(side.nodeId)}
+        place={{ route: "item", nodeId: side.nodeId }}
       >
         {name}
-      </button>
+      </PlaceLink>
       <span className="dz-vcard-tok">
         {typeof tokens === "number" && (
           <>
@@ -485,7 +482,6 @@ function EmptySlot({
 /** One vendor or none: nothing to compare; say why and what to do. */
 function Alone({ vendors }: { vendors: string[] }) {
   const reload = useReload();
-  const showContext = useUi((s) => s.showContext);
   const only = vendors[0];
   return (
     <Page>
@@ -516,9 +512,12 @@ function Alone({ vendors }: { vendors: string[] }) {
               {reload.isPending ? "Reloading…" : "Reload config"}
             </Button>
             {only && (
-              <Button kind="secondary" onClick={() => showContext({ vendor: only, agent: null })}>
+              <LinkButton
+                kind="secondary"
+                place={{ route: "context", context: { vendor: only, agent: null } }}
+              >
                 Open the {vendorLabel(only)} context
-              </Button>
+              </LinkButton>
             )}
           </>
         }

@@ -7,7 +7,7 @@ import {
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTransport } from "../api.ts";
 import { Button } from "../components.tsx";
 import { formatNumber } from "../format.ts";
@@ -23,7 +23,13 @@ import { rescueFocus } from "./focus.ts";
  * component are the two dialogs around it.
  */
 
-/** A dialog that gives the focus to `[data-autofocus]`, and back to where it was. */
+/** A field the user types into; a choice is made again with one click. */
+const TYPED = "input:not([type='radio'], [type='checkbox']), textarea";
+
+/**
+ * A dialog that gives the focus to `[data-autofocus]`, and back to where it was. Esc and a click
+ * beside it are easily done by accident: with something typed they ask first. Cancel does not.
+ */
 export function WriteDialog({
   open,
   close,
@@ -38,15 +44,39 @@ export function WriteDialog({
 }) {
   const body = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
+  const typed = useRef(false);
+  /** What had the focus when the question came up. */
+  const [asking, setAsking] = useState<HTMLElement>();
+  useEffect(() => {
+    if (open) return;
+    typed.current = false;
+    setAsking(undefined);
+  }, [open]);
+  const keep = () => {
+    setAsking(undefined);
+    asking?.focus();
+  };
+  const leave = () => {
+    if (asking) keep();
+    else if (
+      typed.current &&
+      [...(body.current?.querySelectorAll<HTMLInputElement>(TYPED) ?? [])].some((f) => f.value)
+    )
+      setAsking((document.activeElement as HTMLElement | null) ?? document.body);
+    else close();
+  };
   return (
     <>
-      <Dialog.Root open={open} onOpenChange={(next) => !next && close()}>
+      <Dialog.Root open={open} onOpenChange={(next) => !next && leave()}>
         <Dialog.Portal>
           <Dialog.Overlay className="dz-palette-bg" />
           <Dialog.Content
             ref={body}
             className="dz-blade dz-palette dz-fixbox"
             aria-describedby={undefined}
+            onInput={(e) => {
+              if ((e.target as Element).matches(TYPED)) typed.current = true;
+            }}
             onOpenAutoFocus={(e) => {
               e.preventDefault();
               opener.current = document.activeElement;
@@ -60,6 +90,7 @@ export function WriteDialog({
             }}
           >
             {children}
+            {asking && <AskLeave onKeep={keep} onLeave={close} />}
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -67,6 +98,23 @@ export function WriteDialog({
         {status}
       </div>
     </>
+  );
+}
+
+function AskLeave({ onKeep, onLeave }: { onKeep: () => void; onLeave: () => void }) {
+  const id = useId();
+  const stay = useRef<HTMLButtonElement>(null);
+  useEffect(() => stay.current?.focus(), []);
+  return (
+    <div className="dz-askleave" role="alertdialog" aria-labelledby={id}>
+      <p id={id}>Close this and lose what you typed?</p>
+      <button ref={stay} type="button" className="dz-btn dz-motion dz-secondary" onClick={onKeep}>
+        Keep editing
+      </button>
+      <Button kind="secondary" className="dz-danger" onClick={onLeave}>
+        Discard
+      </Button>
+    </div>
   );
 }
 

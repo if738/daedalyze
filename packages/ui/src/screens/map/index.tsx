@@ -42,6 +42,7 @@ import {
   Loading,
   OriginTag,
   Panel,
+  PlaceLink,
   Segmented,
   Term,
 } from "../../ui/index.ts";
@@ -818,7 +819,6 @@ function SessionNode({ session, ...rest }: NodeProps & { session: MapSession }) 
 // ---------- table ----------
 
 function MapTable({ model, tree, metric }: { model: MapModel; tree: Tree; metric: Metric }) {
-  const ui = useUi.getState;
   const agentOf = new Map(model.agents.map((a) => [a.key, a]));
   const sessionOf = new Map(model.sessions.map((s) => [s.key, s]));
   // Every component, as if every group were open: values per component.
@@ -875,13 +875,9 @@ function MapTable({ model, tree, metric }: { model: MapModel; tree: Tree; metric
             return (
               <tr key={r.key}>
                 <th scope="row">
-                  <button
-                    type="button"
-                    className="dz-link dz-textbtn"
-                    onClick={() => ui().showNode(id)}
-                  >
+                  <PlaceLink className="dz-link dz-textbtn" place={{ route: "item", nodeId: id }}>
                     {r.leaf?.name ?? it.name}
-                  </button>
+                  </PlaceLink>
                 </th>
                 <td>{vendorLabel(it.vendor)}</td>
                 <td>{pathOf(r.key)}</td>
@@ -907,18 +903,15 @@ function MapTable({ model, tree, metric }: { model: MapModel; tree: Tree; metric
                           <span key={u.session}>
                             {k > 0 && ", "}
                             {s?.sessionId ? (
-                              <button
-                                type="button"
+                              <PlaceLink
                                 className="dz-link dz-textbtn"
-                                onClick={() =>
-                                  ui().showSession({
-                                    vendor: s.vendor,
-                                    sessionId: s.sessionId ?? "",
-                                  })
-                                }
+                                place={{
+                                  route: "session",
+                                  session: { vendor: s.vendor, sessionId: s.sessionId },
+                                }}
                               >
                                 {vendorMono(s.vendor)} {shortId(s.sessionId)} ({u.uses}×)
-                              </button>
+                              </PlaceLink>
                             ) : (
                               `${s?.more ?? ""} older (${u.uses}×)`
                             )}

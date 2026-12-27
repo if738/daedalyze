@@ -75,8 +75,8 @@ describe("Vendors screen", () => {
   it("shows the two loadouts side by side with counts and status connectors", async () => {
     renderWith(<VendorsScreen />);
     expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Claude Code" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Codex" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Claude Code" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Codex" })).toBeTruthy();
     expect(screen.getByText("= 9 identical")).toBeTruthy();
     expect(screen.getByText("≠ 1 out of sync")).toBeTruthy();
     expect(screen.getByText("○ 3 in one vendor only")).toBeTruthy();
@@ -94,7 +94,7 @@ describe("Vendors screen", () => {
     const transport = fakeTransport();
     renderWith(<VendorsScreen />, transport);
     const row = await screen.findByRole("listitem", { name: "CLAUDE.md: out of sync, 96% alike" });
-    fireEvent.click(within(row).getByRole("button", { name: "AGENTS.md" }));
+    fireEvent.click(within(row).getByRole("link", { name: "AGENTS.md" }));
     expect(useUi.getState()).toMatchObject({
       route: "item",
       nodeId: "codex:instruction:project:AGENTS.md",
@@ -120,7 +120,7 @@ describe("Vendors screen", () => {
     ).toBeTruthy();
     expect(screen.getByText(/add AGENTS.md/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reload config" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open the Claude Code context" }));
+    fireEvent.click(screen.getByRole("link", { name: "Open the Claude Code context" }));
     expect(useUi.getState().route).toBe("context");
   });
 });

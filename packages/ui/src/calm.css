@@ -52,14 +52,14 @@
   letter-spacing: -0.015em;
 }
 :root:root .dz-btn:not([data-kind="primary"], [data-kind="text"]),
-:root:root button.dz-chip,
+:root:root :is(button, a).dz-chip,
 :root:root .dz-search,
 :root:root .dz-screenmenu {
   border-color: var(--dz-fill-edge);
   background: var(--dz-control-fill);
 }
 :root:root .dz-btn:not([data-kind="primary"], [data-kind="text"]):hover:not(:disabled),
-:root:root button.dz-chip:hover,
+:root:root :is(button, a).dz-chip:hover,
 :root:root .dz-search:hover,
 :root:root .dz-screenmenu:is(:hover, [data-state="open"]) {
   border-color: var(--dz-fill-edge);
@@ -68,7 +68,7 @@
 :root:root .dz-btn {
   border-radius: 8px;
 }
-:root:root button.dz-chip[aria-pressed="true"] {
+:root:root :is(button, a).dz-chip[aria-pressed="true"] {
   border-color: var(--dz-button);
   background: var(--dz-button);
 }
@@ -240,7 +240,7 @@
   padding: 0;
   border: 0;
 }
-:root:root .dz-tiles .dz-tile:is(button):hover .dz-tile-go {
+:root:root .dz-tiles .dz-tile:is(button, a):hover .dz-tile-go {
   text-decoration: underline;
 }
 :root:root .dz-tiles .dz-tile-go {
@@ -405,7 +405,7 @@
   border-color: var(--dz-border);
   border-radius: 0;
 }
-:root:root .ld-mini.dz-blade:is(button):hover {
+:root:root .ld-mini.dz-blade:is(button, a):hover {
   --fill: var(--dz-hover);
 }
 :root:root .ld-mini.dz-blade[data-tone="ghost"] > b {
@@ -685,7 +685,7 @@
   border-color: var(--dz-border);
   border-radius: 0;
 }
-:root:root .ss-card:is(button):hover {
+:root:root .ss-card:is(button, a):hover {
   --fill: var(--dz-hover);
 }
 :root:root .ss-card-r[data-state="unused"] {

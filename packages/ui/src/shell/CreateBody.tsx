@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useRpc, useTransport } from "../api.ts";
 import { vendorLabel } from "../labels.ts";
 import { useUi } from "../store.ts";
+import { FieldProblems, focusField, useDraft } from "./fields.tsx";
 import { madeInText } from "./kinds.ts";
 import { useNew } from "./newState.ts";
 import { ChangeView, onCtrlEnter, Problem, useChange, WriteFoot, WriteSteps } from "./writing.tsx";
@@ -12,7 +13,7 @@ import { ChangeView, onCtrlEnter, Problem, useChange, WriteFoot, WriteSteps } fr
 /** For whom: those the user picked, or else those the repository has files for, as the server finds them. */
 export function useVendors() {
   const creates = useRpc("initialize").data?.creates ?? [];
-  const [picked, onPick] = useState(useNew.getState().start?.vendors);
+  const [picked, onPick] = useDraft("vendors", useNew.getState().start?.vendors);
   const vendors = picked ?? creates.filter((c) => c.here).map((c) => c.vendor);
   /** For the component: absent unless the user picked. */
   const named = picked ? { vendors: [...picked] } : {};
@@ -26,13 +27,13 @@ export function useVendors() {
  */
 export function CreateBody({
   component,
-  complete,
+  missing,
   onWritten,
   children,
 }: {
   component: NewComponent;
-  /** Nothing that is needed is missing. */
-  complete: boolean;
+  /** What is needed and not there yet, by field in the order of the form: what to do about it. */
+  missing: Readonly<Record<string, string>>;
   onWritten: (status: string) => void;
   children: ReactNode;
 }) {
@@ -61,8 +62,14 @@ export function CreateBody({
     },
   });
   const { shown, write, writable } = change;
+  const lacking = Object.keys(missing);
+  const [asked, setAsked] = useState(false);
   const show = () => {
-    if (!complete) return;
+    if (lacking.length > 0) {
+      setAsked(true);
+      focusField(document.getElementById(form), lacking);
+      return;
+    }
     write.reset();
     plan.mutate(component);
   };
@@ -95,9 +102,10 @@ export function CreateBody({
             if (dirty) show();
           }}
         >
-          {children}
+          <FieldProblems value={asked ? missing : {}}>{children}</FieldProblems>
         </form>
         <div aria-live="polite" ref={answer}>
+          {plan.isPending && <p className="dz-fixnote">Working out the files…</p>}
           {plan.error && <Problem>{plan.error.message}</Problem>}
           {refused?.refused.map(({ vendor, reason }) => (
             <Problem key={`${vendor}${reason}`}>
@@ -126,7 +134,7 @@ export function CreateBody({
         change={change}
         dirty={dirty}
         close={close}
-        show={{ form, text: "Show the files", disabled: !dirty || !complete || plan.isPending }}
+        show={{ form, text: "Show the files", disabled: !dirty || plan.isPending }}
       />
     </div>
   );

@@ -140,7 +140,7 @@ describe("running scenarios from the Tests screen", () => {
     const limit = within(dialog).getByLabelText("Cost limit in dollars");
     for (const value of ["", "0", "much"]) {
       fireEvent.change(limit, { target: { value } });
-      expect(dialog.textContent).toContain("The limit has to be more than 0 dollars");
+      expect(dialog.textContent).toContain("More than 0 dollars, and at most 10,000.");
       expect(within(dialog).getByRole("button", { name: "Start" })).toHaveProperty(
         "disabled",
         true,

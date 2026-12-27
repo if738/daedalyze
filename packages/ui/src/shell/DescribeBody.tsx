@@ -1,6 +1,7 @@
 import { Dialog } from "radix-ui";
 import { type ReactNode, useId, useState } from "react";
 import { useUi } from "../store.ts";
+import { Field, FieldProblems, focusField } from "./fields.tsx";
 import { useNew } from "./newState.ts";
 import { ChangeView, onCtrlEnter, useChange, WriteFoot, WriteSteps } from "./writing.tsx";
 
@@ -21,6 +22,7 @@ export function DescribeBody({
   const [text, setText] = useState(useNew.getState().start?.name ?? "");
   /** The directory the preview was made of. */
   const [dir, setDir] = useState("");
+  const [sent, setSent] = useState(false);
   const change = useChange({
     change: { ops: [{ op: "describe", dir }] },
     ready: dir !== "",
@@ -34,13 +36,17 @@ export function DescribeBody({
   const typed = text.trim();
   const dirty = typed !== dir || dir === "";
   const show = () => {
+    if (typed === "") {
+      setSent(true);
+      focusField(document.getElementById(form), ["dir"]);
+      return;
+    }
     write.reset();
     setDir(typed);
   };
   const submit = () => {
-    if (dirty) {
-      if (typed !== "") show();
-    } else if (writable && shown) write.mutate(shown.id);
+    if (dirty) show();
+    else if (writable && shown) write.mutate(shown.id);
   };
 
   return (
@@ -58,27 +64,31 @@ export function DescribeBody({
           className="dz-newform"
           onSubmit={(e) => {
             e.preventDefault();
-            if (dirty && typed !== "") show();
+            if (dirty) show();
           }}
         >
           {kindPicker}
-          <label data-wide="">
-            Directory
-            <input
-              data-autofocus=""
-              value={text}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder=".ai"
-              aria-describedby={`${form}-dir`}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
-          <small id={`${form}-dir`}>
-            From the root of the repository. Directories in it named agents, skills, commands,
-            prompts, rules, policies or instructions say what their files are; other Markdown files
-            become documents.
-          </small>
+          <FieldProblems
+            value={sent && typed === "" ? { dir: "Type the directory with your files." } : {}}
+          >
+            <Field
+              name="dir"
+              label="Directory"
+              hint="From the root of the repository. Directories in it named agents, skills, commands, prompts, rules, policies or instructions say what their files are; other Markdown files become documents."
+            >
+              {(field) => (
+                <input
+                  {...field}
+                  data-autofocus=""
+                  value={text}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder=".ai"
+                  onChange={(e) => setText(e.target.value)}
+                />
+              )}
+            </Field>
+          </FieldProblems>
         </form>
         <ChangeView change={change} />
       </section>
@@ -86,7 +96,7 @@ export function DescribeBody({
         change={change}
         dirty={dirty}
         close={close}
-        show={{ form, text: "Show the change", disabled: !dirty || typed === "" }}
+        show={{ form, text: "Show the change", disabled: !dirty }}
       />
     </div>
   );

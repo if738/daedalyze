@@ -31,8 +31,10 @@ import {
   ErrorView,
   Icon,
   KindIcon,
+  LinkButton,
   Loading,
   OriginTag,
+  PlaceLink,
   Segmented,
 } from "../../ui/index.ts";
 import { durationOf, formatDuration } from "../sessions/list.ts";
@@ -162,7 +164,6 @@ const plainTitle = (s: LiveSessionInfo): string =>
 const titleOf = (s: LiveSessionInfo): string => s.label?.name || plainTitle(s);
 
 function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
-  const showLive = useUi((u) => u.showLive);
   const root = useRpc("initialize").data?.root;
   const where = repoPath(s.cwd, root);
   const { terminal } = useHost();
@@ -174,10 +175,9 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
   ].filter(Boolean);
   return (
     <li className="lv-session-row">
-      <button
-        type="button"
+      <PlaceLink
         className="lv-session"
-        onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+        place={{ route: "live", live: { vendor: s.vendor, sessionId: s.sessionId } }}
       >
         <i className="lv-dot" data-status={s.status} aria-hidden="true" />
         <span className="lv-session-main">
@@ -196,7 +196,7 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
           </span>
           {s.startedAt && <small>open for {duration(now - Date.parse(s.startedAt))}</small>}
         </span>
-      </button>
+      </PlaceLink>
       {terminal && <TerminalButton session={s.sessionId} />}
     </li>
   );
@@ -283,12 +283,11 @@ function NoticesButton() {
 
 function Picker() {
   const list = useLiveList();
-  const showLive = useUi((s) => s.showLive);
   const now = useNow(true);
   const wait = (
-    <Button kind="secondary" onClick={() => showLive("new")}>
+    <LinkButton kind="secondary" place={{ route: "live", live: "new" }}>
       Wait for a new session
-    </Button>
+    </LinkButton>
   );
   const sessions = list.data?.sessions ?? [];
   return (
@@ -330,8 +329,6 @@ function Picker() {
 const RECENT = 5;
 
 function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
-  const showLive = useUi((s) => s.showLive);
-  const showScreen = useUi((s) => s.showScreen);
   const recent = useRpc("sessions/list", { limit: RECENT + running.length });
   const live = new Set(running.map(keyOf));
   const sessions = (recent.data?.sessions ?? []).filter((s) => !live.has(keyOf(s)));
@@ -343,10 +340,9 @@ function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
       <ul className="lv-sessions">
         {sessions.slice(0, RECENT).map((s) => (
           <li key={keyOf(s)}>
-            <button
-              type="button"
+            <PlaceLink
               className="lv-session"
-              onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+              place={{ route: "live", live: { vendor: s.vendor, sessionId: s.sessionId } }}
             >
               <i className="lv-dot" aria-hidden="true" />
               <span className="lv-session-main">
@@ -358,13 +354,13 @@ function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
               <span className="lv-session-side">
                 <small>{formatDuration(durationOf(s))}</small>
               </span>
-            </button>
+            </PlaceLink>
           </li>
         ))}
       </ul>
-      <Button kind="text" size="sm" onClick={() => showScreen("sessions")}>
+      <LinkButton kind="text" size="sm" place={{ route: "sessions" }}>
         All sessions
-      </Button>
+      </LinkButton>
     </section>
   );
 }
@@ -373,7 +369,6 @@ function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
 function Waiting() {
   const list = useLiveList();
   const attach = useUi((s) => s.attachLive);
-  const showLive = useUi((s) => s.showLive);
   const since = useUi((s) => s.since);
   const known = useRef<Set<string> | undefined>(undefined);
   const sessions = list.data?.sessions;
@@ -396,9 +391,9 @@ function Waiting() {
         title="Waiting for a new session"
         meta="The next session started in this repository opens here by itself."
         actions={
-          <Button kind="secondary" onClick={() => showLive()}>
+          <LinkButton kind="secondary" place={{ route: "live" }}>
             Running sessions
-          </Button>
+          </LinkButton>
         }
       />
       {list.error && !list.data ? (
@@ -486,10 +481,10 @@ function Session({
           hint="It does not run in this repository, and neither its log nor an import of it is here."
           actions={
             <>
-              <Button onClick={() => ui().showLive()}>Running sessions</Button>{" "}
-              <Button kind="secondary" onClick={() => ui().showScreen("sessions")}>
+              <LinkButton place={{ route: "live" }}>Running sessions</LinkButton>{" "}
+              <LinkButton kind="secondary" place={{ route: "sessions" }}>
                 Sessions
-              </Button>
+              </LinkButton>
             </>
           }
         />
@@ -551,15 +546,15 @@ function Session({
               />
             )}
             {past && (
-              <Button kind="secondary" onClick={() => ui().showSession(target)}>
+              <LinkButton kind="secondary" place={{ route: "session", session: target }}>
                 Session page
-              </Button>
+              </LinkButton>
             )}
             {feed.phase === "following" && <NoticesButton />}
             {running && host.terminal && <TerminalButton session={target.sessionId} />}
-            <Button kind="secondary" onClick={() => ui().showLive()}>
+            <LinkButton kind="secondary" place={{ route: "live" }}>
               Running sessions
-            </Button>
+            </LinkButton>
           </>
         }
       />
@@ -763,7 +758,6 @@ function StateLine({ feed, now }: { feed: View; now: number }) {
 /** After the end: newer sessions, which `/clear` may have started, or a wait for the next. */
 function Ended({ target, startedAt }: { target: SessionRef; startedAt: string | undefined }) {
   const list = useLiveList();
-  const showLive = useUi((s) => s.showLive);
   const newer = (list.data?.sessions ?? []).filter(
     (s) => keyOf(s) !== keyOf(target) && (!startedAt || (s.startedAt ?? "") > startedAt),
   );
@@ -771,13 +765,13 @@ function Ended({ target, startedAt }: { target: SessionRef; startedAt: string | 
     <div className="lv-note">
       <span>The session ended; everything it logged is below.</span>
       {newer.slice(0, 2).map((s) => (
-        <Button key={keyOf(s)} size="sm" onClick={() => showLive(s)}>
+        <LinkButton key={keyOf(s)} size="sm" place={{ route: "live", live: s }}>
           Follow {titleOf(s).slice(0, 40)}
-        </Button>
+        </LinkButton>
       ))}
-      <Button kind="secondary" size="sm" onClick={() => showLive("new")}>
+      <LinkButton kind="secondary" size="sm" place={{ route: "live", live: "new" }}>
         Wait for a new session
-      </Button>
+      </LinkButton>
     </div>
   );
 }

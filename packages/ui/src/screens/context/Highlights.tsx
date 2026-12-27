@@ -14,8 +14,8 @@ import { useFix } from "../../shell/fixState.ts";
 import { rescueFocus } from "../../shell/focus.ts";
 import type { QueueRow } from "../../shell/queueModel.ts";
 import { CountUserLayer } from "../../shell/UserLayer.tsx";
-import { type ContextRef, useUi } from "../../store.ts";
-import { Button, ErrorView, LevelTag, SectionHeader, Term } from "../../ui/index.ts";
+import type { ContextRef, Place } from "../../store.ts";
+import { Button, ErrorView, LevelTag, LinkButton, SectionHeader, Term } from "../../ui/index.ts";
 
 /** The statements, once everything they are made of has been read. */
 function useHighlights(findings: readonly Finding[], ready: boolean): Highlight[] | undefined {
@@ -74,20 +74,32 @@ function labelOf(target: HighlightTarget): string {
   }
 }
 
+/** The place a target leads to; nothing for one that does something here. */
+function placeOf(target: HighlightTarget): Place | undefined {
+  switch (target.to) {
+    case "component":
+      return { route: "item", nodeId: target.nodeId };
+    case "context":
+      return { route: "context", context: { vendor: target.vendor, agent: target.agent } };
+    case "session":
+      return { route: "session", session: target.session };
+    case "rules":
+    case "vendors":
+      return { route: target.to };
+    default:
+      return undefined;
+  }
+}
+
 function follow(
   target: HighlightTarget,
   level: Highlight["level"],
   rows: readonly QueueRow[],
 ): void {
-  const ui = useUi.getState();
   if (target.to === "fix") {
     const row = rows.find((r) => r.findings.some((f) => f.code === target.code));
     if (row) useFix.getState().open(row);
   } else if (target.to === "queue") openQueueAt(target.codes, level);
-  else if (target.to === "component") ui.showNode(target.nodeId);
-  else if (target.to === "context") ui.showContext({ vendor: target.vendor, agent: target.agent });
-  else if (target.to === "session") ui.showSession(target.session);
-  else if (target.to !== "import" && target.to !== "user-layer") ui.showScreen(target.to);
 }
 
 function ImportButton({ describedBy }: { describedBy: string }) {
@@ -120,6 +132,7 @@ function Statement({
   main?: boolean;
 }) {
   const textId = useId();
+  const place = target && placeOf(target);
   return (
     <li className="ld-hl">
       <LevelTag level={item.level} />
@@ -130,6 +143,15 @@ function Statement({
         <ImportButton describedBy={textId} />
       ) : target?.to === "user-layer" ? (
         <CountUserLayer describedBy={textId} />
+      ) : target && place ? (
+        <LinkButton
+          kind={main ? "primary" : "secondary"}
+          size="sm"
+          aria-describedby={textId}
+          place={place}
+        >
+          {labelOf(target)}
+        </LinkButton>
       ) : (
         target && (
           <Button

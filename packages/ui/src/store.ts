@@ -39,17 +39,17 @@ export type Route = (typeof ROUTES)[number];
 export const isRoute = (value: unknown): value is Route =>
   (ROUTES as readonly unknown[]).includes(value);
 
-/** The screens of the navigation, in the order of Alt+1…9 (older than the groups, and kept). */
+/** The screens of the navigation in the order of the menu, which is that of Alt+1…9. */
 export const NAV_ROUTES = [
   "context",
   "structure",
-  "sessions",
-  "vendors",
   "map",
-  "tests",
-  "rules",
+  "vendors",
+  "sessions",
   "live",
   "trends",
+  "tests",
+  "rules",
 ] as const satisfies Route[];
 export type NavRoute = (typeof NAV_ROUTES)[number];
 
@@ -69,7 +69,11 @@ export const ROUTE_TITLES: Record<Route, string> = {
   notfound: "Not found",
 };
 
-/** The navigation: what the agents get, how it is wired, what they did, and whether it works. */
+/**
+ * The navigation: a group has the name of its first screen, and a screen the same name in the menu
+ * and as its title. What the agents get, how it is
+ * wired, what they did, and whether it works.
+ */
 export const NAV_GROUPS: readonly { title: string; routes: readonly [NavRoute, ...NavRoute[]] }[] =
   [
     { title: "Context", routes: ["context"] },
@@ -81,19 +85,6 @@ export const NAV_GROUPS: readonly { title: string; routes: readonly [NavRoute, .
 export const GROUP_OF = Object.fromEntries(
   NAV_GROUPS.flatMap((group) => group.routes.map((route) => [route, group])),
 ) as Record<NavRoute, (typeof NAV_GROUPS)[number]>;
-
-/** The name of a screen inside its group. */
-export const NAV_TITLES: Record<NavRoute, string> = {
-  context: "Context",
-  structure: "Graph",
-  map: "Usage map",
-  vendors: "Vendors",
-  sessions: "History",
-  live: "Live",
-  trends: "Trends",
-  tests: "Scenarios",
-  rules: "Rules",
-};
 
 /** The screen of the navigation a route belongs to: a session is under Sessions. */
 export const NAV_OF: Record<Route, NavRoute | undefined> = {

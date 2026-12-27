@@ -252,32 +252,28 @@ describe("session page", () => {
     expect(screen.getByText("S1.jsonl")).toBeTruthy();
     expect(screen.getByText("agent-a1b2c3.jsonl")).toBeTruthy();
     const carried = await screen.findByRole("region", { name: /Loaded at start/ });
-    const claude = within(carried).getByRole("button", { name: /CLAUDE\.md/ });
+    const claude = within(carried).getByRole("link", { name: /CLAUDE\.md/ });
     // Always loaded: the logs cannot show its use.
     expect(within(claude).getByText("n/a")).toBeTruthy();
-    expect(within(carried).getByRole("button", { name: /code-reviewer/ }).textContent).toContain(
+    expect(within(carried).getByRole("link", { name: /code-reviewer/ }).textContent).toContain(
       "✓ 2×",
     );
-    fireEvent.click(within(block).getByRole("button", { name: /tracker/ }));
+    fireEvent.click(within(block).getByRole("link", { name: /tracker/ }));
     expect(useUi.getState().nodeId).toBe("claude-code:mcpServer:project:tracker");
   });
 
   it("goes to the newer and older sessions of the history", async () => {
     open(S1);
-    const older = await screen.findByRole("button", { name: "Older ›" });
-    await waitFor(() => expect(older.hasAttribute("disabled")).toBe(false));
-    fireEvent.click(older);
+    fireEvent.click(await screen.findByRole("link", { name: "Older ›" }));
     expect(useUi.getState().session).toEqual(S2);
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Older ›" }).hasAttribute("disabled")).toBe(true),
     );
-    fireEvent.click(screen.getByRole("button", { name: "‹ Newer" }));
+    fireEvent.click(screen.getByRole("link", { name: "‹ Newer" }));
     expect(useUi.getState().session).toEqual(S1);
-    const newer = screen.getByRole("button", { name: "‹ Newer" });
-    await waitFor(() => expect(newer.hasAttribute("disabled")).toBe(false));
-    fireEvent.click(newer);
+    fireEvent.click(await screen.findByRole("link", { name: "‹ Newer" }));
     expect(useUi.getState().session).toEqual(CODEX);
-    fireEvent.click(await screen.findByRole("button", { name: /Sessions/ }));
+    fireEvent.click(await screen.findByRole("link", { name: /Sessions/ }));
     expect(useUi.getState().route).toBe("sessions");
   });
 

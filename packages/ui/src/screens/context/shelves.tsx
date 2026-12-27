@@ -5,8 +5,14 @@
 import type { CoverageResult, SessionListItem } from "@daedalyze/server/protocol";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { kindLabel, nodeDisplayName, sessionFacts, sessionName } from "../../labels.ts";
-import { useUi } from "../../store.ts";
-import { Button, OriginTag, SectionHeader, Sparkline, Term } from "../../ui/index.ts";
+import {
+  LinkButton,
+  OriginTag,
+  PlaceLink,
+  SectionHeader,
+  Sparkline,
+  Term,
+} from "../../ui/index.ts";
 import { day, loadText, type Report } from "./model.ts";
 import { type IRNode, MiniCard } from "./parts.tsx";
 
@@ -20,8 +26,6 @@ export function GrowthTable({
   total: number;
   vendorName: string;
 }) {
-  const showSession = useUi((s) => s.showSession);
-  const showScreen = useUi((s) => s.showScreen);
   return (
     <section aria-labelledby="ld-growth" className="ld-sec">
       <SectionHeader
@@ -54,13 +58,15 @@ export function GrowthTable({
               return (
                 <tr key={`${s.vendor}/${s.sessionId}`}>
                   <td>
-                    <button
-                      type="button"
+                    <PlaceLink
                       className="dz-link dz-textbtn"
-                      onClick={() => showSession({ vendor: s.vendor, sessionId: s.sessionId })}
+                      place={{
+                        route: "session",
+                        session: { vendor: s.vendor, sessionId: s.sessionId },
+                      }}
                     >
                       {sessionName(s)}
-                    </button>
+                    </PlaceLink>
                     {sessionName(s) !== sessionFacts(s) && (
                       <span className="ld-dim"> · {sessionFacts(s)}</span>
                     )}
@@ -90,9 +96,9 @@ export function GrowthTable({
       </div>
       {total > sessions.length && (
         <p className="ld-note">
-          <Button kind="text" onClick={() => showScreen("sessions")}>
+          <LinkButton kind="text" place={{ route: "sessions" }}>
             All {formatNumber(total)} {vendorName} sessions
-          </Button>
+          </LinkButton>
         </p>
       )}
     </section>
@@ -103,7 +109,6 @@ type CoverageRow = CoverageResult["rows"][number];
 
 /** Items of the vendor this agent does not load at start: on demand, by path, or never. */
 export function BenchShelf({ nodes }: { nodes: readonly IRNode[] }) {
-  const showNode = useUi((s) => s.showNode);
   if (nodes.length === 0) return null;
   return (
     <section aria-labelledby="ld-bench" className="ld-sec">
@@ -129,7 +134,7 @@ export function BenchShelf({ nodes }: { nodes: readonly IRNode[] }) {
                 ) : undefined
               }
               tone={n.load === "never" ? "dead" : undefined}
-              onClick={() => showNode(n.id)}
+              place={{ route: "item", nodeId: n.id }}
             />
           </li>
         ))}
@@ -140,7 +145,6 @@ export function BenchShelf({ nodes }: { nodes: readonly IRNode[] }) {
 
 /** Files the agent reads only if it follows a link from what it has at start. */
 export function LinkedShelf({ lines }: { lines: NonNullable<Report["linked"]> }) {
-  const showNode = useUi((s) => s.showNode);
   if (lines.length === 0) return null;
   const total = lines.reduce((sum, line) => sum + (line.tokens ?? 0), 0);
   return (
@@ -166,7 +170,7 @@ export function LinkedShelf({ lines }: { lines: NonNullable<Report["linked"]> })
                   </>
                 )
               }
-              onClick={() => showNode(line.nodeId)}
+              place={{ route: "item", nodeId: line.nodeId }}
             />
           </li>
         ))}
@@ -185,7 +189,6 @@ export function HookShelf({
   coverage: ReadonlyMap<string, CoverageRow>;
   sessions: number;
 }) {
-  const showNode = useUi((s) => s.showNode);
   if (hooks.length === 0) return null;
   return (
     <section aria-labelledby="ld-hooks" className="ld-sec">
@@ -215,7 +218,7 @@ export function HookShelf({
                 sub={command ? `${command} · ${use}` : use}
                 right="0 tok"
                 tone={sessions && row?.observable && row.uses === 0 ? "dead" : undefined}
-                onClick={() => showNode(h.id)}
+                place={{ route: "item", nodeId: h.id }}
                 title={h.name}
               />
             </li>
@@ -228,7 +231,6 @@ export function HookShelf({
 
 /** Components the logs used that the config lacks; each opens the session where it was seen. */
 export function GhostShelf({ ghosts }: { ghosts: CoverageResult["unbound"] }) {
-  const showSession = useUi((s) => s.showSession);
   if (ghosts.length === 0) return null;
   return (
     <section aria-labelledby="ld-ghosts" className="ld-sec">
@@ -252,7 +254,10 @@ export function GhostShelf({ ghosts }: { ghosts: CoverageResult["unbound"] }) {
               right={`${g.uses}×`}
               title="Open the session where it was used"
               label={`${g.kind} ${g.name}, not in config, used ${g.uses} times: open the session where it was used`}
-              onClick={() => showSession({ vendor: g.vendor, sessionId: g.example.sessionId })}
+              place={{
+                route: "session",
+                session: { vendor: g.vendor, sessionId: g.example.sessionId },
+              }}
             />
           </li>
         ))}

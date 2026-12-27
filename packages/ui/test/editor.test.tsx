@@ -97,7 +97,12 @@ describe("editor links", () => {
 
 describe("a finding from the logs", () => {
   it("opens its session at the event it is about", async () => {
-    useQueueState.setState({ dismissed: new Set(), last: undefined, scope: "all", order: "tiers" });
+    useQueueState.setState({
+      dismissed: new Set(),
+      before: undefined,
+      scope: "all",
+      order: "tiers",
+    });
     const finding: Finding = {
       source: "trace",
       code: "trace/unknown-component",

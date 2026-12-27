@@ -9,7 +9,7 @@
  * is the store's `event` (in the URL); without one it rests on the first
  * compaction or problem.
  */
-import type { SessionDetail, SessionRef } from "@daedalyze/server/protocol";
+import type { SessionDetail, SessionListItem, SessionRef } from "@daedalyze/server/protocol";
 import { type ReactNode, useMemo, useState } from "react";
 import { useRpc } from "../../api.ts";
 import { FIELD } from "../../components.tsx";
@@ -29,9 +29,11 @@ import {
   Button,
   ErrorView,
   Icon,
+  LinkButton,
   Loading,
   OriginTag,
   Panel,
+  PlaceLink,
   SectionHeader,
   Segmented,
   Term,
@@ -101,6 +103,39 @@ function useNeighbours(session: SessionRef) {
   };
 }
 
+/** The way to the next session of the list; off at its end. */
+function Neighbour({
+  to,
+  word,
+  children,
+}: {
+  to: SessionListItem | undefined;
+  word: "Newer" | "Older";
+  children: ReactNode;
+}) {
+  if (!to)
+    return (
+      <Button
+        kind="secondary"
+        size="sm"
+        disabled
+        title={`No ${word.toLowerCase()} session in the list`}
+      >
+        {children}
+      </Button>
+    );
+  return (
+    <LinkButton
+      kind="secondary"
+      size="sm"
+      title={`${word}: ${sessionTitle(to)}`}
+      place={{ route: "session", session: { vendor: to.vendor, sessionId: to.sessionId } }}
+    >
+      {children}
+    </LinkButton>
+  );
+}
+
 function Stat({
   label,
   value,
@@ -133,9 +168,6 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
   const nameOf = useNodeNames();
   const stored = useUi((s) => s.event);
   const selectEvent = useUi((s) => s.selectEvent);
-  const showScreen = useUi((s) => s.showScreen);
-  const showSession = useUi((s) => s.showSession);
-  const showLive = useUi((s) => s.showLive);
   const { item, newer, older } = useNeighbours(session);
 
   const marks = marksQuery.data;
@@ -236,35 +268,23 @@ function Page({ session, detail }: { session: SessionRef; detail: SessionDetail 
 
   const back = (
     <div className="ss-topline">
-      <button type="button" className="ss-back" onClick={() => showScreen("sessions")}>
+      <PlaceLink className="ss-back" place={{ route: "sessions" }}>
         <Icon name="back" size={14} /> Sessions
-      </button>
+      </PlaceLink>
       <span className="ss-neigh">
-        <Button
-          kind="secondary"
-          size="sm"
-          disabled={!newer}
-          title={newer ? `Newer: ${sessionTitle(newer)}` : "No newer session in the list"}
-          onClick={() => newer && showSession({ vendor: newer.vendor, sessionId: newer.sessionId })}
-        >
+        <Neighbour to={newer} word="Newer">
           ‹ Newer
-        </Button>
-        <Button
-          kind="secondary"
-          size="sm"
-          disabled={!older}
-          title={older ? `Older: ${sessionTitle(older)}` : "No older session in the list"}
-          onClick={() => older && showSession({ vendor: older.vendor, sessionId: older.sessionId })}
-        >
+        </Neighbour>
+        <Neighbour to={older} word="Older">
           Older ›
-        </Button>
-        <Button
+        </Neighbour>
+        <LinkButton
           size="sm"
           title="Play the session from its start on the graph of the harness"
-          onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+          place={{ route: "live", live: { vendor: s.vendor, sessionId: s.sessionId } }}
         >
           Replay
-        </Button>
+        </LinkButton>
       </span>
     </div>
   );

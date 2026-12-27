@@ -3,34 +3,25 @@ import { useRpc } from "../api.ts";
 import { useHelp } from "../help.ts";
 import { NAV_ROUTES, navPlace, useUi } from "../store.ts";
 import { isTyping } from "./AgentRail.tsx";
-import { useDelete } from "./deleteState.ts";
-import { useFix } from "./fixState.ts";
-import { useNew } from "./newState.ts";
-import { useNaming } from "./SessionName.tsx";
+import { dialogOpen } from "./dialogs.ts";
 
 /**
  * Keys of the whole app:
  * - Ctrl+K (⌘K): the command palette; `/` too while single-key shortcuts are on.
- * - Alt+1…9: Context, Graph, History, Vendors, Usage map, Scenarios, Rules, Live, Trends (digits alone are taken in VS Code);
+ * - Alt+1…9: the screens in the order of the menu (digits alone are taken in VS Code);
  *   Context keeps its agent, Live its session.
  * - `?`: the list of keys, while single-key shortcuts are on.
  * - Alt+←: back. In the browser, with an empty in-app history, history.ts handles it.
  * - Esc: closes the fix queue drawer and the agent rail drawer.
- * Screens add their own keys (←/→ on a session, J/K/O/C/F/D in the fix queue).
+ * Behind a dialog none of them works. Screens add their own keys (←/→ on a session, J/K/O/C/F/D in
+ * the fix queue).
  */
 export function useShellKeys(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const ui = useUi.getState();
-      if (
-        ui.palette.open ||
-        useFix.getState().row ||
-        useNew.getState().start ||
-        useDelete.getState().start ||
-        useNaming.getState().session
-      )
-        return;
-      if (useHelp.getState().open) return;
+      // Prevented: the key was for a dialog or a menu, which it may have closed by now.
+      if (e.defaultPrevented || dialogOpen()) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         ui.openPalette();
         e.preventDefault();

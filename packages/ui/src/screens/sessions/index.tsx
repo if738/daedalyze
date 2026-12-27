@@ -20,19 +20,20 @@ import {
   vendorLabel,
 } from "../../labels.ts";
 import { LabelError, labelKey, useLabel, useNaming } from "../../shell/SessionName.tsx";
-import { useUi } from "../../store.ts";
 import {
   Button,
   EmptyState,
   ErrorView,
   Icon,
   KindIcon,
+  LinkButton,
   Loading,
   OriginTag,
   PageHeader,
   Panel,
   Segmented,
 } from "../../ui/index.ts";
+import { PlaceLink } from "../../ui/PlaceLink.tsx";
 import { ContextSpark } from "./ContextSpark.tsx";
 import {
   badgesOf,
@@ -95,7 +96,7 @@ function Row({
   /** The top of the context scale every row shares. */
   top: number;
   skillKind: string | undefined;
-  onKey: (e: KeyboardEvent<HTMLButtonElement>, index: number) => void;
+  onKey: (e: KeyboardEvent<HTMLElement>, index: number) => void;
 }) {
   const stats = s.summary;
   const outcome = outcomeOf(stats);
@@ -120,18 +121,16 @@ function Row({
   const points = stats?.sparkline ?? [];
   return (
     <Panel
-      as="button"
+      as={PlaceLink}
       className="sx-row"
       data-row={index}
       data-outcome={outcome}
       aria-label={label}
       aria-keyshortcuts="F2 P"
       title={`${sessionName(s)}\n${vendorLabel(s.vendor)} session ${s.sessionId}${s.vendorVersion ? ` · v${s.vendorVersion}` : ""}${s.cwd ? ` · ${s.cwd}` : ""}`}
-      onClick={() => {
-        useSessionsList.getState().set({ opened: sessionKey(s) });
-        useUi.getState().showSession({ vendor: s.vendor, sessionId: s.sessionId });
-      }}
-      onKeyDown={(e: KeyboardEvent<HTMLButtonElement>) => onKey(e, index)}
+      place={{ route: "session", session: { vendor: s.vendor, sessionId: s.sessionId } }}
+      onGo={() => useSessionsList.getState().set({ opened: sessionKey(s) })}
+      onKeyDown={(e: KeyboardEvent<HTMLElement>) => onKey(e, index)}
     >
       <span className="sx-stripe" aria-hidden="true" />
       <span className="sx-cell">
@@ -333,7 +332,7 @@ export function SessionsScreen() {
     focusRow(index);
   });
   const label = useLabel();
-  const onRowKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+  const onRowKey = (event: KeyboardEvent<HTMLElement>, index: number) => {
     const s = shown[index];
     const act = labelKey(event);
     if (s && act) {
@@ -430,9 +429,9 @@ export function SessionsScreen() {
         actions={
           <>
             <ImportAction />
-            <Button kind="secondary" onClick={() => useUi.getState().showScreen("firstrun")}>
+            <LinkButton kind="secondary" place={{ route: "firstrun" }}>
               How it works
-            </Button>
+            </LinkButton>
           </>
         }
       />
