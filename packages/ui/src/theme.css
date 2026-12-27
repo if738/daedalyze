@@ -169,9 +169,6 @@
   --dz-event-model: var(--dz-chart-1);
   /* Plain data in a chart: the line of the main agent, of a trend. Never the accent, which says "here". */
   --dz-series: var(--dz-chart-1);
-  /* How much, on the Usage map: one hue from dim to strong, so that it is not read as a kind or a level. */
-  --dz-heat-lo: light-dark(#b4c9de, #3f566b);
-  --dz-heat-hi: light-dark(#0b4f94, #b9dcff);
   --dz-kind-instruction: var(--dz-chart-1);
   --dz-kind-rule: var(--dz-chart-1);
   --dz-kind-document: var(--dz-chart-6);

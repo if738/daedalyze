@@ -3,7 +3,7 @@
  * node buttons over an SVG of wires; a lit node traces its wires in red and
  * dims the rest. The filter row, legend and table are in ui/lists.css.
  * Colours from the --dz-* tokens, except the heat scale of the wires
- * (--dz-heat-lo to --dz-heat-hi): one hue, brighter is more.
+ * (blue, green, yellow, red), which is data and the same in every theme.
  */
 .dz-wires {
   overflow-x: auto;
@@ -128,7 +128,7 @@
 }
 .dz-wn-agent::before {
   width: 4px;
-  background: var(--k);
+  background: var(--dz-accent);
 }
 .dz-wn-agent b {
   max-width: 100%;

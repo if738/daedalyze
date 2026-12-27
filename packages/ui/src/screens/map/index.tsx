@@ -6,7 +6,7 @@
  *
  * Left wires: an agent carries a component into its context at start, or
  * used it. Right wires: the sessions that used it. Wires and rows are
- * coloured on a heat scale of one hue, dim (least) to strong
+ * coloured on a heat scale, blue (least) over green and yellow to red
  * (most), by the tokens they put into contexts over the imported sessions
  * (estimate) or by uses: where the harness eats tokens, and what the
  * sessions called. A dashed wire is dead weight: carried, never used.
@@ -57,6 +57,7 @@ import {
   buildModel,
   curve,
   filterModel,
+  HEAT,
   heatColor,
   heatOf,
   heatWidth,
@@ -153,8 +154,8 @@ export function MapScreen() {
         <h1 tabIndex={-1}>Usage map</h1>
         <div className="dz-meta max-w-[110ch]">
           Who carries what at session start and what the sessions used, folded into groups: open a
-          group to see its parts. The thicker and stronger a line, the more the harness spends
-          there.
+          group to see its parts. The colour shows where the harness spends: blue least, then green
+          and yellow, red most.
         </div>
       </div>
       <div className="dz-mswitches">
@@ -947,7 +948,7 @@ function Legend({ metric }: { metric: Metric }) {
       <span>
         <span
           className="dz-mheat"
-          style={{ background: `linear-gradient(90deg, ${heatColor(0)}, ${heatColor(1)})` }}
+          style={{ background: `linear-gradient(90deg, ${HEAT.join(", ")})` }}
           aria-hidden="true"
         />
         {metric === "tokens" ? (
@@ -960,7 +961,7 @@ function Legend({ metric }: { metric: Metric }) {
             uses in the imported sessions <OriginTag origin="logs" />
           </>
         )}{" "}
-        · stronger is more
+        · blue least, red most
       </span>
       <span>
         <svg width="26" height="8" aria-hidden="true">

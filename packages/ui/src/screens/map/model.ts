@@ -4,8 +4,8 @@
  * folders, as on the Structure graph): a closed group is one row that carries
  * the wires of everything inside it. Each wire and row has a value, the
  * tokens it puts into contexts over the imported sessions (estimate) or its
- * uses, and a colour on a heat scale of one hue, from dim (least) to strong
- * (most). Built from `usage/map` and `structure/get`. Pure; no DOM.
+ * uses, and a colour on a heat scale from blue (least) over green and yellow
+ * to red (most). Built from `usage/map` and `structure/get`. Pure; no DOM.
  */
 import type {
   ComponentUsage,
@@ -510,16 +510,25 @@ export const wireValue = (w: { cost: number; uses: number }, metric: Metric) =>
 
 // ---------- heat ----------
 
+/** The heat scale: blue, green, yellow, red. */
+export const HEAT = ["#3b82f6", "#22c55e", "#eab308", "#ef4444"] as const;
+const RGB = HEAT.map((h) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16)));
+
 /** Where `value` sits between nothing and `max`, on a log scale: 0..1. */
 export function heatOf(value: number, max: number): number {
   if (value <= 0 || max <= 0) return 0;
   return Math.min(Math.log1p(value) / Math.log1p(max), 1);
 }
 
-/** The colour of a heat in 0..1: one hue from dim to strong, set by the theme. */
+/** The colour of a heat in 0..1. */
 export function heatColor(t: number): string {
-  const share = Math.round(Math.min(Math.max(t, 0), 1) * 100);
-  return `color-mix(in oklab, var(--dz-heat-hi) ${share}%, var(--dz-heat-lo))`;
+  const x = Math.min(Math.max(t, 0), 1) * (RGB.length - 1);
+  const i = Math.min(Math.floor(x), RGB.length - 2);
+  const f = x - i;
+  const a = RGB[i] as number[];
+  const b = RGB[i + 1] as number[];
+  const c = a.map((v, k) => Math.round(v + ((b[k] as number) - v) * f));
+  return `rgb(${c.join(" ")})`;
 }
 
 // ---------- layout ----------
