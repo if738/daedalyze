@@ -40,7 +40,7 @@ copy of the repository. Token counts
 are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
 Anthropic count-tokens endpoint.
 
-Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and Fix, New component, Hand work to and Copy to in the web UI change the harness: they show
+Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and Fix, New component, Hand work to, Copy to and Delete in the web UI change the harness: they show
 the change and write it once you confirm. Apart from these runs, Daedalyze never runs the hooks of the repository it analyses, and it
 never runs its MCP servers. The exception is `dz launch`: it starts the vendor CLI on your machine, as you would, and asks
 before the first start in a repository. Imported sessions stay in your user cache directory, run results in

@@ -491,7 +491,7 @@ function Alone({ vendors }: { vendors: string[] }) {
     <Page>
       <header className="dz-hero">
         <div className="min-w-0">
-          <div className="dz-eyebrow">vendors · side by side</div>
+          <div className="dz-eyebrow">Vendors side by side</div>
           <h1 tabIndex={-1}>{only ? `Only ${vendorLabel(only)} here` : "No vendor found"}</h1>
         </div>
       </header>

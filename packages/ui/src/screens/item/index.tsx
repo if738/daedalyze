@@ -20,6 +20,7 @@ import {
   vendorLabel,
 } from "../../labels.ts";
 import { useAgents, useNodeNames } from "../../shell/data.ts";
+import { keepReason, useDelete } from "../../shell/deleteState.ts";
 import { QueueItem } from "../../shell/FixQueue.tsx";
 import { buildQueue } from "../../shell/queueModel.ts";
 import { useUi } from "../../store.ts";
@@ -177,6 +178,8 @@ function ItemPage({ data }: { data: ComponentResult }) {
   const line = node.source.range?.[0];
   const location = { file: node.source.file, line };
   const open = opener(location);
+  const creates = useRpc("initialize").data?.creates;
+  const kept = creates && keepReason({ id: node.id, file: node.source.file }, creates);
   const rows = useMemo(() => buildQueue(data.findings, nameOf), [data.findings, nameOf]);
   const logsRead = useLogsRead(node.vendor);
   const st = status(data, logsRead);
@@ -256,6 +259,22 @@ function ItemPage({ data }: { data: ComponentResult }) {
               ) : (
                 <SourceLink location={location} />
               )}
+              {creates && !kept && (
+                <Button
+                  kind="secondary"
+                  size="sm"
+                  className="ld-idelete dz-danger"
+                  title="Shows what goes with it first"
+                  onClick={() =>
+                    useDelete
+                      .getState()
+                      .open({ id: node.id, kind: node.kind, name, vendor: node.vendor })
+                  }
+                >
+                  <Icon name="bin" size={14} /> Delete…
+                </Button>
+              )}
+              {kept && <p className="ld-note">{kept}</p>}
               {description && <p className="ld-idesc">{description}</p>}
               <div className="ld-pills">
                 <span className="dz-chip">

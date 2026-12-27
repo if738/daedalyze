@@ -3,6 +3,7 @@ import { useRpc } from "../api.ts";
 import { useHelp } from "../help.ts";
 import { NAV_ROUTES, navPlace, useUi } from "../store.ts";
 import { isTyping } from "./AgentRail.tsx";
+import { useDelete } from "./deleteState.ts";
 import { useFix } from "./fixState.ts";
 import { useNew } from "./newState.ts";
 import { useNaming } from "./SessionName.tsx";
@@ -25,6 +26,7 @@ export function useShellKeys(): void {
         ui.palette.open ||
         useFix.getState().row ||
         useNew.getState().start ||
+        useDelete.getState().start ||
         useNaming.getState().session
       )
         return;

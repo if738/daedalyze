@@ -12,6 +12,7 @@ import { useTransport } from "../api.ts";
 import { Button } from "../components.tsx";
 import { formatNumber } from "../format.ts";
 import { agentLabel, kindLabel, vendorLabel } from "../labels.ts";
+import { useUi } from "../store.ts";
 import { KeyHint, LevelTag } from "../ui/primitives.tsx";
 import { rescueFocus } from "./focus.ts";
 
@@ -138,10 +139,25 @@ export function useChange({
   };
 }
 
+/** The page of a component that is no more leads back to where it was opened from. */
+export function leaveGone(shown: EditPreview | undefined): void {
+  const ui = useUi.getState();
+  if (ui.route !== "item" || !shown?.components.removed.some((c) => c.id === ui.nodeId)) return;
+  if (ui.history.length > 0) ui.back();
+  else ui.showScreen("context");
+}
+
 type ChangeState = ReturnType<typeof useChange>;
 
 /** What the change does, or why it cannot be written. */
-export function ChangeView({ change }: { change: ChangeState }) {
+export function ChangeView({
+  change,
+  deletes = false,
+}: {
+  change: ChangeState;
+  /** What follows comes before the files: their whole text would hide it. */
+  deletes?: boolean;
+}) {
   const { ready, preview, shown, refused, changed, write } = change;
   const stale = write.error && "code" in write.error && write.error.code === ErrorCodes.Stale;
   return (
@@ -157,12 +173,15 @@ export function ChangeView({ change }: { change: ChangeState }) {
           </Problem>
         )}
         {refused && (
-          <Problem>This cannot be written: {refused.map((r) => r.reason).join("; ")}</Problem>
+          <Problem>
+            This cannot be {deletes ? "deleted" : "written"}:{" "}
+            {refused.map((r) => r.reason).join("; ")}
+          </Problem>
         )}
         {shown?.files.length === 0 && <p className="dz-fixnote">Nothing would change.</p>}
       </div>
       {shown && <Runs preview={shown} insists={change.insists} onInsist={change.insist} />}
-      {shown && shown.files.length > 0 && <Change preview={shown} />}
+      {shown && shown.files.length > 0 && <Change preview={shown} deletes={deletes} />}
     </>
   );
 }
@@ -174,34 +193,83 @@ export const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent) => {
   submit();
 };
 
+/** Where the user is in a dialog that first asks and then shows. */
+export function WriteSteps({ checking }: { checking: boolean }) {
+  return (
+    <ol className="dz-steps" aria-label="Steps">
+      {["Fill in", "Check the files"].map((text, i) => (
+        <li key={text} aria-current={checking === (i === 1) ? "step" : undefined}>
+          <i aria-hidden="true">{i + 1}</i>
+          {text}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function WriteFoot({
   change,
   dirty,
   close,
+  show,
+  deletes = false,
 }: {
   change: ChangeState;
   /** Something was typed that the preview does not show yet. */
   dirty: boolean;
   close: () => void;
+  /** The button that submits the form with this id and so asks for the preview, before Write. */
+  show?: { form: string; text: string; disabled: boolean };
+  /** The button says so, in red. */
+  deletes?: boolean;
 }) {
   const { shown, write, writable } = change;
+  const asks = useRef<HTMLButtonElement>(null);
+  // The button is off once the preview is there: the focus goes on to what is to be read, never to Write.
+  useEffect(() => {
+    if (!writable || document.activeElement !== asks.current) return;
+    asks.current
+      ?.closest(".dz-fixin")
+      ?.querySelector<HTMLElement>(".dz-fixscroll")
+      ?.focus({ preventScroll: true });
+  }, [writable]);
   return (
     <footer className="dz-fixfoot">
       <KeyHint
         keys={[
-          [["Ctrl", "Enter"], dirty ? "show the change" : "write"],
+          [["Ctrl", "Enter"], dirty ? "show the change" : deletes ? "delete" : "write"],
           [["Esc"], "close"],
         ]}
       />
       <Button kind="secondary" onClick={close}>
         Cancel
       </Button>
+      {show && (
+        <button
+          ref={asks}
+          type="submit"
+          form={show.form}
+          className={`dz-btn dz-motion ${dirty ? "dz-primary" : "dz-secondary"}`}
+          data-kind={dirty ? "primary" : "secondary"}
+          disabled={show.disabled}
+        >
+          {show.text}
+        </button>
+      )}
       <Button
+        kind={show && dirty ? "secondary" : "primary"}
         onClick={() => shown && write.mutate(shown.id)}
         disabled={!writable || dirty}
         aria-keyshortcuts="Control+Enter"
+        className={deletes ? "dz-danger" : ""}
       >
-        {write.isPending ? "Writing…" : "Write"}
+        {deletes
+          ? write.isPending
+            ? "Deleting…"
+            : "Delete"
+          : write.isPending
+            ? "Writing…"
+            : "Write"}
       </Button>
     </footer>
   );
@@ -297,19 +365,29 @@ const GIT_WARNING: Partial<Record<NonNullable<EditFile["git"]>, string>> = {
   none: "has no git commit to be restored from",
 };
 
-/** What the change does: git warnings, the files, then what follows for the harness. */
-function Change({ preview }: { preview: EditPreview }) {
+/** What the change does: the files, what follows for the harness, and what git cannot undo. */
+function Change({ preview, deletes }: { preview: EditPreview; deletes: boolean }) {
   const { added, removed } = preview.components;
   const warnings = preview.files.flatMap((f) => {
     const text = f.git && GIT_WARNING[f.git];
     return text ? [`${visible(f.target ?? f.file)} ${text}`] : [];
   });
+  const undo = warnings.map((text) => (
+    <li key={text}>
+      <LevelTag level="warn" /> {text}
+    </li>
+  ));
+  const files = preview.files.map((f) => <Diff key={f.file} file={f} />);
   return (
     <>
-      {preview.files.map((f) => (
-        <Diff key={f.file} file={f} />
-      ))}
+      {!deletes && files}
       <ul className="dz-fixfacts" aria-label="What follows">
+        {deletes && undo}
+        {deletes && preview.files.every((f) => f.git === "committed") && (
+          <li>
+            <LevelTag level="ok" /> All of it is committed, so git can bring it back.
+          </li>
+        )}
         {removed.map((c) => (
           <li key={`-${c.id}`}>
             Component gone: {c.kind} {visible(c.name)} ({vendorLabel(vendorOf(c.id))})
@@ -333,20 +411,22 @@ function Change({ preview }: { preview: EditPreview }) {
         {preview.budget.contexts.map((c) => (
           <li key={`${c.vendor}/${c.agent ?? ""}`}>
             Session start, {vendorLabel(c.vendor)}, {agentLabel(c.agent)}:{" "}
-            <span className="dz-num">
-              {c.base === null ? "new" : formatNumber(c.base)} →{" "}
-              {c.head === null ? "gone" : formatNumber(c.head)}
-            </span>{" "}
+            {c.head === null ? (
+              <>
+                gone, was <span className="dz-num">{formatNumber(c.base ?? 0)}</span>
+              </>
+            ) : (
+              <span className="dz-num">
+                {c.base === null ? "new" : formatNumber(c.base)} → {formatNumber(c.head)}
+              </span>
+            )}{" "}
             tokens
           </li>
         ))}
         {preview.budget.contexts.length === 0 && <li>Tokens at session start stay the same.</li>}
-        {warnings.map((text) => (
-          <li key={text}>
-            <LevelTag level="warn" /> {text}
-          </li>
-        ))}
+        {!deletes && undo}
       </ul>
+      {deletes && files}
     </>
   );
 }

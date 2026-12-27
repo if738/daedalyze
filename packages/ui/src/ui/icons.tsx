@@ -67,6 +67,7 @@ const PATHS: Record<string, string[]> = {
   mute: ["M4 10v4h4l5 4V6L8 10H4z", "M16 9.5l5 5M21 9.5l-5 5"],
   plus: ["M12 5v14M5 12h14"],
   minus: ["M5 12h14"],
+  bin: ["M4 7h16M10 7V4h4v3", "M6 7l1 13h10l1-13", "M10 11v5M14 11v5"],
   fit: ["M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"],
 };
 

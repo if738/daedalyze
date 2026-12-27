@@ -143,7 +143,7 @@ at session start, and writes once you confirm, as [`dz edit`](#editing) does.
 - Without `--text` the file gets a start with `TODO` lines to fill in.
 - An instruction is named by its path: `CLAUDE.md`, `AGENTS.md`, `.claude/rules/api.md`. This works in a repository without
   a harness too; there the other kinds need `--vendor`. `--local` is for `CLAUDE.local.md`.
-- In the web UI and the IDEs the same is a form: **+** in the top bar, or "New component" in the palette (`Ctrl+K`).
+- In the web UI and the IDEs the same is a form: **New** in the top bar, or "New component" in the palette (`Ctrl+K`).
 
 ### Hooks and MCP servers
 
@@ -240,6 +240,8 @@ change was shown or written, not whether findings remain; `--fail-on` has no eff
 A component is named by its id, its name, `kind:name` or a part of a rule's text; `--vendor` picks one
 when several vendors have it. `--set` takes one item of a list at a time:
 `--set tools=Read --set "tools=Bash(git log *)"`.
+
+In the web UI and the IDEs, **Delete…** in the details of a component on Structure, or on its page, does what `--remove` does.
 
 A patch file holds operations, which are written together or not at all:
 
@@ -556,9 +558,9 @@ Reload reads the files at any time.
   plugins and file references. Orange links were used in the sessions, blue ones are set by the
   config, dashed grey ones are only possible. A node stays where you drag it, or move it with the
   arrow buttons in its details; **Save layout** keeps the places in `.daedalyze/layout.json` for
-  everyone who works in the repository. Drag **Add agent**, **Add skill**, **Add hook** or **Add MCP
-  server** onto a vendor to create it there, and the arrow of a skill or agent to another agent to
-  hand work on. Each shows the change of the files first.
+  everyone who works in the repository. Drag a tile of the shelf **Add** (agent, skill, command,
+  instruction, hook, MCP server) onto a vendor to create it there, or click it; drag the arrow of a
+  skill or agent to another agent to hand work on. Each shows the change of the files first.
 - **Usage map**: agents, components in the same groups, sessions. Wires and rows are coloured from
   blue to red by the tokens they put into contexts, or by uses. Dashed wires are dead weight.
 - **Sessions**: the imported sessions, and a page for each one.

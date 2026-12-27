@@ -143,6 +143,7 @@
   border: 1px solid var(--dz-border);
   border-radius: var(--dz-radius-lg);
   background: var(--dz-card);
+  box-shadow: var(--dz-shadow-box);
 }
 .ld-hl {
   display: grid;
@@ -855,6 +856,9 @@
 .ld-iopen.dz-btn {
   flex: 0 1 auto;
   max-width: 100%;
+}
+.ld-idelete.dz-btn {
+  margin-left: 8px;
 }
 .ld-iopen-path {
   min-width: 0;

@@ -18,7 +18,11 @@ all caps. The old description is in the git history (`docs/design/redline.md`). 
    uses the interface font.
 4. **Component cards on Context.** The only layout difference from the other themes: a stripe in the
    kind's color on the left, a large name and the token count.
-5. **Depth by a step of graphite.** No glow, textures or gradients.
+5. **Depth by a step of graphite and a soft shadow, light only where it says something.** A panel
+   has `--dz-shadow-box`; a tile or card under the pointer `--dz-shadow-lift`. Light is for the line
+   under the current screen (`--dz-glow-mark`), the main button (`--dz-glow-button`), what is live,
+   the place a drop would go to, and the nodes of the graph (`--dz-node-glow`). Never for text, rows
+   of a list or several things side by side. No textures and no cut corners.
 
 ## Palette
 

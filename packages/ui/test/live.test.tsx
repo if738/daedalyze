@@ -1209,7 +1209,7 @@ describe("Live screen", () => {
     const list = await screen.findByRole("region", { name: "Replay a session" });
     fireEvent.click(within(list).getAllByRole("button")[0] as HTMLElement);
     expect(useUi.getState().live).toEqual(ref);
-    await screen.findByText("sessions · replay");
+    await screen.findByText("Sessions · replay");
     expect(asked[0]).toMatchObject({ ...ref, past: true });
 
     const bar = await screen.findByRole("region", { name: "Playback" });

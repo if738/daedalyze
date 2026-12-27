@@ -3,7 +3,7 @@
  * their kind, a force layout, zoom with the wheel, pan by dragging the
  * background, drag a node to move it: it stays there, and the rest of the
  * layout works around it. The arrow at the rim of a node that can hand work
- * on is dragged to an agent. The colour and the stroke of a link
+ * on is dragged to an agent, and a node dropped on the bin is to be deleted. The colour and the stroke of a link
  * tell how certain it is: used in the sessions, set by the config, or only
  * possible. Hover lights a node with its links and dims the rest; over a
  * link a tip says what it is. A click selects; a double click opens a group
@@ -14,12 +14,14 @@
  */
 import { useEffect, useRef } from "react";
 import { plural } from "../../format.ts";
+import { Icon } from "../../ui/icons.tsx";
 import {
   along,
   aspectOf,
   type Colors,
   calm,
   clip,
+  glow,
   icon,
   label,
   MAX_ZOOM,
@@ -57,6 +59,14 @@ export interface Halo {
   members: GKey[];
 }
 
+/** Something new is dragged from the shelf: whose parts of the graph can take it, and where it is. */
+export interface Landing {
+  over: boolean;
+  /** The vendor under it. */
+  vendor?: string;
+  vendors: readonly string[];
+}
+
 interface Props {
   nodes: DrawNode[];
   links: ShownLink[];
@@ -78,8 +88,12 @@ interface Props {
   linksFrom: (key: GKey) => boolean;
   refuses: (from: GKey, to: GKey) => string | undefined;
   onConnect: (from: GKey, to: GKey) => void;
+  /** Whether a node can be dropped on the bin, which shows while such a node is dragged. */
+  deletes: (key: GKey) => boolean;
+  onDelete: (key: GKey) => void;
   /** Changes when the view should fit everything again. */
   fit: number;
+  landing?: Landing | undefined;
   /**
    * What the nodes are made from. When it is another one, the data were refreshed and
    * the user did nothing: the view stays where they moved it.
@@ -94,6 +108,7 @@ export function GraphCanvas(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tip = useRef<HTMLDivElement>(null);
+  const bin = useRef<HTMLDivElement>(null);
   // Everything the loop reads lives in refs: renders only hand over new props.
   const state = useRef({
     sim: new Simulation(),
@@ -107,7 +122,7 @@ export function GraphCanvas(props: Props) {
     lit: undefined as Set<GKey> | undefined,
     dim: 0,
     drag: undefined as
-      | { kind: "node"; key: string; moved: number }
+      | { kind: "node"; key: string; moved: number; from: Point; bin?: boolean }
       | { kind: "pan"; x: number; y: number; moved: number }
       /** A new link: its loose end, the node there, and the nodes that would take it. */
       | { kind: "link"; key: GKey; x: number; y: number; to?: GKey; takes: Set<GKey> }
@@ -238,7 +253,7 @@ export function GraphCanvas(props: Props) {
 
   // Selection and halos only need a new frame.
   // biome-ignore lint/correctness/useExhaustiveDependencies: redraw on these
-  useEffect(() => wake(), [props.selected, props.halos]);
+  useEffect(() => wake(), [props.selected, props.halos, props.landing]);
 
   // Size, theme and the loop.
   // biome-ignore lint/correctness/useExhaustiveDependencies: set up once
@@ -377,6 +392,11 @@ export function GraphCanvas(props: Props) {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
+    // While something new is dragged here, the vendors that can take it.
+    const { landing } = s.props;
+    const landsOn = (key: GKey) => !!landing?.vendors.some((v) => key === `g:${v}`);
+    const under = landing?.vendor && `g:${landing.vendor}`;
+
     // Areas of the open groups, outermost first.
     const areas = areasOf(s, halos);
     for (const area of areas) {
@@ -400,6 +420,20 @@ export function GraphCanvas(props: Props) {
       ctx.strokeStyle = color;
       ctx.lineWidth = px;
       ctx.stroke();
+      if (landsOn(area.key)) {
+        const here = area.key === under;
+        if (here) {
+          ctx.globalAlpha = 0.07;
+          ctx.fillStyle = c.accent;
+          ctx.fill();
+        }
+        ctx.globalAlpha = here ? 1 : 0.5;
+        ctx.strokeStyle = here ? c.accent : c.fg2;
+        ctx.lineWidth = (here ? 2 : 1.25) * px;
+        ctx.setLineDash(here ? [] : [6 * px, 5 * px]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     // Links: the least certain first, the used ones on top.
@@ -484,6 +518,12 @@ export function GraphCanvas(props: Props) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       };
+      // A crowd stays plain, and so does what is dimmed.
+      if (nodes.length <= 150 && !small && !off) {
+        const near = n.key === focus || n.key === selected;
+        ctx.globalAlpha = 1;
+        glow(ctx, { x: p.x, y: p.y, r: n.r }, color, c.glow * (near ? 2 : n.main ? 1.5 : 1));
+      }
       ctx.globalAlpha = 1;
       ctx.fillStyle = c.bg;
       disc(n.r + 2 * px);
@@ -503,7 +543,15 @@ export function GraphCanvas(props: Props) {
         disc(n.r + 4 * px);
         ctx.stroke();
       }
-      if (n.key === selected) {
+      if (landsOn(n.key)) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = n.key === under ? c.accent : c.fg2;
+        ctx.lineWidth = (n.key === under ? 2.5 : 1.25) * px;
+        ctx.setLineDash(n.key === under ? [] : [5 * px, 4 * px]);
+        disc(n.r + 9 * px);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (n.key === selected) {
         ctx.globalAlpha = 1;
         ctx.strokeStyle = c.accent;
         ctx.lineWidth = 2.5 * px;
@@ -717,8 +765,30 @@ export function GraphCanvas(props: Props) {
     el.style.transform = `translate(${Math.max(left, 8)}px, ${top}px)`;
   };
 
+  /** Shows the bin, lit under the pointer; without a place hides it. Returns whether the pointer is there. */
+  const showBin = (at: { clientX: number; clientY: number } | undefined): boolean => {
+    const el = bin.current;
+    if (!el) return false;
+    el.hidden = !at;
+    const r = at && el.getBoundingClientRect();
+    const over =
+      !!at &&
+      !!r &&
+      at.clientX >= r.left &&
+      at.clientX <= r.right &&
+      at.clientY >= r.top &&
+      at.clientY <= r.bottom;
+    el.toggleAttribute("data-over", over);
+    return over;
+  };
+
   return (
-    <div className="dz-gcanvas" ref={wrap} aria-hidden="true">
+    <div
+      className="dz-gcanvas"
+      ref={wrap}
+      aria-hidden="true"
+      data-landing={props.landing ? (props.landing.over ? "over" : "wait") : undefined}
+    >
       <canvas
         ref={canvas}
         onPointerDown={(e) => {
@@ -737,7 +807,7 @@ export function GraphCanvas(props: Props) {
           } else if (key) {
             const n = s.sim.get(key);
             if (n) n.fixed = true;
-            s.drag = { kind: "node", key, moved: 0 };
+            s.drag = { kind: "node", key, moved: 0, from: { x: n?.x ?? at.x, y: n?.y ?? at.y } };
           } else s.drag = { kind: "pan", x: e.clientX, y: e.clientY, moved: 0 };
           wake();
         }}
@@ -750,7 +820,10 @@ export function GraphCanvas(props: Props) {
               s.drag.moved += Math.hypot(n.x - at.x, n.y - at.y) * s.view.k;
               n.x = at.x;
               n.y = at.y;
-              if (s.drag.moved > 3) s.sim.reheat(0.25);
+              if (s.drag.moved > 3) {
+                s.sim.reheat(0.25);
+                if (s.props.deletes(s.drag.key as GKey)) s.drag.bin = showBin(e);
+              }
             }
             wake();
             return;
@@ -809,7 +882,12 @@ export function GraphCanvas(props: Props) {
           s.drag = undefined;
           if (drag?.kind === "node") {
             const n = s.sim.get(drag.key);
-            if (drag.moved > 3) {
+            showBin(undefined);
+            if (drag.bin) {
+              // Back to where it was: the dialog may be closed again.
+              if (n) Object.assign(n, drag.from, { fixed: s.props.places.has(drag.key) });
+              s.props.onDelete(drag.key as GKey);
+            } else if (drag.moved > 3) {
               s.moved = true;
               s.follow = false;
               if (n) s.props.onMove(drag.key as GKey, { x: Math.round(n.x), y: Math.round(n.y) });
@@ -829,6 +907,7 @@ export function GraphCanvas(props: Props) {
           if (n) n.fixed = s.props.places.has(n.key);
           s.drag = undefined;
           showTip(undefined);
+          showBin(undefined);
           wake();
         }}
         onPointerLeave={() => {
@@ -866,6 +945,9 @@ export function GraphCanvas(props: Props) {
       <div className="dz-gtip" ref={tip} hidden>
         <span />
         <span />
+      </div>
+      <div className="dz-gbin" ref={bin} hidden>
+        <Icon name="bin" size={18} /> Drop here to delete
       </div>
     </div>
   );

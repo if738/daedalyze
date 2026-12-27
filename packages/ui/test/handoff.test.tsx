@@ -206,12 +206,14 @@ describe("handing work on, on Structure", () => {
     for (const [name, value] of [
       ["Add agent", "agent"],
       ["Add skill", "skill"],
+      ["Add command", "command"],
+      ["Add instruction", "instruction"],
       ["Add hook", "hook"],
       ["Add MCP server", "mcpServer"],
     ] as const) {
       await click(name);
-      const kind = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Kind" });
-      expect(kind.value).toBe(value);
+      const kinds = await screen.findByRole("group", { name: "What to create" });
+      expect(kinds.querySelector<HTMLInputElement>(":checked")?.value).toBe(value);
       expect(useNew.getState().start?.onMade).toBeTypeOf("function");
       act(() => useNew.getState().close());
     }
@@ -220,7 +222,7 @@ describe("handing work on, on Structure", () => {
   it("adds to the vendor of the group that is selected", async () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: /^Codex/ }));
-    await click("Add hook…");
+    await click("Add to Codex…");
     await screen.findByRole("dialog");
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Codex" }).checked).toBe(true);
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Claude Code" }).checked).toBe(

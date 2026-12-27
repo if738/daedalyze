@@ -81,7 +81,7 @@
 }
 
 .dz-gbody {
-  --dz-gheight: max(420px, calc(100vh - 290px - var(--dz-subnav-h)));
+  --dz-gheight: max(420px, calc(100vh - 306px - var(--dz-subnav-h)));
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
   gap: 12px;
@@ -105,8 +105,19 @@
   .dz-gbody[data-open] {
     grid-template-columns: minmax(0, 1fr);
   }
-  .dz-goutline {
+  /* The graph comes right below the shelf, so that a tile has somewhere to go. */
+  .dz-gbody .dz-gside {
+    display: contents;
+  }
+  .dz-gbody .dz-gcanvas {
+    order: 1;
+  }
+  .dz-gbody .dz-goutline {
+    order: 2;
     max-height: 240px;
+  }
+  .dz-gbody .dz-sdetails {
+    order: 3;
   }
 }
 
@@ -117,7 +128,25 @@
   overflow: hidden;
   border: 1px solid var(--dz-border);
   border-radius: var(--dz-radius-lg);
-  background: var(--dz-bg);
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    color-mix(in srgb, var(--dz-fg) 4%, var(--dz-bg)),
+    var(--dz-bg) 72%
+  );
+  box-shadow: var(--dz-shadow-box);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+/* A tile is dragged: the graph shows that it takes it, and more so under the pointer. */
+.dz-gcanvas[data-landing] {
+  border-color: color-mix(in srgb, var(--dz-accent) 55%, var(--dz-border));
+}
+.dz-gcanvas[data-landing="over"] {
+  border-color: var(--dz-accent);
+  box-shadow:
+    inset 0 0 28px -8px color-mix(in srgb, var(--dz-accent) 45%, transparent),
+    var(--dz-shadow-box);
 }
 .dz-gtip {
   position: absolute;
@@ -142,20 +171,132 @@
   font-weight: 600;
   color: var(--dz-fg);
 }
+/* Where a dragged component is dropped to be deleted. */
+.dz-gbin {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 1px dashed color-mix(in srgb, var(--dz-dead) 60%, transparent);
+  border-radius: var(--dz-radius-lg);
+  background: color-mix(in srgb, var(--dz-dead) 8%, var(--dz-raised));
+  box-shadow: var(--dz-shadow-lift);
+  color: var(--dz-fg);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.dz-gbin[hidden] {
+  display: none;
+}
+.dz-gbin[data-over] {
+  border-style: solid;
+  border-color: var(--dz-dead);
+  background: color-mix(in srgb, var(--dz-dead) 22%, var(--dz-raised));
+  box-shadow:
+    0 0 20px -4px color-mix(in srgb, var(--dz-dead) 55%, transparent),
+    var(--dz-shadow-lift);
+}
 .dz-gcanvas canvas {
   display: block;
   cursor: grab;
   touch-action: none;
 }
 
+/* The left column: the shelf of what can be added, then the outline. */
+.dz-gside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: var(--dz-gheight);
+  min-width: 0;
+}
+.dz-gshelf {
+  flex: none;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+  background: var(--dz-panel);
+  box-shadow: var(--dz-shadow-box);
+  font-size: 12.5px;
+}
+.dz-gshelf h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.dz-gshelf p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--dz-muted);
+}
+.dz-gtiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.dz-gtile {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius);
+  background: var(--dz-card);
+  color: var(--dz-fg);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s,
+    transform 0.12s;
+}
+.dz-gtile[data-draggable] {
+  cursor: grab;
+}
+.dz-gtile:hover {
+  border-color: color-mix(in srgb, var(--k) 70%, var(--dz-border-strong));
+  box-shadow:
+    var(--dz-shadow-lift),
+    0 0 14px -4px color-mix(in srgb, var(--k) 45%, transparent);
+  transform: translateY(-1px);
+}
+.dz-gtile[data-dragged] {
+  border-style: dashed;
+  box-shadow: none;
+  transform: none;
+  opacity: 0.55;
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dz-gtile:hover {
+    transform: none;
+  }
+}
+/* Above the table the shelf is one row. */
+.dz-stage > .dz-gshelf {
+  margin-bottom: 14px;
+}
+
 /* Outline */
 .dz-goutline {
-  height: var(--dz-gheight);
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: 6px;
   border: 1px solid var(--dz-border);
   border-radius: var(--dz-radius-lg);
   background: var(--dz-panel);
+  box-shadow: var(--dz-shadow-box);
   font-size: 13px;
   scrollbar-width: thin;
 }
@@ -247,6 +388,7 @@ span.dz-gotoggle {
   border: 1px solid var(--dz-border);
   border-radius: var(--dz-radius-lg);
   background: var(--dz-panel);
+  box-shadow: var(--dz-shadow-box);
   font-size: 13px;
   scrollbar-width: thin;
 }
@@ -377,25 +519,49 @@ span.dz-gotoggle {
   color: var(--dz-muted);
 }
 
-/* What a button dragged onto the graph would add. */
+/* A dragged tile: the node as it will stand, and what a drop would do. */
 .dz-gghost {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 60;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--dz-border-strong);
-  border-radius: var(--dz-radius);
-  background: var(--dz-raised);
-  box-shadow: var(--dz-shadow-pop);
-  font-size: 12px;
   color: var(--dz-muted);
   pointer-events: none;
 }
+.dz-gghost > i {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid var(--dz-border-strong);
+  border-radius: 50%;
+  background: var(--dz-raised);
+  box-shadow: var(--dz-shadow-pop);
+}
+.dz-gghost > b {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius);
+  background: var(--dz-raised);
+  box-shadow: var(--dz-shadow-lift);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
 .dz-gghost[data-over] {
-  border-color: var(--dz-accent);
   color: var(--dz-fg);
+}
+.dz-gghost[data-over] > i {
+  border-color: var(--k);
+  background: color-mix(in srgb, var(--k) 16%, var(--dz-bg));
+  box-shadow:
+    0 0 22px -2px color-mix(in srgb, var(--k) 60%, transparent),
+    var(--dz-shadow-pop);
 }

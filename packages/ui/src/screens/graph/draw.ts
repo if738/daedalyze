@@ -19,6 +19,8 @@ export interface Colors {
   dot: string;
   bg: string;
   font: string;
+  /** How strong the light around a node is, 0..1. */
+  glow: number;
 }
 
 export function readColors(el: HTMLElement): Colors {
@@ -49,6 +51,7 @@ export function readColors(el: HTMLElement): Colors {
     dot: v("--dz-border-strong", "#555"),
     bg: v("--dz-bg", "#fff"),
     font: style.fontFamily || "sans-serif",
+    glow: Number(style.getPropertyValue("--dz-node-glow")) || 0,
   };
 }
 
@@ -80,6 +83,25 @@ export function transparent(ctx: CanvasRenderingContext2D, color: string, alpha:
   return `${plain}${Math.round(alpha * 255)
     .toString(16)
     .padStart(2, "0")}`;
+}
+
+/** A soft light around a disc, gone at twice its radius. */
+export function glow(
+  ctx: CanvasRenderingContext2D,
+  at: Point & { r: number },
+  color: string,
+  strength: number,
+) {
+  const inner = transparent(ctx, color, Math.min(strength, 1));
+  const outer = transparent(ctx, color, 0);
+  if (!inner || !outer || strength <= 0) return;
+  const light = ctx.createRadialGradient(at.x, at.y, at.r * 0.8, at.x, at.y, at.r * 2);
+  light.addColorStop(0, inner);
+  light.addColorStop(1, outer);
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.arc(at.x, at.y, at.r * 2, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 const icons = new Map<string, Path2D[]>();

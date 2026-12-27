@@ -1,0 +1,28 @@
+import { NEW_KINDS, type NewKind } from "@daedalyze/server/protocol";
+import { kindLabel } from "../labels.ts";
+
+/** What can be made: one component, or a workflow of several agents. */
+export type MadeKind = NewKind | "workflow";
+
+export const MADE_KINDS: readonly MadeKind[] = [...NEW_KINDS, "workflow"];
+
+export const madeLabel = (kind: MadeKind): string =>
+  kind === "workflow" ? "Workflow" : kindLabel(kind);
+
+/** `skill`, `MCP server`: the name inside a sentence. */
+export const madeInText = (kind: MadeKind): string =>
+  kind === "mcpServer" ? madeLabel(kind) : madeLabel(kind).toLowerCase();
+
+/** The icon of a kind; a workflow has that of the Structure screen. */
+export const madeIcon = (kind: MadeKind): string => (kind === "workflow" ? "structure" : kind);
+
+/** What each is for, for somebody who has not made one yet. */
+export const KIND_HINT: Record<MadeKind, string> = {
+  skill: "Instructions for one kind of task. The model opens them when the task fits.",
+  agent: "A helper with a context of its own that takes over a part of the work.",
+  command: "A prompt that you start yourself, as /name.",
+  instruction: "What the agents should always know about this repository, such as CLAUDE.md.",
+  hook: "A command that runs by itself at an event, such as before a tool call.",
+  mcpServer: "A server that gives the agents more tools.",
+  workflow: "Several agents that share one task, with scenarios to test them.",
+};

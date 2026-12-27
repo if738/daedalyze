@@ -57,7 +57,13 @@ if (!browser) throw new Error("no Chrome or Edge found");
 
 execFileSync(
   process.execPath,
-  [join(here, "node_modules/vite/bin/vite.js"), "build", "--config", "vite.demo.config.ts"],
+  [
+    join(here, "node_modules/vite/bin/vite.js"),
+    "build",
+    "--bypass-lock",
+    "--config",
+    "vite.demo.config.ts",
+  ],
   {
     cwd: here,
     stdio: "inherit",

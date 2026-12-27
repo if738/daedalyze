@@ -402,7 +402,7 @@ const LEVEL_TEXT = {
 export function Level({ level }: { level: LevelName }) {
   return (
     <span className="dz-lvl dz-glyph" data-level={level}>
-      {level}
+      <span>{level}</span>
     </span>
   );
 }

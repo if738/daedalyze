@@ -1,9 +1,9 @@
-import type { NewKind } from "@daedalyze/server/protocol";
 import { create } from "zustand";
+import type { MadeKind } from "./kinds.ts";
 
 /** What the form starts with. */
 export interface NewStart {
-  kind: NewKind | "workflow";
+  kind: MadeKind;
   name: string;
   /** For whom, when the place it is opened from says so. Default: the vendors that have files here. */
   vendors?: readonly string[];

@@ -30,11 +30,14 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { agentLabel, kindLabel, nodeDisplayName, vendorLabel } from "../../labels.ts";
+import { isTyping } from "../../shell/AgentRail.tsx";
+import { keepReason, useDelete } from "../../shell/deleteState.ts";
 import { Hold } from "../../shell/HandOffDialog.tsx";
 import { type HandOffStart, useHandOff } from "../../shell/handOffState.ts";
 import { useNew } from "../../shell/newState.ts";
@@ -53,9 +56,8 @@ import {
   Term,
 } from "../../ui/index.ts";
 import { LevelTag } from "../../ui/primitives.tsx";
-import { AddButton } from "./AddButton.tsx";
 import { handsFrom, linkStart, refusal } from "./connect.ts";
-import { type DrawNode, GraphCanvas, type Halo, strandText } from "./GraphCanvas.tsx";
+import { type DrawNode, GraphCanvas, type Halo, type Landing, strandText } from "./GraphCanvas.tsx";
 import {
   ancestors,
   buildTree,
@@ -82,16 +84,10 @@ import {
   relationOf,
   relationOfType,
 } from "./links.ts";
+import { ADDED, type AddKind, addText, Shelf } from "./Shelf.tsx";
 import "./graph.css";
 
 type View = "graph" | "table";
-
-/** What can be created from here, in the order of the buttons. */
-const ADDED = ["agent", "skill", "hook", "mcpServer"] as const;
-type AddKind = (typeof ADDED)[number];
-
-const addText = (kind: AddKind): string =>
-  `Add ${kind === "mcpServer" ? "MCP server" : kindLabel(kind).toLowerCase()}`;
 
 const LAYERS = ["managed", "user", "project", "local", "plugin"] as const;
 
@@ -173,6 +169,13 @@ function leafLinks(
   });
 }
 
+/** The component of a leaf, as the dialog that deletes it takes it. */
+function deletedAs(leaf: Leaf | undefined) {
+  const id = leaf?.agent?.nodeId ?? leaf?.item?.nodeId;
+  if (!leaf || !id || leaf.agent?.ghost) return undefined;
+  return { id, kind: leaf.kind, name: leaf.name, vendor: leaf.vendor, file: leaf.file };
+}
+
 const EMPTY = new Set<GroupKey>();
 
 export function GraphScreen() {
@@ -188,6 +191,8 @@ export function GraphScreen() {
   const [made, setMade] = useState<{ id: string; at?: Place }>();
   /** Why the last link that was drawn led nowhere. */
   const [refused, setRefused] = useState<string>();
+  /** A tile of the shelf is being dragged: whether it is over the graph, and over whose part of it. */
+  const [landing, setLanding] = useState<Landing>();
   const creates = useRpc("initialize").data?.creates;
 
   const tree = useMemo(
@@ -268,8 +273,13 @@ export function GraphScreen() {
       ...(vendor ? { vendors: [vendor] } : {}),
       onMade: (id) => setMade({ id, ...(at ? { at } : {}) }),
     });
-  /** The place under a dragged button, and the vendor whose area or node is there. */
-  const ground = (at: Place) => {
+  const takes = (kind: AddKind): string[] =>
+    kind === "instruction" ? [] : (creates?.map((c) => c.vendor) ?? []);
+  /**
+   * The place under a dragged tile, and the vendor whose area or node is there. An instruction
+   * is for whoever reads its path, so a drop says nothing about its vendor.
+   */
+  const ground = (kind: AddKind, at: Place) => {
     const spot = useLayout.getState().groundAt?.(at);
     if (!spot || !tree) return undefined;
     const { under, x, y } = spot;
@@ -277,8 +287,20 @@ export function GraphScreen() {
       under && (isGroup(under) ? tree.groups.get(under)?.vendor : tree.leaves.get(under)?.vendor);
     return {
       at: { x: Math.round(x), y: Math.round(y) },
-      ...(vendor && creates?.some((c) => c.vendor === vendor) ? { vendor } : {}),
+      ...(vendor && takes(kind).includes(vendor) ? { vendor } : {}),
     };
+  };
+  const drag = (kind: AddKind, at: Place | undefined) => {
+    const spot = at && ground(kind, at);
+    const next: Landing | undefined = at && {
+      over: spot !== undefined,
+      vendors: takes(kind),
+      ...(spot?.vendor ? { vendor: spot.vendor } : {}),
+    };
+    // Most moves of the pointer change nothing in what is lit.
+    setLanding((was) =>
+      was && next && was.over === next.over && was.vendor === next.vendor ? was : next,
+    );
   };
   const connect = (from: GKey, to: GKey) => {
     if (!tree) return;
@@ -290,6 +312,39 @@ export function GraphScreen() {
     );
     if (start) useHandOff.getState().open(start);
   };
+  const leafAt = (key: GKey | undefined) =>
+    key === undefined || isGroup(key) ? undefined : tree?.leaves.get(key);
+  const canDelete = (key: GKey | undefined): boolean => {
+    const at = deletedAs(leafAt(key));
+    return !!at && !!creates && keepReason(at, creates) === undefined;
+  };
+  const remove = (key: GKey | undefined) => {
+    const at = canDelete(key) && deletedAs(leafAt(key));
+    if (!at) return;
+    useDelete.getState().open({
+      ...at,
+      onDeleted: (ids) => {
+        const keys = ids.flatMap((id) => (tree && leafOf(tree, id)) ?? []);
+        useLayout.getState().forget(keys);
+      },
+    });
+  };
+  // On the window: a click on the graph leaves the focus nowhere.
+  const onDeleteKey = useRef<() => void>(undefined);
+  onDeleteKey.current = view === "graph" && canDelete(current) ? () => remove(current) : undefined;
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.defaultPrevented)
+        return;
+      if (!onDeleteKey.current || isTyping(e.target) || document.querySelector("[role='dialog']"))
+        return;
+      e.preventDefault();
+      onDeleteKey.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const openPage = (leaf: Leaf) => {
     if (leaf.agent?.ghost) ui().showScreen("sessions");
     else if (leaf.agent) ui().showContext({ vendor: leaf.agent.vendor, agent: leaf.agent.agent });
@@ -305,34 +360,13 @@ export function GraphScreen() {
   const header = (
     <header className="dz-hero">
       <div className="min-w-0">
-        <div className="dz-eyebrow">harness · graph</div>
+        <div className="dz-eyebrow">Harness</div>
         <h1 tabIndex={-1}>Structure</h1>
         <div className="dz-meta max-w-[110ch]">
-          The whole harness, folded into groups by vendor, kind and folder. Double-click a group to
-          open it, a component to go to its page. Drag a button onto the graph to add something
-          there, and the arrow of a node to an agent to hand work on.
+          What your agents load, what they may use, and who hands work to whom.
         </div>
       </div>
       <div className="dz-gswitches">
-        {ADDED.map((kind) => (
-          <AddButton
-            key={kind}
-            kind={kind}
-            text={addText(kind)}
-            draggable={view === "graph"}
-            over={(at) => {
-              const spot = ground(at);
-              return (
-                spot && `${addText(kind)}${spot.vendor ? ` for ${vendorLabel(spot.vendor)}` : ""}`
-              );
-            }}
-            onAdd={() => add(kind)}
-            onDrop={(at) => {
-              const spot = ground(at);
-              if (spot) add(kind, spot.vendor, spot.at);
-            }}
-          />
-        ))}
         <Segmented<View>
           label="View"
           value={view}
@@ -344,6 +378,21 @@ export function GraphScreen() {
         />
       </div>
     </header>
+  );
+  const shelf = (
+    <Shelf
+      draggable={view === "graph"}
+      over={(kind, at) => {
+        const spot = ground(kind, at);
+        return spot && `${addText(kind)}${spot.vendor ? ` for ${vendorLabel(spot.vendor)}` : ""}`;
+      }}
+      onDrag={drag}
+      onAdd={(kind) => add(kind)}
+      onDrop={(kind, at) => {
+        const spot = ground(kind, at);
+        if (spot) add(kind, spot.vendor, spot.at);
+      }}
+    />
   );
 
   if (query.error) {
@@ -368,8 +417,23 @@ export function GraphScreen() {
         {header}
         <EmptyState
           icon="structure"
-          title="Nothing found in the config"
-          hint="No agent and no component was found. Add CLAUDE.md or AGENTS.md, then reload."
+          title="Nothing here yet"
+          hint="Start with one file that tells the agents about this repository, or with a ready team of agents. You see every file before it is written."
+          actions={
+            <>
+              <Button
+                onClick={() => useNew.getState().open({ kind: "instruction", name: "CLAUDE.md" })}
+              >
+                Create CLAUDE.md
+              </Button>
+              <Button kind="secondary" onClick={() => useNew.getState().open({ kind: "workflow" })}>
+                Start from a workflow
+              </Button>
+              <Button kind="secondary" onClick={() => useNew.getState().open()}>
+                Something else…
+              </Button>
+            </>
+          }
         />
       </Page>
     );
@@ -470,13 +534,16 @@ export function GraphScreen() {
       ) : view === "graph" ? (
         // biome-ignore lint/a11y/noStaticElementInteractions: Escape lets go of the selection made in its parts
         <div className="dz-gbody" data-open={current ? "" : undefined} onKeyDown={onKeyDown}>
-          <Outline
-            tree={tree}
-            open={open}
-            selected={current}
-            onToggle={(key) => setOpen(key, !open.has(key))}
-            onSelect={(key) => setSelected((s) => (s === key ? undefined : key))}
-          />
+          <div className="dz-gside">
+            {shelf}
+            <Outline
+              tree={tree}
+              open={open}
+              selected={current}
+              onToggle={(key) => setOpen(key, !open.has(key))}
+              onSelect={(key) => setSelected((s) => (s === key ? undefined : key))}
+            />
+          </div>
           <GraphCanvas
             nodes={draw}
             links={links}
@@ -500,7 +567,10 @@ export function GraphScreen() {
             linksFrom={(key) => !isGroup(key) && handsFrom(tree.leaves.get(key)) !== undefined}
             refuses={(from, to) => refusal(tree, from, to)}
             onConnect={connect}
+            deletes={canDelete}
+            onDelete={remove}
             fit={fit}
+            landing={landing}
             source={query.data}
           />
           {current && (
@@ -518,12 +588,16 @@ export function GraphScreen() {
               onReveal={reveal}
               onAdd={add}
               onPage={openPage}
+              onDelete={() => remove(current)}
               onClose={() => setSelected(undefined)}
             />
           )}
         </div>
       ) : (
-        <GraphTable tree={tree} hidden={hidden} onPage={openPage} />
+        <>
+          {shelf}
+          <GraphTable tree={tree} hidden={hidden} onPage={openPage} />
+        </>
       )}
       <Legend
         kinds={present.kinds}
@@ -715,6 +789,7 @@ function Details({
   onReveal,
   onAdd,
   onPage,
+  onDelete,
   onClose,
 }: {
   tree: Tree;
@@ -729,6 +804,7 @@ function Details({
   onReveal: (key: GKey) => void;
   onAdd: (kind: AddKind, vendor: string) => void;
   onPage: (leaf: Leaf) => void;
+  onDelete: () => void;
   onClose: () => void;
 }) {
   const creates = useRpc("initialize").data?.creates;
@@ -776,7 +852,17 @@ function Details({
           <Button size="sm" onClick={() => onOpen(nodeKey, !isOpen)}>
             {isOpen ? "Close group" : "Open group"}
           </Button>
-          {(g.level === "vendor" ? ADDED : ADDED.filter((k) => k === g.kind))
+          {g.level === "vendor" && creates?.some((c) => c.vendor === g.vendor) && (
+            <Button
+              kind="secondary"
+              size="sm"
+              title={`Create a component for ${vendorLabel(g.vendor)}`}
+              onClick={() => onAdd("skill", g.vendor)}
+            >
+              Add to {vendorLabel(g.vendor)}…
+            </Button>
+          )}
+          {ADDED.filter((k) => g.level !== "vendor" && k === g.kind)
             .filter(() => creates?.some((c) => c.vendor === g.vendor))
             .map((kind) => (
               <Button
@@ -856,6 +942,8 @@ function Details({
   const { agent, item } = leaf;
   const own = leafLinks(tree, nodeKey, hidden);
   const from = handsFrom(leaf);
+  const gone = deletedAs(leaf);
+  const kept = gone && creates && keepReason(gone, creates);
   const sections = (["out", "in"] as const).flatMap((side) =>
     LINK_ORDER.flatMap((t) => {
       const of = own.filter(
@@ -965,7 +1053,20 @@ function Details({
             Hand work to…
           </Button>
         )}
+        {gone && creates && !kept && (
+          <Button
+            kind="secondary"
+            size="sm"
+            className="dz-danger"
+            title="Shows what goes with it first (Del)"
+            aria-keyshortcuts="Delete"
+            onClick={onDelete}
+          >
+            Delete…
+          </Button>
+        )}
       </div>
+      {kept && <p className="dz-sd-none">{kept}</p>}
       {item && <RunHold item={item} />}
       {own.length === 0 && <p className="dz-sd-none">No link to show.</p>}
       {sections.map((s) => (
@@ -1331,7 +1432,8 @@ function Legend({
           {kindLabel(k, { plural: true })}
         </span>
       ))}
-      <span>number in a circle = items inside the group</span>
+      <span>number in a circle = items inside, a double-click opens the group</span>
+      <span>arrow at a node = drag it to an agent to hand work on</span>
       {asked && <span>long dashes = only a text asks for it, the model can leave it out</span>}
       {assumed && <span>dotted line = the vendor docs do not say for sure</span>}
       {!sessions && <span>import the logs to see which links the sessions used</span>}

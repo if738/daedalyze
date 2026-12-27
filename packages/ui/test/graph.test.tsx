@@ -443,7 +443,7 @@ describe("links drawn by hand", () => {
   });
 });
 
-describe("the buttons as a palette", () => {
+describe("the shelf", () => {
   const ground = (under?: GKey) =>
     act(() =>
       useLayout.setState({ groundAt: ({ x, y }) => (x > 100 ? { x, y, under } : undefined) }),
@@ -467,6 +467,7 @@ describe("the buttons as a palette", () => {
     fireEvent.pointerDown(button, { button: 0, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(button, { clientX: x, clientY: 50 });
   };
+  const landing = () => document.querySelector<HTMLElement>(".dz-gcanvas")?.dataset.landing;
   const drop = (button: HTMLElement, x: number) => {
     fireEvent.pointerUp(button, { clientX: x, clientY: 50 });
     fireEvent.click(button);
@@ -477,9 +478,21 @@ describe("the buttons as a palette", () => {
     ground("g:claude-code");
     drag(button, 200);
     expect(screen.getByText("Add hook for Claude Code")).toBeTruthy();
+    expect(landing()).toBe("over");
     drop(button, 200);
     expect(useNew.getState().start).toMatchObject({ kind: "hook", vendors: ["claude-code"] });
     expect(screen.queryByText("Add hook for Claude Code")).toBeNull();
+    expect(landing()).toBeUndefined();
+  });
+
+  it("does not promise a vendor for an instruction: its path says for whom it is", async () => {
+    await show();
+    ground("g:claude-code");
+    const tile = screen.getByRole("button", { name: "Add instruction" });
+    drag(tile, 200);
+    drop(tile, 200);
+    expect(useNew.getState().start).toMatchObject({ kind: "instruction" });
+    expect(useNew.getState().start?.vendors).toBeUndefined();
   });
 
   it("does nothing beside the graph or after Escape, and a click still works", async () => {
@@ -487,10 +500,13 @@ describe("the buttons as a palette", () => {
     ground();
     drag(button, 50);
     expect(screen.getByText("Drop it on the graph")).toBeTruthy();
+    // The graph says where it can go before the pointer is there.
+    expect(landing()).toBe("wait");
     drop(button, 50);
     expect(useNew.getState().start).toBeUndefined();
     drag(button, 200);
     fireEvent.keyDown(window, { key: "Escape" });
+    expect(landing()).toBeUndefined();
     drop(button, 200);
     expect(useNew.getState().start).toBeUndefined();
     fireEvent.click(button);
@@ -500,6 +516,20 @@ describe("the buttons as a palette", () => {
 });
 
 describe("graph screen", () => {
+  it("offers a first file where there is nothing yet", async () => {
+    useUi.getState().showScreen("structure");
+    const empty = () => ({
+      ...recorded<object>("structure/get"),
+      items: [],
+      agents: [],
+      links: [],
+    });
+    renderWith(<GraphScreen />, fakeTransport({ "structure/get": empty }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create CLAUDE.md" }));
+    expect(useNew.getState().start).toMatchObject({ kind: "instruction", name: "CLAUDE.md" });
+    useNew.setState({ start: undefined });
+  });
+
   const count = () => document.querySelector(".dz-mcount")?.textContent;
   const outline = () => screen.findByRole("navigation", { name: "Outline" });
 

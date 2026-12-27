@@ -1,5 +1,6 @@
 import { useAutoImport, useRpc, useWorkspaceChanges } from "./api.ts";
 import { ErrorView, Loading } from "./components.tsx";
+import { DeleteDialog } from "./shell/DeleteDialog.tsx";
 import { FixDialog } from "./shell/FixDialog.tsx";
 import { useFocusOnMove } from "./shell/focus.ts";
 import { HandOffDialog } from "./shell/HandOffDialog.tsx";
@@ -46,6 +47,7 @@ export function App() {
       <NewDialog />
       <TransferDialog />
       <HandOffDialog />
+      <DeleteDialog />
       <SessionNameDialog />
       <HelpDialog />
     </div>

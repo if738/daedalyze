@@ -138,7 +138,7 @@ function Hero({
   return (
     <header className="dz-hero">
       <div className="min-w-0">
-        <div className="dz-eyebrow">sessions · {replay ? "replay" : "live"}</div>
+        <div className="dz-eyebrow">Sessions · {replay ? "replay" : "live"}</div>
         <h1 tabIndex={-1}>{title}</h1>
         <div className="dz-meta max-w-[110ch]">{meta}</div>
       </div>

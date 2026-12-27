@@ -2,7 +2,7 @@ import type { HandOffHold, HandOffParams, StructureResult } from "@daedalyze/ser
 import { visible } from "@daedalyze/server/visible";
 import { useMutation } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRpc, useTransport } from "../api.ts";
 import { kindLabel, vendorLabel } from "../labels.ts";
 import { LevelTag } from "../ui/primitives.tsx";
@@ -88,6 +88,7 @@ function HandOffBody({
   onWritten: (status: string) => void;
 }) {
   const { from, step, remove } = start;
+  const form = useId();
   const transport = useTransport();
   const close = useHandOff((s) => s.close);
   const { vendors: all, agents, steps } = around(useRpc("structure/get").data, start);
@@ -177,10 +178,12 @@ function HandOffBody({
       >
         {agents.length === 0 ? (
           <Problem level="warn">
-            There is no agent to hand work to. Add one first, with “Add agent”.
+            There is no agent to hand work to. Add one first: drag “Agent” onto the graph, or click
+            it.
           </Problem>
         ) : (
           <form
+            id={form}
             className="dz-newform"
             onSubmit={(e) => {
               e.preventDefault();
@@ -231,15 +234,6 @@ function HandOffBody({
                 onPick={setPicked}
               />
             )}
-            {(!remove || all.length > 1) && (
-              <button
-                type="submit"
-                className="dz-btn dz-motion dz-secondary"
-                disabled={!dirty || !complete || plan.isPending}
-              >
-                Show the change
-              </button>
-            )}
           </form>
         )}
         <div aria-live="polite" ref={answer}>
@@ -271,7 +265,20 @@ function HandOffBody({
         )}
         <ChangeView change={change} />
       </section>
-      <WriteFoot change={change} dirty={dirty} close={close} />
+      <WriteFoot
+        change={change}
+        dirty={dirty}
+        close={close}
+        {...(agents.length > 0 && (!remove || all.length > 1)
+          ? {
+              show: {
+                form,
+                text: "Show the change",
+                disabled: !dirty || !complete || plan.isPending,
+              },
+            }
+          : {})}
+      />
     </div>
   );
 }

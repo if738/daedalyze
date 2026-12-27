@@ -1,12 +1,13 @@
 import type { NewComponent } from "@daedalyze/server/protocol";
 import { useMutation } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useRpc, useTransport } from "../api.ts";
 import { vendorLabel } from "../labels.ts";
 import { useUi } from "../store.ts";
+import { madeInText } from "./kinds.ts";
 import { useNew } from "./newState.ts";
-import { ChangeView, onCtrlEnter, Problem, useChange, WriteFoot } from "./writing.tsx";
+import { ChangeView, onCtrlEnter, Problem, useChange, WriteFoot, WriteSteps } from "./writing.tsx";
 
 /** For whom: those the user picked, or else those the repository has files for, as the server finds them. */
 export function useVendors() {
@@ -39,6 +40,8 @@ export function CreateBody({
   const close = useNew((s) => s.close);
   const onMade = useNew((s) => s.start?.onMade) ?? useUi.getState().showNode;
   const { kind } = component;
+  const title = `New ${madeInText(kind)}`;
+  const form = useId();
   // Asked for by the user, not a query: after writing, the same question has another answer.
   const plan = useMutation({
     mutationFn: (asked: NewComponent) => transport.request("create/plan", asked),
@@ -78,12 +81,14 @@ export function CreateBody({
     // biome-ignore lint/a11y/noStaticElementInteractions: Ctrl+Enter works from every control of the dialog
     <div className="dz-fixin" onKeyDown={onCtrlEnter(submit)}>
       <header className="dz-fixhead">
-        <Dialog.Title>New component</Dialog.Title>
+        <Dialog.Title>{title}</Dialog.Title>
+        <WriteSteps checking={!dirty && planned !== undefined} />
         <p>Nothing is written before you have seen the files.</p>
       </header>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls has to be reachable by keyboard */}
-      <section className="dz-fixscroll" aria-label="New component" tabIndex={0}>
+      <section className="dz-fixscroll" aria-label={title} tabIndex={0}>
         <form
+          id={form}
           className="dz-newform"
           onSubmit={(e) => {
             e.preventDefault();
@@ -91,13 +96,6 @@ export function CreateBody({
           }}
         >
           {children}
-          <button
-            type="submit"
-            className="dz-btn dz-motion dz-secondary"
-            disabled={!dirty || !complete || plan.isPending}
-          >
-            Show the files
-          </button>
         </form>
         <div aria-live="polite" ref={answer}>
           {plan.error && <Problem>{plan.error.message}</Problem>}
@@ -124,7 +122,12 @@ export function CreateBody({
         </div>
         <ChangeView change={change} />
       </section>
-      <WriteFoot change={change} dirty={dirty} close={close} />
+      <WriteFoot
+        change={change}
+        dirty={dirty}
+        close={close}
+        show={{ form, text: "Show the files", disabled: !dirty || !complete || plan.isPending }}
+      />
     </div>
   );
 }

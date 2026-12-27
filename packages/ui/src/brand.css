@@ -8,7 +8,8 @@
  * - The slant is for marks and bars only, never for a box with text in it.
  * - Barlow Condensed is for names and numbers, in sentence case. Everything
  *   that is read as a sentence is in the UI font.
- * - Depth is a step of graphite. No glow, no texture, no cut corners.
+ * - Depth is a step of graphite and a soft shadow. Light is only at what is current,
+ *   live or the one main action, and around the nodes of a graph. No texture, no cut corners.
  */
 
 :root[data-theme="daedalyze"] {
@@ -85,6 +86,12 @@
   --dz-fill-edge: transparent;
   --dz-thumb: #454147;
   --dz-scrollbar: rgb(163 156 157 / 0.35);
+  /* depth and light */
+  --dz-shadow-box: inset 0 1px 0 rgb(255 255 255 / 0.035), 0 8px 24px -10px rgb(0 0 0 / 0.55);
+  --dz-glow-button: 0 3px 16px -4px rgb(232 52 74 / 0.5);
+  --dz-glow-button-hover: 0 4px 22px -3px rgb(232 52 74 / 0.65);
+  --dz-glow-mark: 0 0 12px rgb(232 52 74 / 0.6);
+  --dz-node-glow: 0.18;
   --dz-scrollbar-hover: rgb(163 156 157 / 0.55);
   /* the links of Structure: its charts are red and light blue */
   --dz-link-used: var(--dz-warn);
@@ -219,6 +226,7 @@
   display: block;
   height: 3px;
   border-radius: 0;
+  box-shadow: var(--dz-glow-mark);
 }
 :root[data-theme="daedalyze"] .dz-screenmenu {
   font-size: 16px;
@@ -256,9 +264,13 @@
   --edge: var(--dz-border);
   overflow: hidden;
   min-height: 140px;
+  box-shadow: var(--dz-shadow-box);
 }
 :root[data-theme="daedalyze"] .ld-card.dz-blade:hover {
   --edge: color-mix(in srgb, var(--k) 55%, var(--dz-border-strong));
+  box-shadow:
+    var(--dz-shadow-lift),
+    0 0 18px -6px color-mix(in srgb, var(--k) 45%, transparent);
 }
 :root[data-theme="daedalyze"] .ld-rar {
   top: 0;

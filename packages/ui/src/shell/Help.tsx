@@ -95,6 +95,13 @@ const KEYS: readonly { place: string; keys: readonly [caps: string[], what: stri
   },
   { place: "Context", keys: [[["[", "]"], "Previous or next agent"]] },
   {
+    place: "Structure",
+    keys: [
+      [["Del"], "Delete the selected component, after a preview"],
+      [["Esc"], "Let go of the selection"],
+    ],
+  },
+  {
     place: "Fix queue",
     keys: [
       [["J", "K"], "Next or previous row"],
