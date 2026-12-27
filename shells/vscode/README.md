@@ -3,9 +3,9 @@
 See what your coding agents load, what they actually use, and what is broken in their setup.
 
 Daedalyze analyses the agent harness of the open folder — `CLAUDE.md`, `AGENTS.md`, `.claude/`,
-`.codex/`, `.github/`, `.mcp.json`: instructions, rules, skills, agents, hooks and MCP servers of
-**Claude Code**, **Codex** and **GitHub Copilot CLI** — and connects it with the session logs on your machine.
-The files of Cursor (`.cursor/`) are read too, its sessions are not.
+`.codex/`, `.github/`, `.cursor/`, `.opencode/`, `.mcp.json`: instructions, rules, skills, agents, hooks and MCP servers of
+**Claude Code**, **Codex**, **GitHub Copilot CLI**, **Cursor** and **OpenCode** — and connects it with the session logs on
+your machine. Sessions of Cursor are not read.
 
 ## What you get
 
@@ -14,8 +14,8 @@ The files of Cursor (`.cursor/`) are read too, its sessions are not.
   time but never used are your _dead weight_.
 - **What matters now.** Up to five statements about the whole harness, each with one button to the place to
   act.
-- **Fix queue.** Findings ranked by the tokens they cost. **Fix** shows the change of the files and writes it
-  once you confirm. Keys: `J`/`K` move, `F` opens the fix, `O` opens the file, `C` or `Enter` opens the
+- **Fix queue.** Findings ranked by the tokens they cost. **Fix…** shows the change of the files and writes it
+  once you confirm; a finding without a fix can be copied as a task for your coding agent. Keys: `J`/`K` move, `F` opens the fix, `O` opens the file, `C` or `Enter` opens the
   component, `D` hides a finding, `U` brings it back.
 - **Component pages.** Where a component loads, the sessions that used it, its findings and a
   link to the exact line.

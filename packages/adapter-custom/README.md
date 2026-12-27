@@ -4,7 +4,7 @@ An adapter that builds the IR from a vendor-neutral layout (e.g. `.ai/`) describ
 
 Part of [Daedalyze](https://github.com/naruhin/daedalyze), a tool that analyses the agent harness of a
 repository: instructions, rules, skills, agents, hooks and MCP servers of Claude Code,
-Codex and GitHub Copilot CLI.
+Codex, GitHub Copilot CLI, Cursor and OpenCode.
 For the command line, install [`@daedalyze/cli`](https://www.npmjs.com/package/@daedalyze/cli).
 
 ```sh

@@ -11,9 +11,10 @@ published once the release is out.
 Daedalyze reads untrusted repositories, so the guarantees it makes are the ones worth testing:
 
 - Analysing a repository (`scan`, `lint`, `budget`, `drift`, `graph`, `report`, the server and
-  the UI) executes nothing from it: no hooks, plugins or MCP servers.
-- The harness is changed only by `dz edit`, `dz lint --fix` and **Fix**, only as previewed and confirmed, only
-  inside the repository and never in `.git`.
+  the UI) executes nothing from it: no hooks, plugins or MCP servers. Two commands start something on the machine, and only
+  after they have shown it and asked: `dz launch` and `dz budget --measure-mcp`.
+- The harness is changed only by the commands and buttons listed in [Privacy and safety](docs/PRIVACY.md), only as previewed and
+  confirmed, only inside the repository and never in `.git`.
 - `trace import` stores no prompt text and no tool results; `dataset mine` redacts keys, tokens,
   credentials and e-mail addresses.
 - The local server listens on 127.0.0.1 only, requires its session token, and refuses requests

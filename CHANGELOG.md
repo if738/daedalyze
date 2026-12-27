@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.5.0 (2026-12-28)
 
 - OpenCode is read too: its instructions, skills, agents, commands, MCP servers and plugins, with `--user` also those of `~/.config/opencode` and of an
   organization. `scan`, `lint`, `budget`, `drift`, the web UI and the IDEs show them.
@@ -79,6 +79,16 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   skills and agents at the root of the repository are noticed too.
 - The Fix queue says how a fix is applied: **Fix…** shows the change, **Apply** writes it. For a finding without a fix **Copy for agent** copies it as
   a task for your coding agent, and an IDE has **Open file**.
+- Dialogs ask before they drop what you typed, and a form says at the field what is missing. **Stop** of runs that cost money asks too. A fix that
+  deletes is called **Remove…**, and a finding or a whole group can be dismissed, with **Undo**.
+- The token limit is set from a form on Context. A skill or an agent that was never used can also get a better description instead of being removed.
+- Big harnesses stay readable: Context puts many small items into one part of the bar, the Usage map draws the twelve agents that carry most, with
+  **Draw all** for the rest, and Vendors folds long runs of what one vendor lacks.
+- Filters and views are in the address, so a link or a reload brings them back, and what leads to another screen is a link. `Alt+1` to `Alt+9` follow
+  the order of the menu, so some numbers have moved.
+- Live: the looks are one menu, sessions that wait for you come first, and in a narrow window the graph and the feed take turns.
+- Text has more contrast in every theme.
+- The forms that create and change components show their files in seconds. In a repository with many personal files it could take 16 seconds.
 - Context says so when only a harness of your own was read, instead of "No agent found".
 - The IDE extensions start in a repository with `.ai/`, `.agents/` or `.daedalyze/config.yaml` and refresh when a file of your own harness changes.
 - Fixed: in the IDE themes the kind of a component lay over its name on Context.

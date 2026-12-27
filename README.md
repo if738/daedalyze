@@ -12,7 +12,7 @@
 <p align="center">
   <b>Does this skill change anything? Prove it.</b><br>
   See what your coding agents load, what they actually use, and whether it makes them better.<br>
-  DevTools for the harness of Claude Code, Codex and GitHub Copilot CLI: instructions, rules, skills, agents, hooks and MCP servers.
+  DevTools for the harness of Claude Code, Codex, GitHub Copilot CLI, Cursor and OpenCode: instructions, rules, skills, agents, hooks and MCP servers.
 </p>
 
 <p align="center">
@@ -192,13 +192,16 @@ dz init --vendor claude-code --blueprint chain
 dz new skill release-notes -d "Use when writing the notes of a release"
 ```
 
-In the web UI and the IDEs the same is behind **+**.
+In the web UI and the IDEs the same is behind **New**.
 
 ### What a session costs before the first prompt
 
 `dz budget` lists what each agent loads at session start. `--base main` shows what a branch changes.
 
 <img src="docs/assets/screens/cli-budget.svg" alt="dz budget: 774 tokens at session start of the main agent, by component, with the instructions as the largest part" width="876">
+
+The size of the tools of an MCP server is in no file, only the running server knows it. `dz budget --measure-mcp` shows what it would
+start, and once you agree asks the servers and [remembers the answer](docs/CLI.md#budget).
 
 ### What was never used
 
@@ -212,6 +215,8 @@ import new sessions by themselves when they open a repository, if you switch tha
 
 Your colleagues may need what you never use. `dz usage export` and `dz usage merge` add up the counts of [the whole team](docs/CLI.md#usage-of-a-team),
 and `--usage` judges by them.
+
+`dz trace export` writes a session as [OpenTelemetry traces](docs/CLI.md#a-session-in-other-tools), so that you can open it in other tools.
 
 <img src="docs/assets/screens/cli-optimize.svg" alt="dz optimize: three skills and an agent that none of 24 sessions used, and the tokens that removing each of them saves" width="876">
 
@@ -227,7 +232,7 @@ servers and permissions are fine, and one repository can hold it for many.
 ### Where your tools live by different rules
 
 `dz drift` compares the harnesses of one repository: what is the same, what has diverged, and what one tool lacks.
-`dz transfer <component> --to codex` carries over what is missing, and says first what gets lost on the way.
+`dz transfer <component> --to codex` carries over what is missing, hooks and MCP servers too, and says first what gets lost on the way.
 
 <img src="docs/assets/screens/cli-drift.svg" alt="dz drift: seven components are the same in Claude Code and Codex, three have diverged, nine are in one of them only" width="876">
 
@@ -267,7 +272,7 @@ With a label of your choice it can also run your scenarios before and after the 
 `dz ui` opens the same data as screens; VS Code and JetBrains IDEs have them in a panel.
 
 **Context** shows what each agent loads and marks the _dead weight_: items loaded every time that no session ever used.
-**Fix** next to a finding shows the change of the files and writes it once you confirm. The screens refresh by themselves
+**Fix…** next to a finding shows the change of the files and writes it once you confirm. The screens refresh by themselves
 when a file of the harness changes.
 **Tests** runs your scenarios, with the plan and a cost limit before the start, and **Trends** shows your sessions week by week.
 
@@ -278,7 +283,8 @@ when a file of the harness changes.
 <br>
 
 **Structure** draws the whole harness as a graph: what each agent loads, may invoke and may
-delegate to, and which of those links your sessions used.
+delegate to, and which of those links your sessions used. Drag a skill, an agent or a hook onto it to create one there, draw an
+arrow to an agent to hand work on, or drop a node on the bin to delete it. You see the files before anything is written.
 
 <img src="docs/assets/screens/structure.png" alt="The Structure screen: agents, skills, hooks, instructions and MCP servers of Claude Code and Codex as a graph" width="900">
 
@@ -323,7 +329,8 @@ dz launch claude-code --live      # checks the harness, starts Claude Code here 
 ```
 
 `dz launch` stops when `lint` finds an error or a token budget is crossed, before the session has begun. It is your own CLI,
-with your login: `claude`, `codex`, `copilot` or `opencode`.
+with your login: `claude`, `codex`, `copilot` or `opencode`. It lists the hooks and MCP servers that will run and asks before the first start, and
+again when one of them is new or has changed.
 
 ## Where it runs
 
@@ -356,7 +363,8 @@ OpenCode 1 (`opencode-ai`) and 2 (`@opencode/cli`) load the same files in differ
 for version 1 write `versions: { opencode: 1 }` into `.daedalyze/config.yaml`.
 
 A harness in a layout of your own, such as `.ai/` or `~/.ai`, can be described in `.daedalyze/config.yaml`: see
-[Custom harness](docs/custom-harness.md) and the [example configs](docs/custom-harness-examples.md) for eight layouts.
+[Custom harness](docs/custom-harness.md) and the [example configs](docs/custom-harness-examples.md) for eight layouts. In the web UI and the IDEs
+**New** → **Own directory** writes that entry for you.
 The exact files and the known gaps are in [Adapters](docs/ADAPTERS.md).
 
 ## How it works
@@ -379,10 +387,11 @@ be compared.
 
 - **Local, no telemetry.** The few commands that use the network are opt-in and say what they send.
 - **Nothing is written unasked.** Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component**,
-  **Hand work to**, **Copy to** and **Delete** in the web UI change the harness, and only as you confirmed.
-- **Nothing is executed.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
-  `dz run`, `dz prove`, `dz optimize --verify` and the Tests screen; its MCP servers never run. The one exception is `dz launch`, which starts
-  the CLI of the vendor for you, and asks first.
+  **Hand work to**, **Copy to** and **Delete** in the web UI change the harness, and only as you confirmed. Token limits, a directory of your own and
+  the layout of the graph go to `.daedalyze/`, when you save them.
+- **Nothing is executed by looking.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of
+  `dz run`, `dz prove`, `dz optimize --verify` and the Tests screen, where mocks stand in for its MCP servers. Two commands do run things on your
+  machine, and both show what and ask first: `dz launch` starts the CLI of the vendor, `dz budget --measure-mcp` starts the MCP servers.
 - **Your personal files only when you ask.** `~/.claude`, `~/.codex`, `~/.copilot`, `~/.cursor`, `~/.config/opencode` and `~/.agents` count with `--user` or the
   setting of the UI. Files with credentials are never opened.
 - **No prompt text from imported sessions.** Import keeps sizes, digests, names and paths.
@@ -392,7 +401,7 @@ sends the counted files to Anthropic. Details: [Privacy and safety](docs/PRIVACY
 
 ## Status
 
-0.4.x is a public preview: the library APIs of `@daedalyze/*` may change between minor versions
+0.5.x is a public preview: the library APIs of `@daedalyze/*` may change between minor versions
 before 1.0.
 
 - [x] Inventory, budget, lint and drift
@@ -405,7 +414,8 @@ before 1.0.
 - [x] Starting a harness, also from a blueprint of agents: `dz init`
 - [x] Starting a session on a checked harness: `dz launch`
 - [x] GitHub Copilot CLI, custom harnesses in any layout
-- [x] Cursor: what it loads
+- [x] Cursor: what it loads, and changing it
+- [x] OpenCode 1 and 2: what it loads, changing it, past and running sessions
 - [x] One command that proves a component: `dz prove`
 - [x] Comparing models on one harness, and a harness before and after a change: `dz run`
 - [x] Trends, several repositories in one table, usage and policy of a team
