@@ -11,7 +11,7 @@ import { ChangeView, onCtrlEnter, Problem, useChange, WriteFoot } from "./writin
 /** For whom: those the user picked, or else those the repository has files for, as the server finds them. */
 export function useVendors() {
   const creates = useRpc("initialize").data?.creates ?? [];
-  const [picked, onPick] = useState<readonly string[]>();
+  const [picked, onPick] = useState(useNew.getState().start?.vendors);
   const vendors = picked ?? creates.filter((c) => c.here).map((c) => c.vendor);
   /** For the component: absent unless the user picked. */
   const named = picked ? { vendors: [...picked] } : {};

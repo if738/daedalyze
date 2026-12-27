@@ -1411,6 +1411,9 @@ export class HarnessService {
         ...(node.kind === "hook"
           ? { event: node.rawEvent, ...(node.matcher ? { matcher: node.matcher } : {}) }
           : {}),
+        ...((node.kind === "hook" || node.kind === "mcpServer") && node.ext?.notLoaded
+          ? { off: String(node.ext.notLoaded) }
+          : {}),
         ...(row && counts.get(node.vendor) ? { usage: lineUsage(row) } : {}),
       });
     }
