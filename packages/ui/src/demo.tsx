@@ -115,6 +115,7 @@ const WRITES = new Set([
   "runs/plan",
   "runs/start",
   "runs/cancel",
+  "structure/layout",
   "sessions/label",
 ]);
 

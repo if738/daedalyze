@@ -24,7 +24,14 @@ import type {
 } from "@daedalyze/server/protocol";
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, type ReactNode, useCallback, useMemo, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useRpc, useTransport } from "../../api.ts";
 import { formatNumber, plural, shortTokens } from "../../format.ts";
 import { agentLabel, kindLabel, nodeDisplayName, vendorLabel } from "../../labels.ts";
@@ -46,6 +53,8 @@ import {
   Term,
 } from "../../ui/index.ts";
 import { LevelTag } from "../../ui/primitives.tsx";
+import { AddButton } from "./AddButton.tsx";
+import { handsFrom, linkStart, refusal } from "./connect.ts";
 import { type DrawNode, GraphCanvas, type Halo, strandText } from "./GraphCanvas.tsx";
 import {
   ancestors,
@@ -176,7 +185,10 @@ export function GraphScreen() {
   const [selected, setSelected] = useState<GKey>();
   const [fit, setFit] = useState(0);
   /** A component just created: shown as soon as the graph has it. */
-  const [made, setMade] = useState<string>();
+  const [made, setMade] = useState<{ id: string; at?: Place }>();
+  /** Why the last link that was drawn led nowhere. */
+  const [refused, setRefused] = useState<string>();
+  const creates = useRpc("initialize").data?.creates;
 
   const tree = useMemo(
     () => (query.data ? treeOf(query.data, layers) : undefined),
@@ -241,13 +253,43 @@ export function GraphScreen() {
     setExpanded(next);
     setSelected(key);
   };
-  const isThere = made !== undefined && tree ? leafOf(tree, made) : undefined;
-  if (isThere) {
+  const isThere = made && tree ? leafOf(tree, made.id) : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once the graph has it
+  useEffect(() => {
+    if (!isThere) return;
+    // Where the button was dropped.
+    if (made?.at) move(isThere, made.at);
     setMade(undefined);
     reveal(isThere);
-  }
-  const add = (kind: AddKind, vendor?: string) =>
-    useNew.getState().open({ kind, ...(vendor ? { vendors: [vendor] } : {}), onMade: setMade });
+  }, [isThere]);
+  const add = (kind: AddKind, vendor?: string, at?: Place) =>
+    useNew.getState().open({
+      kind,
+      ...(vendor ? { vendors: [vendor] } : {}),
+      onMade: (id) => setMade({ id, ...(at ? { at } : {}) }),
+    });
+  /** The place under a dragged button, and the vendor whose area or node is there. */
+  const ground = (at: Place) => {
+    const spot = useLayout.getState().groundAt?.(at);
+    if (!spot || !tree) return undefined;
+    const { under, x, y } = spot;
+    const vendor =
+      under && (isGroup(under) ? tree.groups.get(under)?.vendor : tree.leaves.get(under)?.vendor);
+    return {
+      at: { x: Math.round(x), y: Math.round(y) },
+      ...(vendor && creates?.some((c) => c.vendor === vendor) ? { vendor } : {}),
+    };
+  };
+  const connect = (from: GKey, to: GKey) => {
+    if (!tree) return;
+    const start = linkStart(tree, from, to);
+    setRefused(
+      start
+        ? undefined
+        : `No link from ${nameOf(tree, from)} to ${nameOf(tree, to)}: ${refusal(tree, from, to)}`,
+    );
+    if (start) useHandOff.getState().open(start);
+  };
   const openPage = (leaf: Leaf) => {
     if (leaf.agent?.ghost) ui().showScreen("sessions");
     else if (leaf.agent) ui().showContext({ vendor: leaf.agent.vendor, agent: leaf.agent.agent });
@@ -267,14 +309,29 @@ export function GraphScreen() {
         <h1 tabIndex={-1}>Structure</h1>
         <div className="dz-meta max-w-[110ch]">
           The whole harness, folded into groups by vendor, kind and folder. Double-click a group to
-          open it, a component to go to its page.
+          open it, a component to go to its page. Drag a button onto the graph to add something
+          there, and the arrow of a node to an agent to hand work on.
         </div>
       </div>
       <div className="dz-gswitches">
         {ADDED.map((kind) => (
-          <Button key={kind} kind="secondary" size="sm" onClick={() => add(kind)}>
-            {addText(kind)}
-          </Button>
+          <AddButton
+            key={kind}
+            kind={kind}
+            text={addText(kind)}
+            draggable={view === "graph"}
+            over={(at) => {
+              const spot = ground(at);
+              return (
+                spot && `${addText(kind)}${spot.vendor ? ` for ${vendorLabel(spot.vendor)}` : ""}`
+              );
+            }}
+            onAdd={() => add(kind)}
+            onDrop={(at) => {
+              const spot = ground(at);
+              if (spot) add(kind, spot.vendor, spot.at);
+            }}
+          />
         ))}
         <Segmented<View>
           label="View"
@@ -391,6 +448,7 @@ export function GraphScreen() {
               Reset
             </Button>
             <SaveLayout saved={saved} problem={query.data.layoutProblem} />
+            <output className="dz-gsaid">{refused}</output>
           </span>
         )}
         <span className="dz-mcount" role="status">
@@ -425,7 +483,10 @@ export function GraphScreen() {
             halos={halos}
             selected={current}
             origin={origin}
-            onSelect={setSelected}
+            onSelect={(key) => {
+              setSelected(key);
+              setRefused(undefined);
+            }}
             onOpen={(key) => {
               if (isGroup(key)) setOpen(key, true);
               else {
@@ -436,6 +497,9 @@ export function GraphScreen() {
             onClose={(key) => setOpen(key, false)}
             places={places}
             onMove={move}
+            linksFrom={(key) => !isGroup(key) && handsFrom(tree.leaves.get(key)) !== undefined}
+            refuses={(from, to) => refusal(tree, from, to)}
+            onConnect={connect}
             fit={fit}
             source={query.data}
           />
@@ -1069,15 +1133,6 @@ function RunHold({ item: { kind, vendor, off } }: { item: StructureItem }) {
       )}
     </p>
   );
-}
-
-/** A component that can hand work on: a skill, command or agent of the repository. */
-function handsFrom(leaf: Leaf | undefined): HandOffStart["from"] | undefined {
-  const id = leaf?.agent?.nodeId ?? leaf?.item?.nodeId;
-  const [, kind = "", layer = ""] = id?.split(":") ?? [];
-  if (!leaf || !id || !["skill", "command", "agent"].includes(kind)) return undefined;
-  if (layer !== "project" && layer !== "local") return undefined;
-  return { id, kind, name: leaf.agent?.agent ?? leaf.item?.name ?? leaf.name };
 }
 
 /** What holds a link that a text asks for, its words, and how to change it. */
