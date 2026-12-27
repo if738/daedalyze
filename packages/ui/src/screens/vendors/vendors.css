@@ -32,7 +32,7 @@
   background: none;
   cursor: pointer;
   font-weight: 600;
-  font-size: 19.5px;
+  font-size: var(--dz-text-xl);
   line-height: 1.1;
   color: var(--dz-fg);
 }
@@ -45,7 +45,7 @@
 .dz-vs-sub {
   display: block;
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-muted);
 }
 .dz-vs-sub b {
@@ -55,7 +55,7 @@
 .dz-vs-mid {
   text-align: center;
   font-weight: 600;
-  font-size: 20px;
+  font-size: var(--dz-text-xl);
   color: var(--dz-accent-text);
 }
 
@@ -80,6 +80,7 @@
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
+  align-content: center;
   gap: 1px 10px;
   padding: 8px 12px;
 }
@@ -104,8 +105,8 @@
   cursor: pointer;
   text-align: left;
   font-weight: 600;
-  font-size: 13px;
-  line-height: 1.15;
+  font-size: var(--dz-text-sm);
+  line-height: 24px;
   color: var(--dz-fg);
   overflow: hidden;
   display: -webkit-box;
@@ -120,11 +121,11 @@
   grid-row: span 2;
   text-align: right;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   color: var(--dz-fg-2);
 }
 .dz-vcard-tok small {
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 .dz-vcard-file {
@@ -132,11 +133,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .dz-vcard-file > * {
-  font-size: 11.5px;
+  /* Text that is cut with an ellipsis; a box of its own is cut without one. */
+  display: inline;
+  /* Room for a finger: padding of an inline box moves nothing. */
+  padding-block: 5px;
+  font-size: var(--dz-text-xs);
+}
+/* What stands after the name of the file, such as its Copy button. */
+.dz-vcard-file > * > * + * {
+  margin-left: 6px;
 }
 /* Quiet file links: sans, muted, no underline until hover or focus. */
 .dz-vendors .dz-vcard-file .dz-file.dz-link {
@@ -186,19 +195,21 @@
   border: 1px solid var(--c);
   color: var(--c);
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   white-space: nowrap;
 }
 
 .dz-vcopies {
   position: relative;
-  display: flex;
+  display: grid;
   gap: 4px;
   margin-top: 4px;
 }
 .dz-vcopy {
-  min-width: 26px;
-  height: 24px;
+  padding: 0 8px;
+  height: 26px;
+  font-size: var(--dz-text-xs);
+  white-space: nowrap;
   border: 1px solid var(--dz-border-strong);
   border-radius: var(--dz-radius);
   background: var(--dz-bg);
@@ -216,7 +227,7 @@
   padding: 6px 12px;
   border: 1px dashed var(--dz-border-strong);
   color: var(--dz-muted);
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   text-align: center;
   background: repeating-linear-gradient(
     -45deg,
@@ -227,13 +238,13 @@
 .dz-vempty code,
 .dz-vnote code {
   font-family: var(--dz-mono);
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-fg-2);
 }
 
 .dz-vnote {
   margin: 18px 0 0;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 
@@ -272,8 +283,12 @@
     gap: 4px;
   }
   /* The pair stands one above the other. */
-  .dz-vcopy {
-    transform: rotate(90deg);
+  .dz-vcopies {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .dz-vcopy > [aria-hidden] {
+    display: none;
   }
   .dz-vs-side[data-right] {
     flex-direction: row;
@@ -300,7 +315,7 @@
     top: 7px;
     right: 12px;
     display: block;
-    font-size: 11px;
+    font-size: var(--dz-text-2xs);
     font-weight: 600;
     color: var(--dz-muted);
   }
@@ -311,4 +326,32 @@
 
 .dz-vs-mid {
   color: var(--dz-muted);
+}
+.dz-vfold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+  background: var(--dz-card);
+}
+.dz-vfold > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.dz-vfold b {
+  font-weight: 600;
+  color: var(--c);
+}
+.dz-vfold small {
+  overflow: hidden;
+  font-size: var(--dz-text-xs);
+  color: var(--dz-muted);
+  text-overflow: ellipsis;
 }

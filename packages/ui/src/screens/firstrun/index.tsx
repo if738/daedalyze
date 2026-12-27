@@ -18,6 +18,7 @@ import {
   CapacityBar,
   CapacityLegend,
   ErrorView,
+  LinkButton,
   Loading,
   OriginTag,
 } from "../../ui/index.ts";
@@ -149,7 +150,6 @@ function AutoImport() {
 function ImportPanel() {
   const init = useRpc("initialize");
   const sessions = useRpc("sessions/list");
-  const showContext = useUi((s) => s.showContext);
   const importing = useImport();
   const busy = useImporting();
   const progress = useUi((s) => s.importProgress);
@@ -196,9 +196,9 @@ function ImportPanel() {
             {busy ? "Importing…" : "Import sessions"}
           </Button>
         )}
-        <Button kind="secondary" onClick={() => showContext()}>
+        <LinkButton kind="secondary" place={{ route: "context" }}>
           {imported || traced.length === 0 ? "Open Context" : "Skip for now"}
-        </Button>
+        </LinkButton>
       </div>
       {busy && (
         <div

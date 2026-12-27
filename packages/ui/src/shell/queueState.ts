@@ -17,10 +17,10 @@ export const DISMISSED_KEY = "daedalyze.dismissed";
 export type QueueScope = "all" | "agent";
 
 interface QueueState {
-  /** `dismissalKey` of the rows dismissed with D: hidden until restored. */
+  /** `dismissalKey` of the dismissed rows: hidden until restored. */
   dismissed: ReadonlySet<string>;
-  /** The last dismissed row, for Undo (U). */
-  last?: string;
+  /** What was dismissed before the last change (a row, a group, all restored), for Undo (U). */
+  before?: ReadonlySet<string>;
   scope: QueueScope;
   order: QueueOrder;
   /** The notes are unfolded; they always are when there is nothing to fix. */
@@ -29,7 +29,7 @@ interface QueueState {
   wanted?: { codes: readonly string[]; level: string };
   /** Keep dismissals across reloads (browser); in VS Code they last for the panel. */
   persist: boolean;
-  dismiss(id: string): void;
+  dismiss(...ids: string[]): void;
   undo(): void;
   restoreAll(): void;
   setScope(scope: QueueScope): void;
@@ -66,23 +66,22 @@ export const useQueueState = create<QueueState>((set, get) => ({
   order: "tiers",
   notes: false,
   persist: true,
-  dismiss: (id) => {
-    const key = dismissalKey(id);
-    const dismissed = new Set(get().dismissed).add(key);
+  dismiss: (...ids) => {
+    const before = get().dismissed;
+    const dismissed = new Set([...before, ...ids.map(dismissalKey)]);
     save(dismissed, get().persist);
-    set({ dismissed, last: key });
+    set({ dismissed, before });
   },
   undo: () => {
-    const { last } = get();
-    if (!last) return;
-    const dismissed = new Set(get().dismissed);
-    dismissed.delete(last);
-    save(dismissed, get().persist);
-    set({ dismissed, last: undefined });
+    const { before } = get();
+    if (!before) return;
+    save(before, get().persist);
+    set({ dismissed: before, before: undefined });
   },
   restoreAll: () => {
+    const before = get().dismissed;
     save(new Set(), get().persist);
-    set({ dismissed: new Set(), last: undefined });
+    set({ dismissed: new Set(), before });
   },
   setScope: (scope) => set({ scope }),
   setOrder: (order) => set({ order }),

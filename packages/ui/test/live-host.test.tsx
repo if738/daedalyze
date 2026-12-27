@@ -126,7 +126,7 @@ describe("In the frame of another page", () => {
         PAGE,
       ]),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Running sessions" }));
+    fireEvent.click(screen.getByRole("link", { name: "Running sessions" }));
     expect(told("live:alerts").at(-1)).toEqual([
       { type: "live:alerts", session: ID, alerts: [] },
       PAGE,

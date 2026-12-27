@@ -504,6 +504,35 @@ export function wiring(
   return { left: [...left.values()], right: [...right.values()], value };
 }
 
+/** Agents drawn at first; with a few more than that all of them are. */
+export const AGENTS_FIRST = 12;
+const AGENTS_SPARE = 3;
+
+/**
+ * The agents to draw while the rest is folded: those whose wires carry most. With all of a large
+ * harness the wires are a tangle that shows nothing. `undefined`: all of them.
+ */
+export function busiest(
+  model: MapModel,
+  wires: Wiring,
+  metric: Metric,
+): ReadonlySet<string> | undefined {
+  if (model.agents.length <= AGENTS_FIRST + AGENTS_SPARE) return undefined;
+  const value = new Map<string, number>();
+  for (const w of wires.left) value.set(w.agent, (value.get(w.agent) ?? 0) + wireValue(w, metric));
+  return new Set(
+    [...model.agents]
+      .sort(
+        (a, b) =>
+          // The main agents are what the sessions start with.
+          Number(b.agent === null) - Number(a.agent === null) ||
+          (value.get(b.key) ?? 0) - (value.get(a.key) ?? 0),
+      )
+      .slice(0, AGENTS_FIRST)
+      .map((a) => a.key),
+  );
+}
+
 /** The value of a wire in the metric of the view. */
 export const wireValue = (w: { cost: number; uses: number }, metric: Metric) =>
   metric === "tokens" ? w.cost : w.uses;

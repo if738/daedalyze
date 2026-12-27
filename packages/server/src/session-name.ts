@@ -130,9 +130,9 @@ function where(files: readonly string[]): string {
     : `in ${first} and ${ranked.length - 1} more folders`;
 }
 
-/** `42 min`, `2 h 5 min`; no time for less than a minute. */
+/** `42 min`, `2 h 5 min`, whole minutes that have passed; no time for less than one. */
 function duration(ms: number | undefined): string | undefined {
-  const minutes = Math.round((ms ?? 0) / 60_000);
+  const minutes = Math.floor((ms ?? 0) / 60_000);
   if (minutes < 1) return undefined;
   if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;

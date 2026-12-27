@@ -8,6 +8,7 @@ import type {
   WatchState,
 } from "@daedalyze/server/protocol";
 import {
+  keepPreviousData,
   type MutationState,
   QueryClient,
   type UseQueryResult,
@@ -50,13 +51,15 @@ export const keyOf = <M extends Method>(method: M, params?: ParamsOf<M>) =>
 export function useRpc<M extends Method>(
   method: M,
   params?: ParamsOf<M>,
-  options: { enabled?: boolean } = {},
+  /** `keep`: the last answer stays while one for other parameters is on its way. */
+  options: { enabled?: boolean; keep?: boolean } = {},
 ): UseQueryResult<ResultOf<M>, Error> {
   const transport = useTransport();
   return useQuery({
     queryKey: keyOf(method, params),
     queryFn: ({ signal }) => transport.request(method, params as ParamsOf<M>, signal),
     enabled: options.enabled ?? true,
+    ...(options.keep ? { placeholderData: keepPreviousData } : {}),
   });
 }
 

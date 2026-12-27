@@ -865,6 +865,7 @@ export class HarnessService {
   /** The files of a workflow come from the server alone, never from a client. */
   private async changeOf(params: EditParams): Promise<Change | { refused: CreateRefusal[] }> {
     if ("ops" in params) return { ops: params.ops };
+    if ("limit" in params) return { ops: [], limit: params.limit };
     const plan = await initPlan(this.options, params.init);
     return "refused" in plan ? plan : plan.change;
   }
@@ -962,6 +963,7 @@ export class HarnessService {
           code: f.code,
           level: f.level,
           message: f.message,
+          recommendation: f.recommendation,
           ...(node ? { nodeId: node.id, location: node.source } : {}),
           vendor: entry.vendor,
           ...(f.nodeId ? {} : { agent: agentOf(entry.report) }),

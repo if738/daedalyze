@@ -356,6 +356,10 @@ describe("places of the nodes", () => {
     click("Let it float");
     expect(screen.getByText("The graph places Claude Code")).toBeTruthy();
     click("Reset");
+    // Taken back while it is fresh, then done again.
+    click("Undo the reset");
+    expect(button("Undo the reset")).toBeNull();
+    click("Reset");
     click("Save layout");
     await screen.findByText("Layout saved");
     expect(sent()[0]?.params).toEqual({ nodes: { [CLAUDE]: null, "g:codex": null } });

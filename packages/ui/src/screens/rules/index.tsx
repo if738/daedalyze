@@ -6,7 +6,7 @@
  * to do next; each row leads to its file and line. Below: the check files in `.daedalyze/rules/`.
  */
 import type { ResultOf } from "@daedalyze/server/protocol";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import { useRpc } from "../../api.ts";
 import { plural } from "../../format.ts";
 import { vendorLabel } from "../../labels.ts";
@@ -24,6 +24,7 @@ import {
   SourceLink,
   Term,
 } from "../../ui/index.ts";
+import { useViewChoice } from "../../view.ts";
 import { CommandLine, Problems } from "../tests/parts.tsx";
 import "../tests/tests.css";
 
@@ -83,8 +84,11 @@ function Page({ children }: { children: React.ReactNode }) {
 }
 
 function Body({ data }: { data: Rules }) {
-  const [status, setStatus] = useState<Status | "all">("all");
-  const [vendor, setVendor] = useState<string>("all");
+  const [status, setStatus] = useViewChoice<Status | "all">("status", "all", [
+    "all",
+    ...STATUS.map((s) => s.status),
+  ]);
+  const [vendor, setVendor] = useViewChoice<string>("vendor", "all");
   const vendors = useMemo(() => [...new Set(data.rules.map((r) => r.vendor))].sort(), [data.rules]);
   const counts = new Map<Status, number>();
   for (const r of data.rules) counts.set(r.status, (counts.get(r.status) ?? 0) + 1);

@@ -4,9 +4,11 @@ import { Button } from "../components.tsx";
 import { formatNumber, shortTokens } from "../format.ts";
 import { agentLabel, vendorLabel } from "../labels.ts";
 import { type ContextRef, useUi } from "../store.ts";
+import { PlaceLink } from "../ui/PlaceLink.tsx";
 import { Emblem, Kbd, kindStyle, Panel } from "../ui/primitives.tsx";
 import { sameAgent, useAgents, useCarried, useCurrentAgent, useQueueRows } from "./data.ts";
-import { rowConcerns } from "./queueModel.ts";
+import { dialogOpen } from "./dialogs.ts";
+import { countLevels, rowConcerns } from "./queueModel.ts";
 
 const refOf = (c: ContextSummary): ContextRef => ({ vendor: c.vendor, agent: c.agent });
 
@@ -42,7 +44,7 @@ export function AgentRail({
     if (!shortcuts || agents.length < 2) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
-      if (e.key !== "[" && e.key !== "]") return;
+      if ((e.key !== "[" && e.key !== "]") || dialogOpen()) return;
       const at = agents.findIndex((a) => sameAgent(refOf(a), active));
       const step = e.key === "]" ? 1 : agents.length - 1;
       const next = agents[(Math.max(at, 0) + step) % agents.length];
@@ -88,7 +90,6 @@ export function AgentRail({
                 summary={a}
                 current={sameAgent(refOf(a), active)}
                 dead={deadTokens?.(refOf(a))}
-                onOpen={() => showContext(refOf(a))}
               />
             ))}
         </fieldset>
@@ -155,30 +156,29 @@ function AgentCard({
   summary,
   current,
   dead,
-  onOpen,
 }: {
   summary: ContextSummary;
   current: boolean;
   dead?: number;
-  onOpen: () => void;
 }) {
   const ref = refOf(summary);
   const { rows } = useQueueRows();
   const carried = useCarried(ref);
-  const warnings = rows.filter(
-    (r) => r.level !== "info" && rowConcerns(r, ref, carried, summary.nodeId),
-  ).length;
+  const { error, warn } = countLevels(
+    rows.filter((r) => rowConcerns(r, ref, carried, summary.nodeId)),
+  );
+  const toFix = error + warn;
   const kinds = Object.entries(summary.byKind ?? {})
     .filter(([, n]) => (n ?? 0) > 0)
     .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
   const name = agentLabel(summary.agent);
   return (
     <Panel
-      as="button"
+      as={PlaceLink}
       className="dz-char"
       current={current}
-      onClick={onOpen}
-      aria-label={`${name}, ${vendorLabel(summary.vendor)}, ${formatNumber(summary.total)} tokens at start${summary.unknown ? `, ${summary.unknown} of unknown size` : ""}${warnings ? `, ${warnings} warnings` : ""}`}
+      place={{ route: "context", context: ref }}
+      aria-label={`${name}, ${vendorLabel(summary.vendor)}, ${formatNumber(summary.total)} tokens at start${summary.unknown ? `, ${summary.unknown} of unknown size` : ""}${toFix ? `, ${toFix} to fix` : ""}`}
     >
       <Emblem vendor={summary.vendor} subagent={summary.agent !== null} />
       <span className="dz-char-nm">{name}</span>
@@ -192,10 +192,10 @@ function AgentCard({
             over {summary.level === "error" ? "fail" : "warn"}
           </span>
         )}
-        {warnings > 0 && (
-          <span className="text-warn">
-            <span aria-hidden="true">▲</span>
-            {warnings}
+        {toFix > 0 && (
+          <span className={error > 0 ? "text-error" : "text-warn"}>
+            <span aria-hidden="true">{error > 0 ? "✕" : "▲"}</span>
+            {toFix}
           </span>
         )}
       </span>

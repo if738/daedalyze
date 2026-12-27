@@ -1,27 +1,27 @@
 import type { Problem } from "@daedalyze/server/protocol";
-import { useState } from "react";
+import { copyLabel, copyStatus, useClipboard } from "../../copy.ts";
 import { plural } from "../../format.ts";
 import { LevelTag, Panel, SectionHeader, SourceLink } from "../../ui/index.ts";
 
 /** A command to run in a terminal, with a copy button. */
 export function CommandLine({ command }: { command: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useClipboard();
   return (
     <div className="tx-cmd">
       <code>{command}</code>
-      <button
-        type="button"
-        className="dz-textbtn dz-link"
-        onClick={() => {
-          void navigator.clipboard?.writeText(command).then(
-            () => setCopied(true),
-            () => setCopied(false),
-          );
-        }}
-        aria-label={`Copy: ${command}`}
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
+      {copy && (
+        <button
+          type="button"
+          className="dz-textbtn dz-link"
+          onClick={() => copy(command)}
+          aria-label={`Copy: ${command}`}
+        >
+          {copyLabel(copied)}
+        </button>
+      )}
+      <span role="status" className="sr-only">
+        {copyStatus(copied, "the command")}
+      </span>
     </div>
   );
 }

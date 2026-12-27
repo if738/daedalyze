@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { formatNumber, shortTokens } from "../format.ts";
 import { kindLabel } from "../labels.ts";
+import { type Fold, foldSegments, isFold } from "./capacityFold.ts";
 import { KindChip, kindStyle } from "./primitives.tsx";
 
 /** One item on the capacity bar. */
@@ -25,10 +26,12 @@ export interface CapacitySegment {
   title?: string;
 }
 
-/** Segments narrower than this share of the bar get a callout under it instead of an inner label. */
 /** Limits closer than this share of the scale get their labels on opposite sides. */
 const CLOSE_LIMITS = 0.2;
+/** Segments narrower than this share of the bar get a callout under it instead of an inner label. */
 const LABEL_SHARE = 0.2;
+/** Callouts of single items; the smaller ones are counted. */
+const CALLOUTS = 8;
 /** Width of one `?` slot, gap included. */
 const UNKNOWN_SLOT = 49;
 
@@ -36,11 +39,13 @@ const UNKNOWN_SLOT = 49;
  * The capacity bar of the Loadout: an agent's context at session start as
  * slanted segments, widest first, coloured by kind. Props:
  * - `segments`: the items (see `CapacitySegment`); order is kept, so sort them.
+ *   Small ones of one kind are drawn as one (`capacityFold.ts`).
  * - `warn` / `fail`: limits drawn as vertical ticks (`WARN 10k`); the scale
  *   then reaches 5 % past the higher one. `limitNote` is added to their labels.
  * - `max`: a scale of your own (tokens at 100 %).
  * - `onSelect(id)`: segments and callouts are buttons (open the item page).
  * - `highlight`: id of a segment to light up (hover elsewhere).
+ * - `onFold()`: what a segment of several items opens, such as the list of them all.
  * - `callouts` (default true): chips for segments too narrow for a label.
  * - `size`: `md` (64 px) or `sm` (40 px, no inner labels).
  * - `label`: accessible name of the group.
@@ -52,6 +57,7 @@ export function CapacityBar({
   max,
   limitNote,
   onSelect,
+  onFold,
   highlight,
   callouts = true,
   size = "md",
@@ -63,45 +69,45 @@ export function CapacityBar({
   max?: number;
   limitNote?: string;
   onSelect?: (id: string) => void;
+  onFold?: () => void;
   highlight?: string;
   callouts?: boolean;
   size?: "md" | "sm";
   label?: string;
 }) {
-  const known = segments.filter((s) => s.tokens !== null);
-  const unknown = segments.filter((s) => s.tokens === null);
-  const used = known.reduce((sum, s) => sum + (s.tokens ?? 0), 0);
+  const used = segments.reduce((sum, s) => sum + (s.tokens ?? 0), 0);
   const scale = Math.max(
     max ?? 0,
     warn || fail ? Math.max(used, warn ?? 0, fail ?? 0) * 1.05 : used,
     1,
   );
+  const { known, unknown } = foldSegments(segments, scale);
   const fill = Math.min((used / scale) * 100, 100);
   const unknownWidth = unknown.length * UNKNOWN_SLOT;
-  const describe = (s: CapacitySegment) =>
-    `${s.label}, ${s.tokens === null ? "size unknown" : `${formatNumber(s.tokens)} tokens`}, ${kindLabel(s.kind)}${s.dead ? ", dead weight" : ""}${s.off ? ", switched off" : ""}`;
+  const describe = (s: CapacitySegment | Fold) =>
+    `${s.label}, ${isFold(s) ? "together " : ""}${s.tokens === null ? "size unknown" : `${formatNumber(s.tokens)} tokens`}, ${kindLabel(s.kind)}${s.dead ? ", dead weight" : ""}${s.off ? ", switched off" : ""}`;
   const title = (s: CapacitySegment) =>
     s.title ??
     `${s.label}: ${s.tokens === null ? "size unknown" : `${formatNumber(s.tokens)} tok`}${s.dead ? " · dead weight: never used" : ""}${s.off ? " · off (what-if)" : ""}`;
+  const lit = (s: CapacitySegment | Fold) =>
+    highlight !== undefined &&
+    (s.id === highlight || (isFold(s) && s.items.some((i) => i.id === highlight)));
+  const pick = (s: CapacitySegment | Fold) =>
+    s.base ? undefined : isFold(s) ? onFold : onSelect && (() => onSelect(s.id));
   const segment = (s: CapacitySegment, i: number, style: CSSProperties, inner: ReactNode) => {
     const props = {
       className: "dz-seg-k",
-      style: kindStyle(s.kind, { ...style, animationDelay: `${i * 45}ms` }),
+      style: kindStyle(s.kind, { ...style, animationDelay: `${Math.min(i * 45, 400)}ms` }),
       "data-dead": s.dead ? "" : undefined,
       "data-off": s.off ? "" : undefined,
       "data-base": s.base ? "" : undefined,
       "data-unknown": s.tokens === null ? "" : undefined,
-      "data-hl": highlight === s.id ? "" : undefined,
+      "data-hl": lit(s) ? "" : undefined,
       title: title(s),
     };
-    return onSelect && !s.base ? (
-      <button
-        key={s.id}
-        type="button"
-        aria-label={describe(s)}
-        onClick={() => onSelect(s.id)}
-        {...props}
-      >
+    const onClick = pick(s);
+    return onClick ? (
+      <button key={s.id} type="button" aria-label={describe(s)} onClick={onClick} {...props}>
         {inner}
       </button>
     ) : (
@@ -143,7 +149,11 @@ export function CapacityBar({
         ]
       : [],
   );
-  const narrow = [...known.filter((s) => (s.tokens ?? 0) / scale < LABEL_SHARE), ...unknown];
+  const narrow = known.filter((s) => (s.tokens ?? 0) / scale < LABEL_SHARE);
+  const single = narrow.filter((s) => !isFold(s));
+  const named = new Set(single.slice(0, CALLOUTS));
+  const chips = [...narrow.filter((s) => isFold(s) || named.has(s)), ...unknown];
+  const more = single.length - named.size;
   return (
     <div>
       <div className="dz-capwrap">
@@ -183,7 +193,7 @@ export function CapacityBar({
                   known.length + i,
                   { flex: "0 0 46px" },
                   <span className="dz-seg-lab items-center" style={{ padding: 0 }}>
-                    <b>?</b>
+                    <b>{isFold(s) ? `? ×${s.items.length}` : "?"}</b>
                   </span>,
                 ),
               )}
@@ -192,9 +202,9 @@ export function CapacityBar({
         </div>
         {ticks}
       </div>
-      {callouts && narrow.length > 0 && (
+      {callouts && chips.length > 0 && (
         <div className="dz-callouts">
-          {narrow.map((s) => (
+          {chips.map((s) => (
             <KindChip
               key={s.id}
               kind={s.kind}
@@ -205,9 +215,10 @@ export function CapacityBar({
               dead={s.dead}
               off={s.off}
               title={title(s)}
-              onClick={onSelect && !s.base ? () => onSelect(s.id) : undefined}
+              onClick={pick(s)}
             />
           ))}
+          {more > 0 && <span className="dz-callmore">+{more} smaller</span>}
         </div>
       )}
     </div>

@@ -118,7 +118,25 @@ describe("removal of a component no session used", () => {
         kind: "choice",
         patch: { ops: [{ op: "remove", id: node.id }] },
       },
+      {
+        title: "Keep it, and say better when to use it",
+        kind: "input",
+        patch: {
+          ops: [
+            {
+              op: "setField",
+              id: node.id,
+              field: "description",
+              value: "Use it when a release is due.",
+            },
+          ],
+        },
+        input: { op: 0, label: "When to use this skill" },
+      },
     ]);
+    // Nothing picks a command or a server by its description.
+    const command = skill("c", { kind: "command" });
+    expect(fixer(harness({ nodes: [command], edges: [] }))(unused(command))).toHaveLength(1);
     expect(fixes(unused(node, 19))).toEqual([]);
   });
 
@@ -129,13 +147,13 @@ describe("removal of a component no session used", () => {
     const to = (type: "references" | "overrides") =>
       fixer(harness({ nodes: [node, other], edges: [{ type, from: other.id, to: node.id }] }));
     expect(to("references")(unused(node))).toEqual([]);
-    expect(to("overrides")(unused(node))).toHaveLength(1);
+    expect(to("overrides")(unused(node))).toHaveLength(2);
   });
 
   it("is not offered while something else is read from the same file, by a link too", () => {
     const [node, other] = [skill("a"), skill("b", { vendor: "w" })];
     const ir = harness({ nodes: [node, other], edges: [] });
-    expect(fixer(ir)(unused(node))).toHaveLength(1);
+    expect(fixer(ir)(unused(node))).toHaveLength(2);
     expect(fixer(ir, { realFile: () => "same" })(unused(node))).toEqual([]);
   });
 });

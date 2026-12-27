@@ -18,12 +18,12 @@
   margin-bottom: 14px;
 }
 .sx-count {
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 .sx-hint {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
 }
 /* Column names: only the calm layout is a table (calm.css). */
@@ -81,7 +81,7 @@
   align-items: center;
   padding: 2px 12px 2px 8px;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   white-space: nowrap;
   color: var(--c);
   border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
@@ -97,18 +97,18 @@
   gap: 8px;
   overflow: hidden;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   line-height: 1.2;
   white-space: nowrap;
 }
 .sx-when b {
-  font-size: 15px;
+  font-size: var(--dz-text-md);
 }
 .sx-who > span,
 .sx-when > span {
   display: block;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -129,15 +129,15 @@
 }
 .sx-branch {
   font-family: var(--dz-mono);
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
 }
 .sx-id {
   font-family: var(--dz-mono);
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
 }
 .sx-kda b {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--dz-text-md);
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
@@ -155,28 +155,28 @@
 }
 .sx-spark-line {
   fill: none;
-  stroke: var(--dz-accent);
+  stroke: var(--dz-series);
   stroke-width: 1.4;
   stroke-linejoin: round;
 }
 .sx-spark-dot {
-  fill: var(--dz-accent);
+  fill: var(--dz-series);
 }
 .sx-spark-cut {
-  stroke: var(--dz-accent);
+  stroke: var(--dz-fg-2);
   stroke-width: 1.5;
   stroke-dasharray: 2 2;
 }
 .sx-nospark {
   width: 112px;
-  font-size: 11px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 .sx-peak {
   display: flex;
   flex-direction: column;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--dz-text-sm);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -184,7 +184,7 @@
 .sx-kda small {
   font-family: var(--dz-font);
   font-weight: 400;
-  font-size: 10.5px;
+  font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
 .sx-kda {
@@ -201,9 +201,12 @@
   align-items: center;
   gap: 7px;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   color: var(--dz-fg-2);
   white-space: nowrap;
+}
+.sx-skill > :first-child {
+  flex: none;
 }
 .sx-skill > i {
   flex: none;
@@ -224,7 +227,7 @@
 }
 .sx-badge {
   padding: 1px 8px;
-  font-size: 12px;
+  font-size: var(--dz-text-xs);
   white-space: nowrap;
   border: 1px solid currentColor;
 }
@@ -290,5 +293,9 @@
   }
   .sx-hint {
     display: none;
+  }
+  /* The names differ at their end, so there it is not cut. */
+  .sx-name {
+    -webkit-line-clamp: 4;
   }
 }

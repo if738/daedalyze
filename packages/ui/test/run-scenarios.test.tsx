@@ -140,7 +140,7 @@ describe("running scenarios from the Tests screen", () => {
     const limit = within(dialog).getByLabelText("Cost limit in dollars");
     for (const value of ["", "0", "much"]) {
       fireEvent.change(limit, { target: { value } });
-      expect(dialog.textContent).toContain("The limit has to be more than 0 dollars");
+      expect(dialog.textContent).toContain("More than 0 dollars, and at most 10,000.");
       expect(within(dialog).getByRole("button", { name: "Start" })).toHaveProperty(
         "disabled",
         true,
@@ -179,7 +179,15 @@ describe("running scenarios from the Tests screen", () => {
   it("finds a running batch after a reload, stops it, and fetches the results at its end", async () => {
     const { state, transport } = server({}, BATCH);
     renderWith(<TestsScreen />, transport);
-    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop…" }));
+    // It costs money either way, so it asks; and the way back has the focus.
+    const question = screen.getByRole("alertdialog", { name: /What ended is kept/ });
+    expect(document.activeElement).toBe(within(question).getByRole("button", { name: "Go on" }));
+    fireEvent.click(document.activeElement as HTMLElement);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(transport.requests.some((r) => r.method === "runs/cancel")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Stop…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop the runs" }));
     expect(await screen.findByRole("button", { name: "Stopping…" })).toHaveProperty(
       "disabled",
       true,
@@ -207,7 +215,7 @@ describe("running scenarios from the Tests screen", () => {
       },
     });
     renderWith(<TestsScreen />, transport);
-    await screen.findByRole("button", { name: "Stop" });
+    await screen.findByRole("button", { name: "Stop…" });
     lost = true;
     expect(
       await screen.findByText(/does not answer just now/, {}, { timeout: 4_000 }),
@@ -225,7 +233,7 @@ describe("running scenarios from the Tests screen", () => {
     state.batch = BATCH;
     const before = transport.requests.length;
     act(() => transport.notify("workspace/changed", { reason: "runs" }));
-    expect(await screen.findByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Stop…" })).toBeTruthy();
     const after = new Set(transport.requests.slice(before).map((r) => r.method));
     expect([...after].filter((m) => !["runs/state", "tests/get"].includes(m))).toEqual([]);
   });

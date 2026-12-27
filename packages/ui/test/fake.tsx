@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { configure, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { createQueryClient, TransportContext } from "../src/api.ts";
+import { clock } from "../src/labels.ts";
 import { useUi } from "../src/store.ts";
 import { type FileLocation, RpcError, type Transport } from "../src/transport.ts";
 import data from "./data/basic.json" with { type: "json" };
@@ -15,6 +16,9 @@ interface Recorded {
   params?: unknown;
   result: unknown;
 }
+
+// The recorded sessions are of the weeks before this day.
+clock.now = () => Date.parse("2026-12-27T12:00:00Z");
 
 const calls = (data as { calls: Recorded[] }).calls;
 
@@ -95,6 +99,7 @@ export function resetUi(): void {
     live: undefined,
     event: undefined,
     missing: undefined,
+    view: undefined,
     history: [],
     importProgress: undefined,
     palette: { open: false, query: "" },

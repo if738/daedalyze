@@ -22,7 +22,7 @@ import {
   sessionName,
   vendorLabel,
 } from "../labels.ts";
-import { GROUP_OF, NAV_ROUTES, NAV_TITLES, type NavRoute, ROUTE_TITLES, useUi } from "../store.ts";
+import { GROUP_OF, NAV_ROUTES, type NavRoute, ROUTE_TITLES, useUi } from "../store.ts";
 import { saveTheme, THEMES, themeHint, themeLabel } from "../theme.ts";
 import { Icon } from "../ui/icons.tsx";
 import { Kbd } from "../ui/primitives.tsx";
@@ -115,10 +115,10 @@ function useOlderSession(query: string, enabled: boolean): PaletteEntry | undefi
   };
 }
 
-/** Where a screen is in the navigation, when its own name does not say it: `Structure › Graph`. */
+/** Where a screen is in the navigation, when its own name does not say it: `Structure › Vendors`. */
 function subOf(route: NavRoute): string | undefined {
-  const { title, routes } = GROUP_OF[route];
-  return routes.length > 1 ? `${title} › ${NAV_TITLES[route]}` : undefined;
+  const { title } = GROUP_OF[route];
+  return title === ROUTE_TITLES[route] ? undefined : `${title} › ${ROUTE_TITLES[route]}`;
 }
 
 /** The store now: actions of the entries read it when they run. */

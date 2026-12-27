@@ -90,6 +90,14 @@ const infoOf = (adapter: HarnessAdapter, s: LiveSession): LiveSessionInfo => ({
  * not touched. Clients pull with a cursor and may wait for news, so every
  * transport works, and a client that goes away leaves nothing to clean up.
  */
+/** What waits for the user comes first; the rest, and those among themselves, newest first. */
+export const waitingFirst = (
+  a: Pick<LiveSessionInfo, "status" | "startedAt">,
+  b: Pick<LiveSessionInfo, "status" | "startedAt">,
+): number =>
+  Number(b.status === "waiting") - Number(a.status === "waiting") ||
+  (b.startedAt ?? "").localeCompare(a.startedAt ?? "");
+
 export class LiveSessions {
   private readonly followed = new Map<string, Followed>();
 
@@ -141,7 +149,7 @@ export class LiveSessions {
     const sessions = lists
       .flat()
       .map((s) => ({ ...s, ...labelled?.(s) }))
-      .sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? ""));
+      .sort(waitingFirst);
     return {
       cursor: createHash("sha256").update(JSON.stringify(sessions)).digest("hex").slice(0, 16),
       sessions,

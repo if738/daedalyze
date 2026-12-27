@@ -15,6 +15,7 @@
 import { useEffect, useRef } from "react";
 import { plural } from "../../format.ts";
 import { Icon } from "../../ui/icons.tsx";
+import { useWheel } from "../../ui/useWheel.ts";
 import {
   along,
   aspectOf,
@@ -473,7 +474,10 @@ export function GraphCanvas(props: Props) {
         st.strand.assumed
           ? [0.1 * px, (width + 3) * px]
           : st.relation === "can"
-            ? [4 * px, 4.5 * px]
+            ? // Work that goes to another agent: a dash and a dot, as in the legend.
+              Object.keys(st.strand.types).every((t) => t === "canDelegate")
+              ? [7 * px, 4 * px, 0.1 * px, 4 * px]
+              : [4 * px, 4.5 * px]
             : st.relation === "asked"
               ? [11 * px, 4 * px]
               : [],
@@ -782,6 +786,19 @@ export function GraphCanvas(props: Props) {
     return over;
   };
 
+  useWheel(canvas, (e) => {
+    const s = state.current;
+    const at = toWorld(e);
+    s.follow = false;
+    s.moved = true;
+    const k = Math.min(Math.max(s.view.k * Math.exp(-e.deltaY * 0.0015), MIN_ZOOM), MAX_ZOOM);
+    // Zoom around the pointer: the world point under it stays there.
+    s.view.x = at.sx - s.size.w / 2 - at.x * k;
+    s.view.y = at.sy - s.size.h / 2 - at.y * k;
+    s.view.k = k;
+    wake();
+  });
+
   return (
     <div
       className="dz-gcanvas"
@@ -928,18 +945,6 @@ export function GraphCanvas(props: Props) {
             const halo = haloAt(at.x, at.y);
             if (halo) s.props.onClose(halo);
           }
-        }}
-        onWheel={(e) => {
-          const s = state.current;
-          const at = toWorld(e);
-          s.follow = false;
-          s.moved = true;
-          const k = Math.min(Math.max(s.view.k * Math.exp(-e.deltaY * 0.0015), MIN_ZOOM), MAX_ZOOM);
-          // Zoom around the pointer: the world point under it stays there.
-          s.view.x = at.sx - s.size.w / 2 - at.x * k;
-          s.view.y = at.sy - s.size.h / 2 - at.y * k;
-          s.view.k = k;
-          wake();
         }}
       />
       <div className="dz-gtip" ref={tip} hidden>

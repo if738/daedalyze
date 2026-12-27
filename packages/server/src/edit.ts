@@ -34,7 +34,8 @@ import {
   lintHarness,
   loadHarness,
 } from "./host.ts";
-import type { EditFile, EditFinding, EditPreview, EditResult } from "./protocol.ts";
+import { limitEdits } from "./limit.ts";
+import type { EditFile, EditFinding, EditPreview, EditResult, LimitParams } from "./protocol.ts";
 import { addsRuns, newRuns, refusedRun, stoppedBy } from "./runs.ts";
 
 /**
@@ -43,8 +44,9 @@ import { addsRuns, newRuns, refusedRun, stoppedBy } from "./runs.ts";
  * after, so what is written is exactly what was shown.
  */
 
-/** A patch, and with it new scenarios: files of the tool, which no adapter writes. */
+/** A patch, and with it files of the tool, which no adapter writes: new scenarios, a token limit. */
 export interface Change extends IRPatch {
+  limit?: LimitParams;
   scenarios?: readonly { file: string; text: string }[];
 }
 
@@ -124,9 +126,11 @@ async function editsIn(
 async function planIn(harness: Harness, patch: Change): Promise<Plan> {
   const result = await editsIn(harness, patch);
   if ("refused" in result) return result;
+  const limit = patch.limit ? await limitEdits(harness.repo, patch.limit) : [];
+  if ("cannot" in limit) return { refused: [{ op: 0, reason: limit.cannot }] };
   try {
     const scenarios = (patch.scenarios ?? []).map(({ file, text }) => ({ file, create: text }));
-    const edits = [...result.edits, ...scenarios];
+    const edits = [...result.edits, ...scenarios, ...limit];
     return { harness, changes: await resolveEdits(harness.repo.root, edits), edits };
   } catch (error) {
     if (!(error instanceof WriteError)) throw error;

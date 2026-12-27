@@ -31,17 +31,19 @@ import {
   ErrorView,
   Icon,
   KindIcon,
+  LinkButton,
   Loading,
   OriginTag,
+  PlaceLink,
   Segmented,
 } from "../../ui/index.ts";
 import { durationOf, formatDuration } from "../sessions/list.ts";
 import { type Alert, alertsOf, alertsOfWorks } from "./alerts.ts";
-import { AlertPills, DetailLevel, Doors, Finder, Zoom } from "./Controls.tsx";
+import { AlertPills, DetailLevel, Doors, Finder, LookMenu, Zoom } from "./Controls.tsx";
 import { type Detail, lasting, storeDetail, storedDetail } from "./detail.ts";
 import { useLiveFeed } from "./feed.ts";
 import { LiveCanvas, type Move, PART_TOKEN } from "./LiveCanvas.tsx";
-import { LOOKS, type LookInfo, type LookName, storedLook, storeLook } from "./looks/index.ts";
+import { LOOKS, type LookInfo, storedLook, storeLook } from "./looks/index.ts";
 import {
   agentState,
   contextParts,
@@ -76,6 +78,7 @@ import {
 } from "./text.ts";
 import { type Work, worksOf } from "./works.ts";
 import "../graph/graph.css";
+import { MiddleCut } from "../../ui/MiddleCut.tsx";
 import "./live.css";
 
 /** How often the list of running sessions is read while it is on screen. */
@@ -162,7 +165,6 @@ const plainTitle = (s: LiveSessionInfo): string =>
 const titleOf = (s: LiveSessionInfo): string => s.label?.name || plainTitle(s);
 
 function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
-  const showLive = useUi((u) => u.showLive);
   const root = useRpc("initialize").data?.root;
   const where = repoPath(s.cwd, root);
   const { terminal } = useHost();
@@ -174,14 +176,15 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
   ].filter(Boolean);
   return (
     <li className="lv-session-row">
-      <button
-        type="button"
+      <PlaceLink
         className="lv-session"
-        onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+        place={{ route: "live", live: { vendor: s.vendor, sessionId: s.sessionId } }}
       >
         <i className="lv-dot" data-status={s.status} aria-hidden="true" />
         <span className="lv-session-main">
-          <b>{titleOf(s)}</b>
+          <b>
+            <MiddleCut text={titleOf(s)} />
+          </b>
           <small>{facts.join(" · ")}</small>
         </span>
         <span className="lv-session-side">
@@ -196,7 +199,7 @@ function SessionRow({ s, now }: { s: LiveSessionInfo; now: number }) {
           </span>
           {s.startedAt && <small>open for {duration(now - Date.parse(s.startedAt))}</small>}
         </span>
-      </button>
+      </PlaceLink>
       {terminal && <TerminalButton session={s.sessionId} />}
     </li>
   );
@@ -283,12 +286,11 @@ function NoticesButton() {
 
 function Picker() {
   const list = useLiveList();
-  const showLive = useUi((s) => s.showLive);
   const now = useNow(true);
   const wait = (
-    <Button kind="secondary" onClick={() => showLive("new")}>
+    <LinkButton kind="secondary" place={{ route: "live", live: "new" }}>
       Wait for a new session
-    </Button>
+    </LinkButton>
   );
   const sessions = list.data?.sessions ?? [];
   return (
@@ -330,8 +332,6 @@ function Picker() {
 const RECENT = 5;
 
 function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
-  const showLive = useUi((s) => s.showLive);
-  const showScreen = useUi((s) => s.showScreen);
   const recent = useRpc("sessions/list", { limit: RECENT + running.length });
   const live = new Set(running.map(keyOf));
   const sessions = (recent.data?.sessions ?? []).filter((s) => !live.has(keyOf(s)));
@@ -343,14 +343,15 @@ function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
       <ul className="lv-sessions">
         {sessions.slice(0, RECENT).map((s) => (
           <li key={keyOf(s)}>
-            <button
-              type="button"
+            <PlaceLink
               className="lv-session"
-              onClick={() => showLive({ vendor: s.vendor, sessionId: s.sessionId })}
+              place={{ route: "live", live: { vendor: s.vendor, sessionId: s.sessionId } }}
             >
               <i className="lv-dot" aria-hidden="true" />
               <span className="lv-session-main">
-                <b>{sessionName(s)}</b>
+                <b>
+                  <MiddleCut text={sessionName(s)} />
+                </b>
                 <small>
                   {sessionFacts(s)} · {shortId(s.sessionId)}
                 </small>
@@ -358,13 +359,13 @@ function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
               <span className="lv-session-side">
                 <small>{formatDuration(durationOf(s))}</small>
               </span>
-            </button>
+            </PlaceLink>
           </li>
         ))}
       </ul>
-      <Button kind="text" size="sm" onClick={() => showScreen("sessions")}>
+      <LinkButton kind="text" size="sm" place={{ route: "sessions" }}>
         All sessions
-      </Button>
+      </LinkButton>
     </section>
   );
 }
@@ -373,7 +374,6 @@ function Recent({ running }: { running: readonly LiveSessionInfo[] }) {
 function Waiting() {
   const list = useLiveList();
   const attach = useUi((s) => s.attachLive);
-  const showLive = useUi((s) => s.showLive);
   const since = useUi((s) => s.since);
   const known = useRef<Set<string> | undefined>(undefined);
   const sessions = list.data?.sessions;
@@ -396,9 +396,9 @@ function Waiting() {
         title="Waiting for a new session"
         meta="The next session started in this repository opens here by itself."
         actions={
-          <Button kind="secondary" onClick={() => showLive()}>
+          <LinkButton kind="secondary" place={{ route: "live" }}>
             Running sessions
-          </Button>
+          </LinkButton>
         }
       />
       {list.error && !list.data ? (
@@ -439,6 +439,7 @@ function Followed({ target }: { target: SessionRef }) {
   return <Session target={target} structure={structure.data} />;
 }
 
+type Pane = "graph" | "details";
 type Side = "feed" | "nodes" | "hints";
 
 function Session({
@@ -462,6 +463,8 @@ function Session({
   const now = player.clock();
   const [selected, setSelected] = useState<NodeKey>();
   const [side, setSide] = useState<Side>("feed");
+  /** Which half a narrow panel shows. */
+  const [pane, setPane] = useState<Pane>("graph");
   const [move, setMove] = useState<Move>();
   const [detail, setDetail] = useState(storedDetail);
   const [look, setLook] = useState(storedLook);
@@ -486,10 +489,10 @@ function Session({
           hint="It does not run in this repository, and neither its log nor an import of it is here."
           actions={
             <>
-              <Button onClick={() => ui().showLive()}>Running sessions</Button>{" "}
-              <Button kind="secondary" onClick={() => ui().showScreen("sessions")}>
+              <LinkButton place={{ route: "live" }}>Running sessions</LinkButton>{" "}
+              <LinkButton kind="secondary" place={{ route: "sessions" }}>
                 Sessions
-              </Button>
+              </LinkButton>
             </>
           }
         />
@@ -551,15 +554,15 @@ function Session({
               />
             )}
             {past && (
-              <Button kind="secondary" onClick={() => ui().showSession(target)}>
+              <LinkButton kind="secondary" place={{ route: "session", session: target }}>
                 Session page
-              </Button>
+              </LinkButton>
             )}
             {feed.phase === "following" && <NoticesButton />}
             {running && host.terminal && <TerminalButton session={target.sessionId} />}
-            <Button kind="secondary" onClick={() => ui().showLive()}>
+            <LinkButton kind="secondary" place={{ route: "live" }}>
               Running sessions
-            </Button>
+            </LinkButton>
           </>
         }
       />
@@ -572,14 +575,22 @@ function Session({
       )}
       {untold && <p className="lv-note">{untold}</p>}
       <Totals feed={player} now={now} />
-      <div className="lv-body">
+      <Segmented<Pane>
+        label="Part of the screen"
+        className="lv-panes"
+        size="sm"
+        value={pane}
+        options={[
+          { value: "graph", label: "Graph" },
+          { value: "details", label: "Context and feed" },
+        ]}
+        onChange={setPane}
+      />
+      <div className="lv-body" data-pane={pane}>
         <div className="lv-graph">
           <div className="lv-tools">
-            <Segmented<LookName>
-              label="Look"
-              size="sm"
-              value={look}
-              options={LOOKS}
+            <LookMenu
+              look={look}
               onChange={(name) => {
                 setLook(name);
                 storeLook(name);
@@ -723,6 +734,13 @@ function useWantedMoment(player: Player, sessionId: string): void {
   }, [ready, wanted, sessionId, player]);
 }
 
+const STATE_SAID: Record<string, string> = {
+  busy: "The session works",
+  idle: "The session waits for you",
+  waiting: "The session asks you",
+  off: "The session ended",
+};
+
 /** What the session does now, in words: the same the canvas shows around the main agent. */
 function StateLine({ feed, now }: { feed: View; now: number }) {
   const { model, session } = feed;
@@ -753,9 +771,13 @@ function StateLine({ feed, now }: { feed: View; now: number }) {
             : "Thinking";
   }
   return (
-    <span className="lv-state" role="status">
+    <span className="lv-state">
       <i className="lv-dot" data-status={status} aria-hidden="true" />
       {text}
+      {/* Said when the state changes, not with every call. */}
+      <span className="sr-only" role="status">
+        {STATE_SAID[status]}
+      </span>
     </span>
   );
 }
@@ -763,7 +785,6 @@ function StateLine({ feed, now }: { feed: View; now: number }) {
 /** After the end: newer sessions, which `/clear` may have started, or a wait for the next. */
 function Ended({ target, startedAt }: { target: SessionRef; startedAt: string | undefined }) {
   const list = useLiveList();
-  const showLive = useUi((s) => s.showLive);
   const newer = (list.data?.sessions ?? []).filter(
     (s) => keyOf(s) !== keyOf(target) && (!startedAt || (s.startedAt ?? "") > startedAt),
   );
@@ -771,13 +792,13 @@ function Ended({ target, startedAt }: { target: SessionRef; startedAt: string | 
     <div className="lv-note">
       <span>The session ended; everything it logged is below.</span>
       {newer.slice(0, 2).map((s) => (
-        <Button key={keyOf(s)} size="sm" onClick={() => showLive(s)}>
+        <LinkButton key={keyOf(s)} size="sm" place={{ route: "live", live: s }}>
           Follow {titleOf(s).slice(0, 40)}
-        </Button>
+        </LinkButton>
       ))}
-      <Button kind="secondary" size="sm" onClick={() => showLive("new")}>
+      <LinkButton kind="secondary" size="sm" place={{ route: "live", live: "new" }}>
         Wait for a new session
-      </Button>
+      </LinkButton>
     </div>
   );
 }

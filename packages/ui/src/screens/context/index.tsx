@@ -12,7 +12,6 @@ import type { ContextSummary, SessionDetail } from "@daedalyze/server/protocol";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { keyOf, useLogsRead, useReload, useRpc, useTransport } from "../../api.ts";
-import { CopyButton } from "../../components.tsx";
 import { formatNumber, plural, shortId } from "../../format.ts";
 import { agentLabel, vendorLabel } from "../../labels.ts";
 import { AgentRail, AgentRailToggle } from "../../shell/AgentRail.tsx";
@@ -25,6 +24,7 @@ import {
 } from "../../shell/data.ts";
 import { FixQueue, FixQueueBar } from "../../shell/FixQueue.tsx";
 import { Frame } from "../../shell/Frame.tsx";
+import { useLimit } from "../../shell/limitState.ts";
 import { NoHarness, useNoHarness } from "../../shell/NoHarness.tsx";
 import { useNew } from "../../shell/newState.ts";
 import { countToFix, rowConcerns } from "../../shell/queueModel.ts";
@@ -39,21 +39,22 @@ import {
   type CapacitySegment,
   EmptyState,
   ErrorView,
+  LinkButton,
   Loading,
   OriginTag,
   type OriginTagKind,
   PageHeader,
+  PlaceLink,
   SectionHeader,
   Segmented,
-  SourceLink,
   StatTile,
   Term,
 } from "../../ui/index.ts";
+import { useViewOf } from "../../view.ts";
 import { useSessionsList } from "../sessions/state.ts";
 import { Guide } from "./Guide.tsx";
 import { Highlights } from "./Highlights.tsx";
 import {
-  CONFIG_FILE,
   day,
   type FirstCall,
   firstCallOf,
@@ -64,11 +65,10 @@ import {
   minus,
   partLabel,
   sortLines,
-  thresholdSnippet,
 } from "./model.ts";
 import { useFindingsByNode, useNodes } from "./parts.tsx";
 import { BenchShelf, GhostShelf, GrowthTable, HookShelf, LinkedShelf } from "./shelves.tsx";
-import { type ItemsView, LIMIT_ID, useLoadout } from "./state.ts";
+import { type ItemsView, useLoadout } from "./state.ts";
 import { ItemCards, type ItemsModel, measuredOn, RankList, Treemap, WhatIfBox } from "./views.tsx";
 import "./loadout.css";
 
@@ -76,7 +76,6 @@ import "./loadout.css";
 function NoAgent() {
   const init = useRpc("initialize");
   const ir = useRpc("workspace/ir");
-  const showScreen = useUi((s) => s.showScreen);
   const own = (init.data?.vendors ?? []).find((v) => v.adapter === "custom")?.vendors ?? [];
   const add = (
     <Button
@@ -103,7 +102,7 @@ function NoAgent() {
       hint={`${plural(count, "component")}, but no agent loads them by itself, so nothing is counted at session start. Agents read these files when CLAUDE.md or AGENTS.md points at them.`}
       actions={
         <>
-          <Button onClick={() => showScreen("structure")}>See it in Structure</Button>
+          <LinkButton place={{ route: "structure" }}>See it in Structure</LinkButton>
           {add}
         </>
       }
@@ -150,6 +149,7 @@ function AgentContext() {
       <div className="dz-stage ld-stage">
         {!error && !isPending && !missing && (
           <>
+            {agent && <AgentHead agent={agent} summary={agents.find((a) => sameAgent(agent, a))} />}
             <Highlights agent={agent} />
             <Guide />
           </>
@@ -180,7 +180,6 @@ function AgentContext() {
  * at the left already lists the agents there are.
  */
 function UnknownAgent({ agent, first }: { agent: ContextRef; first?: ContextSummary }) {
-  const showContext = useUi((s) => s.showContext);
   const reload = useReload();
   return (
     <>
@@ -197,9 +196,11 @@ function UnknownAgent({ agent, first }: { agent: ContextRef; first?: ContextSumm
       />
       <div className="flex flex-wrap gap-3">
         {first && (
-          <Button onClick={() => showContext({ vendor: first.vendor, agent: first.agent })}>
+          <LinkButton
+            place={{ route: "context", context: { vendor: first.vendor, agent: first.agent } }}
+          >
             Open {agentLabel(first.agent)} ({vendorLabel(first.vendor)})
-          </Button>
+          </LinkButton>
         )}
         <Button
           kind="secondary"
@@ -249,6 +250,78 @@ function useFirstCalls(
   };
 }
 
+/**
+ * The agent and what it costs: the first thing on the page, above what is wrong with the whole
+ * harness. It stays while the parts under it change from one agent to the next.
+ */
+function AgentHead({ agent, summary }: { agent: ContextRef; summary?: ContextSummary }) {
+  const report = useRpc("context/get", { vendor: agent.vendor, agent: agent.agent }).data?.report;
+  const nodes = useNodes();
+  const off = useLoadout((s) => s.off);
+  const name = agentLabel(agent.agent);
+  const vendor = vendorLabel(agent.vendor);
+  const agentNode = summary?.nodeId ? nodes.get(summary.nodeId) : undefined;
+  const model = agentNode?.kind === "agent" ? agentNode.model : undefined;
+  const origin: OriginTagKind = report?.counter.method === "local" ? "est" : "config";
+  const lines = report?.lines ?? [];
+  const saved = lines.reduce((s, l) => s + (off.has(l.nodeId) ? (l.tokens ?? 0) : 0), 0);
+  const total = report?.total ?? 0;
+  const eff = total - saved;
+  const level = report && levelOf(eff, limitOf(report.threshold));
+  const unknown = lines.filter((l) => l.tokens === null).length;
+  return (
+    <>
+      <PageHeader
+        eyebrow={`${vendor} · ${agent.agent === null ? "main agent" : "subagent"}`}
+        title={name}
+        meta={
+          <>
+            What this agent carries into its <Term id="context">context</Term> at every session
+            start, before the first prompt.
+            {model ? (
+              <>
+                {" "}
+                Model: <b>{model}</b>.
+              </>
+            ) : null}
+          </>
+        }
+        aside={
+          report && (
+            <BigNumber
+              value={
+                <>
+                  {saved > 0 && <s className="ld-was">{formatNumber(total)}</s>}
+                  {formatNumber(eff)}
+                </>
+              }
+              unit="tok"
+              origin={origin}
+              tone={level ? "bad" : undefined}
+              caption={
+                <>
+                  your items at session start
+                  {unknown > 0 && ` · +${unknown} of unknown size`}
+                  {saved > 0 && <span className="text-ok"> · what-if {minus(saved)}</span>}
+                  {level && (
+                    <span className={level === "error" ? "text-error" : "text-warn"}>
+                      {" "}
+                      · over the {level === "error" ? "fail" : "warn"} limit
+                    </span>
+                  )}
+                </>
+              }
+            />
+          )
+        }
+      />
+
+      <UserLayerNote />
+      <NotInFilesNote vendor={agent.vendor} />
+    </>
+  );
+}
+
 function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSummary }) {
   const report = useRpc("context/get", { vendor: agent.vendor, agent: agent.agent });
   const nodes = useNodes();
@@ -263,8 +336,14 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   const setView = useLoadout((s) => s.setView);
   const bar = useLoadout((s) => s.bar);
   const setBar = useLoadout((s) => s.setBar);
+  useViewOf(
+    { view: view === "cards" ? undefined : view, bar: bar === "first" ? bar : undefined },
+    (said) => {
+      setView(said.view === "list" || said.view === "treemap" ? said.view : "cards");
+      setBar(said.bar === "first" ? "first" : "items");
+    },
+  );
   const resetOff = useLoadout((s) => s.resetOff);
-  const showScreen = useUi((s) => s.showScreen);
   const showNode = useUi((s) => s.showNode);
 
   const vendorSessions = useMemo(
@@ -286,7 +365,6 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   const saved = lines.reduce((s, l) => s + (off.has(l.nodeId) ? (l.tokens ?? 0) : 0), 0);
   const eff = r.total - saved;
   const limit = limitOf(r.threshold);
-  const level = levelOf(eff, limit);
   const unknown = lines.filter((l) => l.tokens === null).length;
   // Dead weight of unknown size (MCP tool schemas) is not 0: say so instead of "0 tok".
   const deadUnknown = lines.filter((l) => l.usage?.uses === 0 && l.tokens === null).length;
@@ -307,8 +385,6 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   const own = countToFix(rows.filter((row) => rowConcerns(row, agent, carried, summary?.nodeId)));
   const stats = firstCallStats(first.calls);
   const base = mode === "first" && stats ? Math.max(stats.median - eff, 0) : 0;
-  const agentNode = summary?.nodeId ? nodes.get(summary.nodeId) : undefined;
-  const model = agentNode?.kind === "agent" ? agentNode.model : undefined;
 
   const segments: CapacitySegment[] = lines.map((l) => ({
     id: l.nodeId,
@@ -350,6 +426,8 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   const hooks = vendorNodes.filter((n) => n.kind === "hook");
   const coverageRows = new Map((coverage.data?.rows ?? []).map((row) => [row.nodeId, row]));
   const ghosts = (coverage.data?.unbound ?? []).filter((g) => g.vendor === agent.vendor);
+  const setLimit = () =>
+    useLimit.getState().open({ ...agent, total: r.total, ...(limit ? { threshold: limit } : {}) });
   const offNames = [...off].map((id) => nodes.get(id)?.name ?? id);
 
   return (
@@ -378,52 +456,6 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           </span>
         </output>
       )}
-      <PageHeader
-        eyebrow={`${vendor} · ${agent.agent === null ? "main agent" : "subagent"}`}
-        title={name}
-        meta={
-          <>
-            What this agent carries into its <Term id="context">context</Term> at every session
-            start, before the first prompt.
-            {model ? (
-              <>
-                {" "}
-                Model: <b>{model}</b>.
-              </>
-            ) : null}
-          </>
-        }
-        aside={
-          <BigNumber
-            value={
-              <>
-                {saved > 0 && <s className="ld-was">{formatNumber(r.total)}</s>}
-                {formatNumber(eff)}
-              </>
-            }
-            unit="tok"
-            origin={origin}
-            tone={level ? "bad" : undefined}
-            caption={
-              <>
-                your items at session start
-                {unknown > 0 && ` · +${unknown} of unknown size`}
-                {saved > 0 && <span className="text-ok"> · what-if {minus(saved)}</span>}
-                {level && (
-                  <span className={level === "error" ? "text-error" : "text-warn"}>
-                    {" "}
-                    · over the {level === "error" ? "fail" : "warn"} limit
-                  </span>
-                )}
-              </>
-            }
-          />
-        }
-      />
-
-      <UserLayerNote />
-      <NotInFilesNote vendor={agent.vendor} />
-
       <div className="ld-barhead">
         <CapacityLegend
           kinds={kinds}
@@ -455,6 +487,10 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           warn={mode === "items" ? limit?.warn : undefined}
           fail={mode === "items" ? limit?.fail : undefined}
           onSelect={showNode}
+          onFold={() => {
+            setView("list");
+            document.getElementById("ld-items")?.scrollIntoView({ block: "start" });
+          }}
           label={`Context of ${name} at session start, by item`}
         />
       ) : null}
@@ -478,10 +514,18 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           {limit.fail !== undefined && (
             <span className="text-error">fail {formatNumber(limit.fail)}</span>
           )}{" "}
-          <OriginTag origin="config" />
+          <OriginTag origin="config" />{" "}
+          <Button kind="text" onClick={setLimit} aria-label="Change the token limits">
+            Change
+          </Button>
         </p>
       ) : (
-        <ThresholdHint agent={agent.agent} total={r.total} />
+        <p className="ld-capfoot">
+          No <Term id="limit">token limit</Term> set for this agent.{" "}
+          <Button kind="text" onClick={setLimit} aria-label="Set a token limit">
+            Set one
+          </Button>
+        </p>
       )}
       {lines.some((l) => l.kind === "mcpServer" && l.tokens === null) && (
         <p className="ld-dim">
@@ -535,6 +579,7 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
           value={own.toFix}
           unit="for this agent"
           detail={own.notes > 0 ? `and ${plural(own.notes, "note")}` : "no notes"}
+          className="ld-tofix"
           onClick={openQueue}
           title={`Open the fix queue: ${own.toFix} to fix about ${name}`}
         />
@@ -550,17 +595,13 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
                   ? "import sessions to see use"
                   : "its session logs are not read"}{" "}
               <OriginTag origin="logs" /> ·{" "}
-              <button
-                type="button"
-                className="dz-link dz-textbtn"
-                onClick={() => {
-                  useSessionsList.getState().set({ vendor: agent.vendor, scrollTop: 0 });
-                  showScreen("sessions");
-                }}
+              <PlaceLink
+                onGo={() => useSessionsList.getState().set({ vendor: agent.vendor, scrollTop: 0 })}
+                place={{ route: "sessions" }}
                 title={`The ${vendor} sessions`}
               >
-                history
-              </button>
+                see them
+              </PlaceLink>
             </>
           }
         />
@@ -630,41 +671,6 @@ function Loadout({ agent, summary }: { agent: ContextRef; summary?: ContextSumma
   );
 }
 
-/** "No capacity limit set": a button that shows a `budgets` snippet to copy into the config. */
-function ThresholdHint({ agent, total }: { agent: string | null; total: number }) {
-  const open = useLoadout((s) => s.limitOpen);
-  const setOpen = useLoadout((s) => s.setLimitOpen);
-  const snippet = thresholdSnippet(agent, total);
-  return (
-    <>
-      <p className="ld-capfoot">
-        No <Term id="limit">token limit</Term> set for this agent.{" "}
-        <button
-          type="button"
-          className="dz-link dz-textbtn"
-          aria-expanded={open}
-          aria-controls={LIMIT_ID}
-          onClick={() => setOpen(!open)}
-        >
-          Set one
-        </button>
-      </p>
-      {open && (
-        <div id={LIMIT_ID} tabIndex={-1} className="ld-snippet">
-          <p>
-            Add this to <SourceLink location={{ file: CONFIG_FILE }} /> at the workspace root. The
-            numbers are about 25 % and 50 % above today's size, rounded up to 500.
-          </p>
-          <div className="ld-snippet-row">
-            <pre>{snippet}</pre>
-            <CopyButton text={snippet} what="budgets snippet" />
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
 /** What "vs first call" compares: the median first call, your items, the vendor base, warnings. */
 function FirstCallNote({
   name,
@@ -683,7 +689,6 @@ function FirstCallNote({
   pending: boolean;
   vendor: string;
 }) {
-  const showSession = useUi((s) => s.showSession);
   if (!stats) {
     return (
       <p className="ld-capfoot ld-firstnote">
@@ -695,14 +700,13 @@ function FirstCallNote({
   }
   const below = calls.filter((c) => c.context < eff);
   const open = (c: FirstCall) => (
-    <button
+    <PlaceLink
       key={c.sessionId}
-      type="button"
       className="dz-link dz-textbtn"
-      onClick={() => showSession({ vendor, sessionId: c.sessionId }, c.index)}
+      place={{ route: "session", session: { vendor, sessionId: c.sessionId }, event: c.index }}
     >
       {shortId(c.sessionId)}: {formatNumber(c.context)}
-    </button>
+    </PlaceLink>
   );
   return (
     <>
@@ -726,15 +730,16 @@ function FirstCallNote({
         Vendor base + prompt <b className="dz-num">≈{formatNumber(base)}</b>{" "}
         <OriginTag origin="derived" title="Median first call minus your items, floored at 0" />.
         Latest:{" "}
-        <button
-          type="button"
+        <PlaceLink
           className="dz-link dz-textbtn"
-          onClick={() =>
-            showSession({ vendor, sessionId: stats.latest.sessionId }, stats.latest.index)
-          }
+          place={{
+            route: "session",
+            session: { vendor, sessionId: stats.latest.sessionId },
+            event: stats.latest.index,
+          }}
         >
           {shortId(stats.latest.sessionId)}
-        </button>
+        </PlaceLink>
         .
       </p>
       {stats.median < eff ? (

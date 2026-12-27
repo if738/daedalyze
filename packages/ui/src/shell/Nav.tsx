@@ -5,7 +5,6 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import type { MouseEvent } from "react";
 import { useRpc, useTransport } from "../api.ts";
 import { plural } from "../format.ts";
 import { formatPlace } from "../location.ts";
@@ -14,20 +13,20 @@ import {
   NAV_GROUPS,
   NAV_OF,
   NAV_ROUTES,
-  NAV_TITLES,
   type NavRoute,
   navPlace,
   ROUTE_TITLES,
   useUi,
 } from "../store.ts";
+import { isPlainClick } from "../ui/PlaceLink.tsx";
 import { useQueueRows } from "./data.ts";
 import { countLevels } from "./queueModel.ts";
 
 /** How often the running sessions are asked for, for the dot at Sessions. */
 const RUNNING_MS = 15_000;
 
-/** The sessions that run now; 0 until known, and where the server cannot tell. */
-function useRunning(): number {
+/** The sessions that run now, and those of them that wait for the user; 0 until known. */
+function useRunning(): { running: number; waiting: number } {
   const transport = useTransport();
   const init = useRpc("initialize");
   const live = useQuery({
@@ -36,14 +35,18 @@ function useRunning(): number {
     enabled: init.data?.vendors.some((v) => v.traces) ?? false,
     refetchInterval: RUNNING_MS,
   });
-  return live.data?.sessions.length ?? 0;
+  const sessions = live.data?.sessions ?? [];
+  return {
+    running: sessions.length,
+    waiting: sessions.filter((s) => s.status === "waiting").length,
+  };
 }
 
 interface Count {
   text?: string;
   tone?: string;
-  /** A dot: something goes on there now. */
-  live?: boolean;
+  /** A dot: something goes on there now, or waits for the user. */
+  live?: "running" | "waiting";
   describe: string;
 }
 
@@ -55,7 +58,7 @@ interface Count {
 function useNavCounts(): Partial<Record<NavRoute, Count>> {
   const queue = useQueueRows();
   const sessions = useRpc("sessions/list");
-  const running = useRunning();
+  const { running, waiting } = useRunning();
   const counts: Partial<Record<NavRoute, Count>> = {};
   if (!queue.isPending) {
     const { error, warn } = countLevels(queue.rows);
@@ -71,17 +74,21 @@ function useNavCounts(): Partial<Record<NavRoute, Count>> {
     }
   }
   const total = sessions.data?.total ?? 0;
-  const now = running > 0 ? `${plural(running, "session")} running now` : undefined;
+  const now =
+    running > 0
+      ? `${plural(running, "session")} running now${waiting > 0 ? `, ${waiting} waiting for you` : ""}`
+      : undefined;
+  const live = waiting > 0 ? "waiting" : running > 0 ? "running" : undefined;
   if (total > 0 || now) {
     counts.sessions = {
       ...(total > 0 ? { text: String(total) } : {}),
-      live: running > 0,
+      ...(live ? { live } : {}),
       describe: [total > 0 ? `${plural(total, "session")} imported` : undefined, now]
         .filter(Boolean)
         .join(", "),
     };
   }
-  if (now) counts.live = { live: true, describe: now };
+  if (now && live) counts.live = { live, describe: now };
   return counts;
 }
 
@@ -93,7 +100,14 @@ function CountMark({ count }: { count: Count }) {
           {count.text}
         </span>
       )}
-      {count.live && <i className="dz-livedot" aria-hidden="true" title={count.describe} />}
+      {count.live && (
+        <i
+          className="dz-livedot"
+          data-waits={count.live === "waiting" ? "" : undefined}
+          aria-hidden="true"
+          title={count.describe}
+        />
+      )}
     </>
   );
 }
@@ -134,8 +148,8 @@ function NavLink({
         aria-describedby={count ? id : undefined}
         aria-keyshortcuts={keyOf(route)}
         title={`${title} (${keyOf(route)})`}
-        onClick={(e: MouseEvent) => {
-          if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        onClick={(e) => {
+          if (!isPlainClick(e)) return;
           e.preventDefault();
           navigate(place);
         }}
@@ -194,7 +208,7 @@ export function SubNav() {
           key={r}
           id={`dz-subnav-count-${r}`}
           route={r}
-          title={NAV_TITLES[r]}
+          title={ROUTE_TITLES[r]}
           current={r === route ? "page" : undefined}
           count={r === "live" ? counts.live : undefined}
         />
@@ -258,7 +272,7 @@ export function ScreenMenu() {
                         <span className="dz-menu-check" aria-hidden="true">
                           <DropdownMenu.ItemIndicator>●</DropdownMenu.ItemIndicator>
                         </span>
-                        {shown.length > 1 ? NAV_TITLES[r] : name}
+                        {ROUTE_TITLES[r]}
                         {c && (
                           <>
                             <CountMark count={c} />

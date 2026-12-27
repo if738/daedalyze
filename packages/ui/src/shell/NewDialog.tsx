@@ -3,6 +3,7 @@ import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } fr
 import { KindIcon } from "../ui/primitives.tsx";
 import { CreateBody, useVendors } from "./CreateBody.tsx";
 import { DescribeBody } from "./DescribeBody.tsx";
+import { Drafts, Field, useDraft } from "./fields.tsx";
 import { KIND_HINT, MADE_KINDS, madeIcon, madeLabel } from "./kinds.ts";
 import { type NewStart, useNew } from "./newState.ts";
 import { HookBody, ServerBody } from "./RunBody.tsx";
@@ -25,9 +26,19 @@ export function NewDialog() {
   const [status, setStatus] = useState("");
   return (
     <WriteDialog open={start !== undefined} close={close} status={status}>
-      {start && <NewForm start={start} onWritten={setStatus} />}
+      {start && (
+        <WithDrafts>
+          <NewForm start={start} onWritten={setStatus} />
+        </WithDrafts>
+      )}
     </WriteDialog>
   );
+}
+
+/** Another kind has another form: what both ask for is typed once. */
+function WithDrafts({ children }: { children: ReactNode }) {
+  const [drafts] = useState(() => new Map<string, unknown>());
+  return <Drafts value={drafts}>{children}</Drafts>;
 }
 
 interface BodyProps {
@@ -123,11 +134,11 @@ function FileBody({
   onWritten,
 }: BodyProps & { kind: NewFileKind; kindPicker: ReactNode }) {
   const { creates, vendors, onPick, named } = useVendors();
-  const [name, setName] = useState(start.name);
-  const [description, setDescription] = useState("");
-  const [text, setText] = useState("");
-  const [tools, setTools] = useState("");
-  const [model, setModel] = useState("");
+  const [name, setName] = useDraft("name", start.name);
+  const [description, setDescription] = useDraft("description", "");
+  const [text, setText] = useDraft("text", "");
+  const [tools, setTools] = useDraft("tools", "");
+  const [model, setModel] = useDraft("model", "");
 
   const instruction = kind === "instruction";
   const chosenByModel = kind === "skill" || kind === "agent";
@@ -143,42 +154,50 @@ function FileBody({
     ...(text.trim() ? { text } : {}),
     ...(instruction ? {} : named),
   };
-  const complete =
-    component.name !== "" &&
-    (!chosenByModel || fields.description !== undefined) &&
-    (instruction || vendors.length > 0);
+  const missing = {
+    ...(component.name === ""
+      ? { name: instruction ? "Type the path of the file." : `Give the ${kind} a name.` }
+      : {}),
+    ...(chosenByModel && fields.description === undefined
+      ? { description: `Say when to use it: without that the model never picks the ${kind}.` }
+      : {}),
+    ...(!instruction && vendors.length === 0 ? { vendors: "Choose at least one." } : {}),
+  };
 
   return (
-    <CreateBody component={component} complete={complete} onWritten={onWritten}>
+    <CreateBody component={component} missing={missing} onWritten={onWritten}>
       {kindPicker}
-      <label data-wide="">
-        {instruction ? "Path" : "Name"}
-        <input
-          data-autofocus=""
-          value={name}
-          autoComplete="off"
-          spellCheck={false}
-          aria-describedby="dz-new-name"
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <small id="dz-new-name">{NAME_HINT[kind]}</small>
-      {!instruction && (
-        <label data-wide="">
-          {chosenByModel ? "When to use it" : "What it does (optional)"}
+      <Field name="name" label={instruction ? "Path" : "Name"} hint={NAME_HINT[kind]}>
+        {(field) => (
           <input
-            value={description}
+            {...field}
+            data-autofocus=""
+            value={name}
             autoComplete="off"
-            aria-describedby={chosenByModel ? "dz-new-when" : undefined}
-            onChange={(e) => setDescription(e.target.value)}
+            spellCheck={false}
+            onChange={(e) => setName(e.target.value)}
           />
-        </label>
-      )}
-      {chosenByModel && (
-        <small id="dz-new-when">
-          The description. The model decides by it alone whether to use the {kind}, and it is loaded
-          in every session.
-        </small>
+        )}
+      </Field>
+      {!instruction && (
+        <Field
+          name="description"
+          label={chosenByModel ? "When to use it" : "What it does (optional)"}
+          {...(chosenByModel
+            ? {
+                hint: `The description. The model decides by it alone whether to use the ${kind}, and it is loaded in every session.`,
+              }
+            : {})}
+        >
+          {(field) => (
+            <input
+              {...field}
+              value={description}
+              autoComplete="off"
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          )}
+        </Field>
       )}
       {!instruction && <VendorPicker creates={creates} vendors={vendors} onPick={onPick} />}
       <details>

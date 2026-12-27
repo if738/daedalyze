@@ -236,7 +236,7 @@ describe("names in Live", () => {
     useUi.getState().showLive();
     renderWith(<App />, withLive(live({ label: { name: "Login bug", pinned: true } })));
     const list = await screen.findByRole("list", { name: "Running sessions" });
-    fireEvent.click(await within(list).findByRole("button", { name: /^Login bug/ }));
+    fireEvent.click(await within(list).findByRole("link", { name: /^Login bug/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Login bug" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Pinned" })).toBeTruthy();
   });

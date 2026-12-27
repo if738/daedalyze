@@ -8,7 +8,6 @@ import { SHARE_OF, shareText } from "@daedalyze/server/share-text";
 import type { CSSProperties } from "react";
 import { dayOf, formatNumber, shortTokens } from "../../format.ts";
 import { kindLabel } from "../../labels.ts";
-import { useUi } from "../../store.ts";
 import {
   Button,
   KindIcon,
@@ -16,6 +15,7 @@ import {
   kindStyle,
   OriginTag,
   type OriginTagKind,
+  PlaceLink,
   Term,
 } from "../../ui/index.ts";
 import { isDead, minus, partLabel, squarify, type TreeRect, usageText, worstOf } from "./model.ts";
@@ -49,7 +49,6 @@ const BIG_SHARE = 0.28;
 
 /** The loadout cards: kind, findings flag, tokens at start, why it loads, body, use. */
 export function ItemCards({ model }: { model: ItemsModel }) {
-  const showNode = useUi((s) => s.showNode);
   const off = useLoadout((s) => s.off);
   return (
     <ul className="ld-slots" aria-label="Items loaded at session start">
@@ -74,10 +73,9 @@ export function ItemCards({ model }: { model: ItemsModel }) {
             data-off={isOff ? "" : undefined}
             style={kindStyle(line.kind)}
           >
-            <button
-              type="button"
+            <PlaceLink
               className="dz-blade ld-card"
-              onClick={() => showNode(line.nodeId)}
+              place={{ route: "item", nodeId: line.nodeId }}
               aria-label={`${kindLabel(line.kind)} ${name}, ${line.tokens === null ? "size unknown" : `${formatNumber(line.tokens)} tokens at start`}${line.share === undefined ? "" : `, ${shareText(line.share)} of all, place ${line.rank}`}${dead ? ", dead weight" : ""}${isOff ? ", switched off in the what-if" : ""}${flag ? `, ${flag.count} ${flag.count === 1 ? "finding" : "findings"}` : ""}`}
             >
               <span className="ld-rar" aria-hidden="true" />
@@ -115,7 +113,7 @@ export function ItemCards({ model }: { model: ItemsModel }) {
                 {line.usage?.observable && <OriginTag origin="logs" />}
               </span>
               {isOff && <span className="ld-offstamp">Off · what-if</span>}
-            </button>
+            </PlaceLink>
           </li>
         );
       })}
@@ -178,7 +176,6 @@ export function WhatIfBox({ model, saved }: { model: ItemsModel; saved: number }
 
 /** The ranking: place, name, kind and use, a bar, tokens, and the Loaded / Off switch. */
 export function RankList({ model }: { model: ItemsModel }) {
-  const showNode = useUi((s) => s.showNode);
   const off = useLoadout((s) => s.off);
   const max = Math.max(1, ...model.lines.map((l) => l.tokens ?? 0));
   return (
@@ -207,13 +204,12 @@ export function RankList({ model }: { model: ItemsModel }) {
               {line.rank ?? "–"}
             </span>
             <span className="min-w-0">
-              <button
-                type="button"
+              <PlaceLink
                 className="ld-rank-nm dz-textbtn"
-                onClick={() => showNode(line.nodeId)}
+                place={{ route: "item", nodeId: line.nodeId }}
               >
                 {name}
-              </button>
+              </PlaceLink>
               <span className="ld-rank-sub">
                 <KindTag kind={line.kind} />
                 <span>
@@ -251,7 +247,6 @@ type Tile = { type: "line"; line: ContextLine } | { type: "more"; lines: Context
 
 /** The treemap: area = tokens at start; small items fold into one tile that opens the list. */
 export function Treemap({ model }: { model: ItemsModel }) {
-  const showNode = useUi((s) => s.showNode);
   const setView = useLoadout((s) => s.setView);
   const off = useLoadout((s) => s.off);
   const known = model.lines.filter((l) => (l.tokens ?? 0) > 0);
@@ -308,14 +303,13 @@ export function Treemap({ model }: { model: ItemsModel }) {
         const small = r.w < 90 || r.h < 52;
         const tiny = small && !(r.w >= 48 && r.h >= 40);
         return (
-          <button
+          <PlaceLink
             key={`${line.nodeId} ${line.reason}`}
-            type="button"
             className="ld-tm"
             data-dead={dead ? "" : undefined}
             data-off={isOff ? "" : undefined}
             style={kindStyle(line.kind, box(r))}
-            onClick={() => showNode(line.nodeId)}
+            place={{ route: "item", nodeId: line.nodeId }}
             title={`${name}: ${formatNumber(line.tokens ?? 0)} tok, ${pct} ${SHARE_OF}`}
             aria-label={`${name}, ${formatNumber(line.tokens ?? 0)} tokens, ${pct}${dead ? ", dead weight" : ""}${isOff ? ", switched off" : ""}`}
           >
@@ -338,7 +332,7 @@ export function Treemap({ model }: { model: ItemsModel }) {
                 )}
               </>
             )}
-          </button>
+          </PlaceLink>
         );
       })}
     </div>

@@ -8,10 +8,10 @@ export interface SparkPoint {
  * A small SVG line, as in the session history rows. Props:
  * - `points`: `SparkPoint[]`, or plain numbers (x = index); `null` breaks the line.
  * - `width` / `height` in px (default 90 × 28).
- * - `marks`: x positions of red dashed verticals (compactions).
+ * - `marks`: x positions of dashed verticals (compactions).
  * - `dots`: points drawn as small dots in `dotColor` (subagent calls).
  * - `max`: the top of the scale (default: the highest value).
- * - `color`: the line (default the accent red); the area under it is a 13 % tint.
+ * - `color`: the line (default `--dz-series`); the area under it is a 13 % tint.
  * - `label`: an accessible name; without it the sparkline is decorative.
  */
 export function Sparkline({
@@ -22,7 +22,7 @@ export function Sparkline({
   dots = [],
   dotColor = "var(--dz-kind-agent)",
   max,
-  color = "var(--dz-accent)",
+  color = "var(--dz-series)",
   label,
   className = "",
 }: {
@@ -98,7 +98,7 @@ export function Sparkline({
           x2={xAt(m)}
           y1={0}
           y2={height}
-          stroke="var(--dz-accent)"
+          stroke="var(--dz-fg-2)"
           strokeWidth={1.5}
           strokeDasharray="2 2"
         />

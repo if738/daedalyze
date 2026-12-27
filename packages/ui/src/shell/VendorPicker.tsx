@@ -1,5 +1,6 @@
 import type { Creates } from "@daedalyze/server/protocol";
 import { vendorLabel } from "../labels.ts";
+import { FieldGroup } from "./fields.tsx";
 
 /** For which vendors something new is made. */
 export function VendorPicker({
@@ -12,8 +13,7 @@ export function VendorPicker({
   onPick: (vendors: string[]) => void;
 }) {
   return (
-    <fieldset>
-      <legend>For</legend>
+    <FieldGroup name="vendors" legend="For">
       {creates.map(({ vendor }) => (
         <label key={vendor}>
           <input
@@ -30,6 +30,6 @@ export function VendorPicker({
           {vendorLabel(vendor)}
         </label>
       ))}
-    </fieldset>
+    </FieldGroup>
   );
 }

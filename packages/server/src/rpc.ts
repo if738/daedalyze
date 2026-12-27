@@ -148,6 +148,12 @@ const runParams = {
   maxCostUsd: z.number().positive().max(10_000),
 };
 const previewId = z.string().regex(/^[0-9a-f]{64}$/);
+const tokenLimit = z.number().int().min(1).max(100_000_000).optional();
+const limitParams = z.strictObject({
+  agent: z.string().min(1).max(1000).nullable(),
+  warn: tokenLimit,
+  fail: tokenLimit,
+});
 
 /** A patch as `edit/preview` takes it, e.g. from a file; throws a `UsageError`. */
 export function parsePatch(value: unknown): { ops: IRPatchOp[] } {
@@ -295,10 +301,15 @@ const PARAMS: Record<Method, z.ZodType> = {
     remove: z.literal(true).optional(),
   }),
   "init/plan": initParams,
-  "edit/preview": z.union([z.strictObject({ ops: editOps }), z.strictObject({ init: initParams })]),
+  "edit/preview": z.union([
+    z.strictObject({ ops: editOps }),
+    z.strictObject({ init: initParams }),
+    z.strictObject({ limit: limitParams }),
+  ]),
   "edit/apply": z.union([
     z.strictObject({ ops: editOps, id: previewId, insist: z.boolean().optional() }),
     z.strictObject({ init: initParams, id: previewId, insist: z.boolean().optional() }),
+    z.strictObject({ limit: limitParams, id: previewId, insist: z.boolean().optional() }),
   ]),
 };
 

@@ -39,17 +39,17 @@ export type Route = (typeof ROUTES)[number];
 export const isRoute = (value: unknown): value is Route =>
   (ROUTES as readonly unknown[]).includes(value);
 
-/** The screens of the navigation, in the order of Alt+1…9 (older than the groups, and kept). */
+/** The screens of the navigation in the order of the menu, which is that of Alt+1…9. */
 export const NAV_ROUTES = [
   "context",
   "structure",
-  "sessions",
-  "vendors",
   "map",
-  "tests",
-  "rules",
+  "vendors",
+  "sessions",
   "live",
   "trends",
+  "tests",
+  "rules",
 ] as const satisfies Route[];
 export type NavRoute = (typeof NAV_ROUTES)[number];
 
@@ -69,7 +69,11 @@ export const ROUTE_TITLES: Record<Route, string> = {
   notfound: "Not found",
 };
 
-/** The navigation: what the agents get, how it is wired, what they did, and whether it works. */
+/**
+ * The navigation: a group has the name of its first screen, and a screen the same name in the menu
+ * and as its title. What the agents get, how it is
+ * wired, what they did, and whether it works.
+ */
 export const NAV_GROUPS: readonly { title: string; routes: readonly [NavRoute, ...NavRoute[]] }[] =
   [
     { title: "Context", routes: ["context"] },
@@ -81,19 +85,6 @@ export const NAV_GROUPS: readonly { title: string; routes: readonly [NavRoute, .
 export const GROUP_OF = Object.fromEntries(
   NAV_GROUPS.flatMap((group) => group.routes.map((route) => [route, group])),
 ) as Record<NavRoute, (typeof NAV_GROUPS)[number]>;
-
-/** The name of a screen inside its group. */
-export const NAV_TITLES: Record<NavRoute, string> = {
-  context: "Context",
-  structure: "Graph",
-  map: "Usage map",
-  vendors: "Vendors",
-  sessions: "History",
-  live: "Live",
-  trends: "Trends",
-  tests: "Scenarios",
-  rules: "Rules",
-};
 
 /** The screen of the navigation a route belongs to: a session is under Sessions. */
 export const NAV_OF: Record<Route, NavRoute | undefined> = {
@@ -147,6 +138,8 @@ export interface Place {
   since?: number;
   /** `notfound`: what was asked for (the id, or the link), for the page to name it. */
   missing?: string;
+  /** Filters and views of the screen that are not as at the start (`view.ts`). */
+  view?: Readonly<Record<string, string>>;
 }
 
 /** The place a top-nav entry opens: Context keeps the agent shown last, Live the session. */
@@ -205,6 +198,8 @@ export interface UiState extends Place {
   attachLive(session: SessionRef): void;
   /** Selects an event on the session page (no history entry); `undefined` clears it. */
   selectEvent(event: number | undefined): void;
+  /** Changes filters or views of the screen (no history entry); `undefined`: as at the start. */
+  setView(change: Readonly<Record<string, string | undefined>>): void;
   /** The not-found page for something asked for. */
   showMissing(what: string): void;
   /** Returns to the last place in `history`. */
@@ -240,6 +235,7 @@ export const placeOf = (s: Place): Place => ({
   ...(s.live !== undefined ? { live: s.live } : {}),
   ...(s.live === "new" && s.since !== undefined ? { since: s.since } : {}),
   ...(s.missing !== undefined ? { missing: s.missing } : {}),
+  ...(s.view !== undefined ? { view: s.view } : {}),
 });
 
 /** What a route shows: two places with the same subject differ only in details (agent, event). */
@@ -319,6 +315,8 @@ export const useUi = create<UiState>((set, get) => {
         ...(place.route === "live" ? { live: place.live, since: place.since } : {}),
       };
       const same = subjectOf({ ...s, ...next } as Place) === subjectOf(s);
+      // Another agent or event is looked at in the same way.
+      next.view = place.view ?? (same ? s.view : undefined);
       return same ? next : { ...next, history: [...s.history, placeOf(s)].slice(-HISTORY_LIMIT) };
     });
   return {
@@ -344,13 +342,28 @@ export const useUi = create<UiState>((set, get) => {
     showLive: (live) => go({ route: "live", ...(live ? { live } : {}) }),
     attachLive: (live) => set({ live }),
     selectEvent: (event) => set({ event }),
+    setView: (change) =>
+      set((s) => {
+        const view = Object.fromEntries(
+          Object.entries({ ...s.view, ...change }).filter(
+            (e): e is [string, string] => e[1] !== undefined,
+          ),
+        );
+        return { view: Object.keys(view).length > 0 ? view : undefined };
+      }),
     showMissing: (missing) => go({ route: "notfound", missing }),
     back: () =>
       set((s) => {
         const last = s.history.at(-1);
         // The items open on other screens stay as they are.
         return last
-          ? { event: undefined, missing: undefined, ...last, history: s.history.slice(0, -1) }
+          ? {
+              event: undefined,
+              missing: undefined,
+              view: undefined,
+              ...last,
+              history: s.history.slice(0, -1),
+            }
           : {};
       }),
     restore: (place) =>
@@ -362,6 +375,7 @@ export const useUi = create<UiState>((set, get) => {
         since: undefined,
         event: undefined,
         missing: undefined,
+        view: undefined,
         placed: true,
         ...place,
       }),
