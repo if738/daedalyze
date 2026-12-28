@@ -329,6 +329,7 @@ when a file of the harness changes.
 **Structure** draws the whole harness as a graph: what each agent loads, may invoke and may
 delegate to, and which of those links your sessions used. Drag a skill, an agent or a hook onto it to create one there, draw an
 arrow to an agent to hand work on, or drop a node on the bin to delete it. You see the files before anything is written.
+With hundreds of files a big group opens as a list, in its place, and a filter finds a component by name or path.
 
 <img src="docs/assets/screens/structure.png" alt="The Structure screen: agents, skills, hooks, instructions and MCP servers of Claude Code and Codex as a graph" width="900">
 

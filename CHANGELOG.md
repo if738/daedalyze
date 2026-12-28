@@ -3,6 +3,30 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## 0.5.1 (2026-12-28)
+
+- **Structure** stays readable with hundreds of components. A group of more than 12 opens as a list in columns, with the names beside the nodes, and lines go
+  around it.
+- A group opens in its place: only what it grows over moves aside, and closing it brings the nodes and the view back. The view no longer jumps; it moves
+  only to show what you opened or picked. Dragging a node moves only what it lies on.
+- Many links into one list are one line until you point at their end, and three or more links between two open groups run together. What loads at
+  start and what a file only refers to look different, and lines stand out better in every theme.
+- Tags at the edge name the ends of links that are off the screen; a click goes there.
+- The outline of Structure has a filter by name or path and works with the arrow keys. **Show in Structure** on the page of a component leads to its node,
+  and the graph is as you left it when you come back from another page.
+- Structure zooms with buttons, the keys `+`, `−` and `0`, and two fingers. In a narrow window the details lie over the graph, and **Add** folds.
+- The table of Structure has the filter too, sorts by its columns and shows 100 rows at a time.
+- The details of the main agent, or of a component from outside the repository, say why it has no arrow to hand work on.
+- Orange, green and yellow of the light theme are darker on all screens, so they are easier to read.
+- When nothing is found from where you start, `dz`, `dz scan`, `dz lint`, `dz budget` and the web UI name the directories that have a harness, with the
+  `--launch` that shows it (`sources/nested-harness`).
+- Plugins that a repository offers to others, in `.claude-plugin/marketplace.json` or `.cursor-plugin/marketplace.json`, are counted, and `dz lint` and the
+  start screens say that they are not analysed (`sources/unread-plugins`). Both new findings are `info`: `dz lint` exits as before, unless you use `--fail-on info`.
+- `dz prove` says how large an effect has to be to show, in the plan and next to "no difference": about 0.4 of the scale from 0 to 1 with its 6 cases of 5 runs.
+- Fixed: Claude Code, Codex and Copilot CLI were looked for in the root only, so a harness below it was not found even with `--launch`.
+- Fixed: `triggers/duplicate-description` and `triggers/short-description` warned about copies of a skill that are not loaded.
+- Fixed: `dz budget` said "cut at" also of texts shorter than the limit. In the JSON `cut` says whether a text is cut.
+
 ## 0.5.0 (2026-12-28)
 
 - OpenCode is read too: its instructions, skills, agents, commands, MCP servers and plugins, with `--user` also those of `~/.config/opencode` and of an

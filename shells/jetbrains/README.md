@@ -22,6 +22,7 @@ session logs of Claude Code, Codex, GitHub Copilot CLI and OpenCode on your mach
   the project.
 - **New** at the top creates a skill, an agent, a command, an instruction, a hook, an MCP server or a workflow of several agents, and shows the files before writing them.
 - **Fix…** in the Fix queue (key `F`) shows the change of the files and writes it once you confirm.
+- **Structure** draws the whole harness as a graph: what each agent loads, may invoke and may delegate to. Big groups open as a list, and a filter finds a component by name or path.
 - **Live** follows a running session of Claude Code, Codex, Copilot CLI or OpenCode on the graph of its harness, and replays past ones. **Notify me** tells when a session waits for you, ended, may be stuck or is close to a compaction.
 - **Tests** runs your scenarios with the real agent in a Docker sandbox. The runs, the estimate and the cost limit come first. This calls a model with the key in the
   environment of the IDE and costs money.

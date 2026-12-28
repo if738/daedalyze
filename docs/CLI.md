@@ -569,7 +569,8 @@ Reload reads the files at any time.
 - **Structure**: the whole harness as a graph folded into groups: vendor, kind, folders. Open a
   group to see what is inside. It draws what each agent loads, may invoke and may delegate to,
   plugins and file references. Orange links were used in the sessions, blue ones are set by the
-  config, dashed grey ones are only possible. A node stays where you drag it, or move it with the
+  config, dashed grey ones are only possible. A group of more than 12 opens as a list in columns; the filter of the outline finds a
+  component by name or path; `+`, `-` and `0` zoom. A node stays where you drag it, or move it with the
   arrow buttons in its details; **Save layout** keeps the places in `.daedalyze/layout.json` for
   everyone who works in the repository. Drag a tile of the shelf **Add** (agent, skill, command,
   instruction, hook, MCP server) onto a vendor to create it there, or click it; drag the arrow of a

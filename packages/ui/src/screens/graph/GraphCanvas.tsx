@@ -859,7 +859,7 @@ export function GraphCanvas(props: Props) {
       let box = boxAt(p.x, y, half);
       if (!cross(box, seen)) return;
       const crowded = rank(n) > 0 && !free(box);
-      if (n.group && (crowded || onNode(box, n.key))) {
+      if (crowded || (n.group && onNode(box, n.key))) {
         // Above it, where the name would lie on something below.
         const over = p.y - n.r - 10 * px;
         const there = boxAt(p.x, over, half);
@@ -867,7 +867,7 @@ export function GraphCanvas(props: Props) {
           y = over;
           box = there;
         } else if (crowded) return;
-      } else if (crowded) return;
+      }
       taken.push(box);
       ctx.globalAlpha = off(n) ? 1 - 0.8 * s.dim : 1;
       ctx.fillStyle = n.group || n.main || n.key === focus ? c.fg : c.fg2;
