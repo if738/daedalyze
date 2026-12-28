@@ -797,6 +797,23 @@ figcaption {
 .stage a:hover .button {
   background: var(--button-hover);
 }
+.stage.film {
+  margin-top: clamp(48px, 4.6vw, 64px);
+  aspect-ratio: 16 / 9;
+}
+.stage.film::before {
+  background: linear-gradient(100deg, #ff1834, #b3122a 45%, #3454d6);
+  opacity: 0.42;
+}
+/* A dark rim, because the picture is red under the button. */
+.film .button {
+  box-shadow:
+    0 0 0 6px rgb(7 6 8 / 0.6),
+    0 12px 50px rgb(0 0 0 / 0.7);
+}
+.film + .note {
+  margin-top: 16px;
+}
 
 /* ---------- two columns ---------- */
 
@@ -1051,6 +1068,18 @@ footer p:last-child {
     object-fit: cover;
     object-position: 12% 78%;
     scale: 1.35;
+  }
+  .stage.film {
+    aspect-ratio: 16 / 9;
+  }
+  .film img {
+    object-position: 50% 50%;
+    scale: 1;
+  }
+  .film .button {
+    min-height: 48px;
+    padding: 0 18px;
+    font-size: 16px;
   }
   .seg span {
     left: 18px;
