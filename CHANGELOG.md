@@ -7,6 +7,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 - Fixed: after a scenario run, links that the agent left were followed. On Linux a link to a file of your machine could bring its text into a grader and,
   with `judge`, to the model. Only files that lie in the copy of the repository are read now, and `changed_files` shows where a link leads.
+- Fixed: a scenario run on Codex wrote through a link. Where `.codex` or `.codex/config.toml` of the repository is a link to a file elsewhere, such as your
+  dotfiles, its `mcp_servers` were deleted from that file.
 - Fixed: a named pipe left by the agent made `dz run` wait for ever.
 - Fixed: on Windows, copies of the repository in which an agent had made a link to a directory stayed in the temporary directory.
 

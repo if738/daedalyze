@@ -1,12 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type {
-  HeadlessCli,
-  HeadlessExit,
-  HeadlessInvocation,
-  RunOutcome,
-  RunRequest,
-  SandboxInfo,
+import {
+  type HeadlessCli,
+  type HeadlessExit,
+  type HeadlessInvocation,
+  leavesRepo,
+  type RunOutcome,
+  type RunRequest,
+  type SandboxInfo,
 } from "@daedalyze/adapter-kit";
 import type { TraceEvent } from "@daedalyze/ir";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
@@ -48,6 +49,8 @@ function mcpOverride(sandbox: SandboxInfo): string {
 
 /** Drops the MCP servers of the working copy's project config; mocks come with `-c`. */
 async function prepare(workdir: string): Promise<void> {
+  // A link out of the copy leads nowhere in the sandbox, but here to a file of the user.
+  if (await leavesRepo(workdir, ".codex/config.toml")) return;
   const file = join(workdir, ".codex", "config.toml");
   const text = await readFile(file, "utf8").catch(() => null);
   if (text === null) return;

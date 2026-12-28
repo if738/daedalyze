@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HeadlessExit, RunRequest } from "@daedalyze/adapter-kit";
@@ -127,6 +127,29 @@ describe("Codex headless run", () => {
     expect(text).not.toContain("mcp_servers");
     // No config, or none with servers: nothing to do.
     await expect(headless.prepare?.(join(work, "missing"))).resolves.toBeUndefined();
+  });
+
+  it("never writes through a link that leads out of the working copy", async () => {
+    const base = mkdtempSync(join(tmpdir(), "dz-test-links-"));
+    temp.push(base);
+    const own = '[mcp_servers.db]\ncommand = "npx"\n';
+    for (const dir of ["dotfiles", "copy/shared", "other"])
+      mkdirSync(join(base, dir), { recursive: true });
+    writeFileSync(join(base, "dotfiles/config.toml"), own);
+    writeFileSync(join(base, "copy/shared/config.toml"), own);
+    symlinkSync(join(base, "dotfiles"), join(base, "other/.codex"), "junction");
+    symlinkSync(join(base, "copy/shared"), join(base, "copy/.codex"), "junction");
+    await headless.prepare?.(join(base, "other"));
+    expect(readFileSync(join(base, "dotfiles/config.toml"), "utf8")).toBe(own);
+    if (process.platform !== "win32") {
+      mkdirSync(join(base, "file/.codex"), { recursive: true });
+      symlinkSync(join(base, "dotfiles/config.toml"), join(base, "file/.codex/config.toml"));
+      await headless.prepare?.(join(base, "file"));
+      expect(readFileSync(join(base, "dotfiles/config.toml"), "utf8")).toBe(own);
+    }
+    // Inside the copy a link is followed, as by Codex.
+    await headless.prepare?.(join(base, "copy"));
+    expect(readFileSync(join(base, "copy/shared/config.toml"), "utf8")).not.toContain("db");
   });
 
   it("reads status, reply, events and shell commands back", async () => {
