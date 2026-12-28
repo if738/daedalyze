@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 (2026-12-29)
+
+- A scenario can check the result with a command: the grader `script` runs your tests, compiler or linter on a copy of what the agent left, in a container
+  without network and keys. **Tests** runs such scenarios too.
+- Before anything is paid for, **Tests** tries every command on the untouched code and on the solution of its scenario, and shows what it found. A broken
+  check stops the start.
+- The duration of a run is that of the agent alone, without copying the repository and the judge, so it is a little shorter than before.
+- The sandbox image is built once more.
+- Fixed: Live stuttered on displays faster than 60 Hz while a call ran for long, and its look Classic drew only about 20 frames a second. The looks Space
+  and OIIA open without the pause of half a second.
+- Fixed: on macOS and Linux, the copy of a run stayed in the temporary directory when it held directories without the right to write.
+
 ## 0.5.2 (2026-12-28)
 
 - Fixed: after a scenario run from **Tests**, links that the agent left were followed. On Linux a link to a file of your machine could bring its text into a grader and,

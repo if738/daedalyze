@@ -31,6 +31,7 @@ dz live                 # follow a running session: calls, agents and tokens as 
 dz report --base main   # lint, budget change and drift for a pull request (Markdown, JSON, SARIF)
 dz ui                   # the web UI in your browser, on 127.0.0.1
 dz dataset validate     # check the scenarios in .daedalyze/scenarios
+dz dataset check        # try the commands that grade them, in Docker, without an agent
 dz run --dry-run        # plan and cost estimate of running the scenarios
 dz run                  # run them with the real vendor CLI in Docker and grade them; --model twice compares models
 dz prove my-skill       # does it help? The same cases with it and without it, and a verdict
