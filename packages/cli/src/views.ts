@@ -18,11 +18,14 @@ import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import {
   ADAPTERS,
   type BudgetDelta,
+  borrowedText,
   dayOf,
   nestedHint,
   type SessionListItem,
   SHARE_OF,
   shareText,
+  type UsedVendor,
+  usedText,
 } from "@daedalyze/server";
 import { hookLabel, shortId, type Terminal } from "./common.ts";
 import { itemsBetween } from "./drift.ts";
@@ -49,7 +52,13 @@ const dim = (text: string, more: Partial<Cell> = {}): Cell => ({ text, tone: "di
 const agentName = (agent: string | null | undefined): string =>
   agent ? `agent ${agent}` : "main agent";
 
-export function scanView(harness: Harness, ir: HarnessIR, terminal: Terminal): string {
+export function scanView(
+  harness: Harness,
+  ir: HarnessIR,
+  used: readonly UsedVendor[],
+  terminal: Terminal,
+): string {
+  const sessions = used.map((v) => usedText(v, vendorName(v.vendor)));
   const page = new Page(terminal, TABLE_WIDTH);
   const counted = ir.nodes.some((node) => node.tokens);
   page.heading(basename(harness.repo.root) || harness.repo.root);
@@ -61,7 +70,7 @@ export function scanView(harness: Harness, ir: HarnessIR, terminal: Terminal): s
   ]);
   if (harness.parts.length === 0) {
     const hint = nestedHint(harness);
-    page.note("No harness found.", ...(hint ? [hint] : []));
+    page.note("No harness found.", ...(hint ? [hint] : []), ...sessions);
     return page.text();
   }
   for (const part of harness.parts) {
@@ -70,7 +79,8 @@ export function scanView(harness: Harness, ir: HarnessIR, terminal: Terminal): s
       `${part.ir.vendors.map(vendorName).join(", ") || vendorName(part.adapter.id)} · ${plural(nodes.length, "node")}`,
     );
     if (part.borrowed) {
-      page.beside("", 0, `Reads ${part.files.join(", ")} of another vendor.`, "dim");
+      const text = borrowedText(part.files);
+      page.beside("", 0, `${text.charAt(0).toUpperCase()}${text.slice(1)}.`, "dim");
       page.line();
     }
     const groups = new Map<string, { node: IRNode; count: number; tokens: number }>();
@@ -97,6 +107,7 @@ export function scanView(harness: Harness, ir: HarnessIR, terminal: Terminal): s
     page.note(
       `${vendorName(adapter.id)} would also read ${files.join(", ")}: dz budget --vendor ${adapter.id}`,
     );
+  if (sessions.length > 0) page.note(...sessions);
   const edges = new Map<string, number>();
   for (const edge of ir.edges) edges.set(edge.type, (edges.get(edge.type) ?? 0) + 1);
   const notes = [

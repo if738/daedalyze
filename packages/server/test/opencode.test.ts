@@ -6,6 +6,7 @@ import { lint, lintConfig, localCounter } from "@daedalyze/engine";
 import { TraceStore } from "@daedalyze/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  borrowedText,
   budgetReports,
   HarnessService,
   importTraces,
@@ -14,6 +15,8 @@ import {
   loadHarness,
   traceState,
   transferPlan,
+  usedText,
+  usedVendors,
 } from "../src/index.ts";
 
 const bases: string[] = [];
@@ -31,6 +34,114 @@ function repoOf(files: Record<string, string>): string {
   }
   return root;
 }
+
+/** A home with `sessions` of version 1 in the directory `root`, each with one prompt. */
+function homeWith(root: string, sessions: readonly string[]): { home: string; db: DatabaseSync } {
+  const home = repoOf({ ".local/share/opencode/x": "" });
+  const db = new DatabaseSync(join(home, ".local/share/opencode/opencode.db"));
+  db.exec(`
+    CREATE TABLE session (id, parent_id, directory, version, time_created INTEGER, time_updated INTEGER);
+    CREATE TABLE message (id, session_id, time_created INTEGER, time_updated INTEGER, data);
+    CREATE TABLE part (id, message_id, session_id, time_created INTEGER, time_updated INTEGER, data);
+  `);
+  for (const [i, id] of sessions.entries()) {
+    db.prepare("INSERT INTO session VALUES (?, NULL, ?, '1.19.6', ?, ?)").run(id, root, i, i);
+    ask(db, id, i + 1);
+  }
+  return { home, db };
+}
+
+function ask(db: DatabaseSync, session: string, at: number): void {
+  db.prepare("INSERT INTO message VALUES (?, ?, ?, ?, ?)").run(
+    `m${at}`,
+    session,
+    at,
+    at,
+    JSON.stringify({ role: "user" }),
+  );
+  db.prepare("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?)").run(
+    `p${at}`,
+    `m${at}`,
+    session,
+    at,
+    at,
+    JSON.stringify({ type: "text", text: "x" }),
+  );
+}
+
+describe("OpenCode without files of its own", () => {
+  const partsOf = async (options: Parameters<typeof loadHarness>[0]) =>
+    (await loadHarness(options)).parts.map((part) => part.adapter.id);
+
+  it("is named by its sessions, and still no part of the harness", async () => {
+    const root = repoOf({ "AGENTS.md": "x\n" });
+    const { home, db } = homeWith(root, ["a", "b"]);
+    db.close();
+    const harness = await loadHarness({ path: root, home });
+    expect(harness.parts.map((part) => part.adapter.id)).not.toContain("opencode");
+    const used = await usedVendors(harness);
+    expect(used).toEqual([{ vendor: "opencode", sessions: 2, files: ["AGENTS.md"] }]);
+    expect(used.map((v) => usedText(v))).toEqual([
+      "opencode was used here (2 sessions). To count it in, add usedBy: [opencode] to .daedalyze/config.yaml.",
+    ]);
+  });
+
+  it("loads nothing from a repository with a layout of its own", async () => {
+    const root = repoOf({ "core/skills/a.md": "x\n", "commands/run.js": "" });
+    const { home, db } = homeWith(root, ["a"]);
+    db.close();
+    const service = new HarnessService({ path: root, home, store: join(home, "dz.db") });
+    try {
+      expect((await service.initialize()).vendors).toEqual([]);
+      const [used] = await service.usedVendors();
+      expect(used).toEqual({ vendor: "opencode", sessions: 1, files: [] });
+      expect(used && usedText(used, "OpenCode")).toBe(
+        "OpenCode was used here (1 session), but it loads no file of this repository.",
+      );
+    } finally {
+      await service.close();
+    }
+  });
+
+  it("is counted in when the config says so, without the hint", async () => {
+    const root = repoOf({
+      "AGENTS.md": "x\n",
+      ".daedalyze/config.yaml": "# who\nusedBy: [opencode]\n",
+    });
+    const { home, db } = homeWith(root, ["a"]);
+    db.close();
+    const harness = await loadHarness({ path: root, home });
+    expect(harness.parts.find((part) => part.adapter.id === "opencode")).toMatchObject({
+      borrowed: true,
+      files: ["AGENTS.md"],
+    });
+    expect(harness.diagnostics).toEqual([]);
+    expect(await usedVendors(harness)).toEqual([]);
+  });
+
+  it("is told apart from a name that changes nothing", async () => {
+    const root = repoOf({
+      "README.md": "x\n",
+      ".daedalyze/config.yaml": "# who\nusedBy: [opencode, opncode]\n",
+    });
+    const { diagnostics } = await loadHarness({ path: root });
+    expect(diagnostics.map(({ message, source }) => [message, source.range[0]])).toEqual([
+      ["usedBy names opencode, which loads no file of this repository", 2],
+      [expect.stringMatching(/^usedBy names opncode, which is not one of .*opencode/), 2],
+    ]);
+  });
+
+  it("counts with --user when the person has set it up for all repositories", async () => {
+    const root = repoOf({ "AGENTS.md": "x\n" });
+    const home = repoOf({ ".config/opencode/opencode.json": "{}" });
+    expect(await partsOf({ path: root, home })).not.toContain("opencode");
+    expect(await partsOf({ path: root, home, user: true })).toContain("opencode");
+    const { parts } = await loadHarness({ path: root, home, user: true });
+    expect(borrowedText(parts.find((p) => p.adapter.id === "opencode")?.files ?? [])).toBe(
+      "set up in ~/.config/opencode/opencode.json; reads AGENTS.md of another vendor",
+    );
+  });
+});
 
 describe("OpenCode", () => {
   it("tells what is in no file", async () => {
@@ -156,34 +267,7 @@ describe("OpenCode", () => {
 
   it("reads a session again when it changed, though all share one file", async () => {
     const root = repoOf({ "opencode.json": "{}" });
-    const home = repoOf({ ".local/share/opencode/x": "" });
-    const db = new DatabaseSync(join(home, ".local/share/opencode/opencode.db"));
-    db.exec(`
-      CREATE TABLE session (id, parent_id, directory, version, time_created INTEGER, time_updated INTEGER);
-      CREATE TABLE message (id, session_id, time_created INTEGER, time_updated INTEGER, data);
-      CREATE TABLE part (id, message_id, session_id, time_created INTEGER, time_updated INTEGER, data);
-    `);
-    const ask = (session: string, at: number) => {
-      db.prepare("INSERT INTO message VALUES (?, ?, ?, ?, ?)").run(
-        `m${at}`,
-        session,
-        at,
-        at,
-        JSON.stringify({ role: "user" }),
-      );
-      db.prepare("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?)").run(
-        `p${at}`,
-        `m${at}`,
-        session,
-        at,
-        at,
-        JSON.stringify({ type: "text", text: "x" }),
-      );
-    };
-    for (const [i, id] of ["a", "b"].entries()) {
-      db.prepare("INSERT INTO session VALUES (?, NULL, ?, '1.19.6', ?, ?)").run(id, root, i, i);
-      ask(id, i + 1);
-    }
+    const { home, db } = homeWith(root, ["a", "b"]);
     const store = await TraceStore.open(join(home, "store.db"));
     try {
       const run = async () => {
@@ -195,7 +279,7 @@ describe("OpenCode", () => {
       };
       expect(await run()).toEqual([2, 2, 0, 0]);
       expect(await run()).toEqual([0, 0, 2, 0]);
-      ask("b", 9);
+      ask(db, "b", 9);
       expect(await run()).toEqual([1, 1, 1, 0]);
     } finally {
       store.close();

@@ -37,6 +37,11 @@ export const DaedalyzeConfig = z.looseObject({
    * vendors whose versions in use load the same files in different ways.
    */
   versions: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
+  /**
+   * Vendors the repository is used with. For one that only reads files written for
+   * others, which its files do not show (`Detection.apart`).
+   */
+  usedBy: z.array(z.string().min(1)).default([]),
   extends: z.string().optional(),
 });
 export type DaedalyzeConfig = z.infer<typeof DaedalyzeConfig>;

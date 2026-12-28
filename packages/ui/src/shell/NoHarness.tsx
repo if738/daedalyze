@@ -9,6 +9,7 @@ import { Button, EmptyState, PageHeader } from "../ui/index.ts";
 import { useQueueRows } from "./data.ts";
 import { fixesOf, useFix } from "./fixState.ts";
 import { useNew } from "./newState.ts";
+import { UsedVendors } from "./UsedVendors.tsx";
 
 const FIRST = { kind: "instruction", name: "CLAUDE.md" } as const;
 const STARTER = starterText(FIRST);
@@ -125,6 +126,7 @@ export function NoHarness() {
           title="No agent setup here yet"
           meta="Daedalyze shows what coding agents load in a repository. It found nothing to show in this one."
         />
+        <UsedVendors />
         {likely.length > 0 ? <Custom dirs={likely.map(({ dir }) => dir)} /> : <Found />}
         <Elsewhere />
         <EmptyState

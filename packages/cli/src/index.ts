@@ -19,6 +19,7 @@ import type { HarnessIR } from "@daedalyze/ir";
 import type { Driver, ModelFn } from "@daedalyze/runner";
 import {
   type BudgetDelta,
+  borrowedText,
   budgetDelta,
   budgetReports,
   lintHarness,
@@ -27,6 +28,9 @@ import {
   type SandboxHooks,
   SHARE_OF,
   shareText,
+  type UsedVendor,
+  usedText,
+  usedVendors,
 } from "@daedalyze/server";
 import { cacheDir } from "@daedalyze/store";
 import { Command, CommanderError, Option } from "commander";
@@ -108,7 +112,7 @@ async function saveCounter(counter: TokenCounter): Promise<void> {
 
 // ---------- scan ----------
 
-function scanText(harness: Harness, ir: HarnessIR): string {
+function scanText(harness: Harness, ir: HarnessIR, used: readonly UsedVendor[]): string {
   const out: string[] = [];
   const counted = ir.nodes.some((node) => node.tokens);
   out.push(`repository: ${harness.repo.root}`);
@@ -118,14 +122,14 @@ function scanText(harness: Harness, ir: HarnessIR): string {
   out.push(`harness roots: ${harness.roots.join(", ") || "none"}`);
   if (harness.parts.length === 0) {
     const hint = nestedHint(harness);
-    out.push("", "no harness found", ...(hint ? [hint] : []));
+    out.push("", "no harness found", ...(hint ? [hint] : []), ...used.map((v) => usedText(v)));
     return `${out.join("\n")}\n`;
   }
   for (const part of harness.parts) {
     const nodes = ir.nodes.filter((node) => part.ir.vendors.includes(node.vendor));
     out.push(
       "",
-      `${part.adapter.id} [${part.ir.vendors.join(", ")}]: ${nodes.length} nodes${part.borrowed ? `, reads ${part.files.join(", ")} of another vendor` : ""}`,
+      `${part.adapter.id} [${part.ir.vendors.join(", ")}]: ${nodes.length} nodes${part.borrowed ? `, ${borrowedText(part.files)}` : ""}`,
     );
     const groups = new Map<string, { count: number; tokens: number }>();
     for (const node of nodes) {
@@ -146,6 +150,7 @@ function scanText(harness: Harness, ir: HarnessIR): string {
       "",
       `${adapter.id} would also read ${files.join(", ")} (budget --vendor ${adapter.id})`,
     );
+  if (used.length > 0) out.push("", ...used.map((v) => usedText(v)));
   const edges = new Map<string, number>();
   for (const edge of ir.edges) edges.set(edge.type, (edges.get(edge.type) ?? 0) + 1);
   out.push(
@@ -306,6 +311,7 @@ export function program(
           ir = await withTokens(ir, { repo: harness.repo, counter });
           await saveCounter(counter);
         }
+        const used = await usedVendors(harness);
         if (options.format === "json") {
           io.stdout(
             json({
@@ -313,6 +319,7 @@ export function program(
               launchDir: harness.repo.launchDir ?? ".",
               layers: harness.layers,
               roots: harness.roots,
+              ...(used.length > 0 ? { used } : {}),
               ...(harness.nested.length > 0 ? { nested: harness.nested } : {}),
               adapters: harness.parts.map((p) => ({
                 id: p.adapter.id,
@@ -323,7 +330,9 @@ export function program(
             }),
           );
         } else {
-          io.stdout(io.terminal ? scanView(harness, ir, io.terminal) : scanText(harness, ir));
+          io.stdout(
+            io.terminal ? scanView(harness, ir, used, io.terminal) : scanText(harness, ir, used),
+          );
         }
         onExit(EXIT.ok);
       },

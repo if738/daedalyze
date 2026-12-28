@@ -21,7 +21,7 @@ import { type Edge, type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daed
 import { agentsOf, BUILT_IN, handsOn, noteDenied } from "./agents.ts";
 import { commandsOf } from "./commands.ts";
 import { VENDOR, type Version, versionOf } from "./common.ts";
-import { configOf, DIR, dirsOf, FILES, upwards } from "./config.ts";
+import { configOf, DIR, dirsOf, FILES, GLOBAL_DIR, upwards } from "./config.ts";
 import { resolveContext } from "./context.ts";
 import { DATA_DIR } from "./database.ts";
 import { forbiddenGrants, sessionDefaults } from "./grants.ts";
@@ -152,9 +152,27 @@ const OWN_DIRS = [
   "skills",
   "plugin",
   "plugins",
-].map((name) => `${DIR}/${name}`);
+  // Tools of one's own, which version 1 runs.
+  "tool",
+  "tools",
+];
+const OWN_FILES = [...FILES, ...FILES.map((name) => `${DIR}/${name}`)];
 
-async function detect(repo: RepoRef): Promise<Detection | null> {
+/** What a person has set up for all repositories: it loads in this one too. */
+async function globalFiles(repo: RepoRef): Promise<string[]> {
+  const place = homePlace(repo);
+  const found: string[] = [];
+  const files = [
+    ...["config.json", "AGENTS.md", ...FILES].map((name) => `${GLOBAL_DIR}/${name}`),
+    ...FILES.map((name) => `${DIR}/${name}`),
+  ];
+  for (const file of files) if ((await place.read(file)) !== null) found.push(place.show(file));
+  for (const dir of [GLOBAL_DIR, DIR].flatMap((at) => OWN_DIRS.map((name) => `${at}/${name}`)))
+    if ((await place.list(dir)).length > 0) found.push(place.show(dir));
+  return found;
+}
+
+async function detect(repo: RepoRef, layers: LayerSet = DEFAULT_LAYERS): Promise<Detection | null> {
   const place = repoPlace(repo);
   const present = async (files: readonly string[], dirs: readonly string[]) => {
     const found: string[] = [];
@@ -166,9 +184,15 @@ async function detect(repo: RepoRef): Promise<Detection | null> {
     }
     return found;
   };
-  const own = await present([...FILES, ...FILES.map((name) => `${DIR}/${name}`)], OWN_DIRS);
+  const own = await present(
+    OWN_FILES,
+    OWN_DIRS.map((name) => `${DIR}/${name}`),
+  );
   if (own.length > 0) return { vendor: VENDOR, files: own };
   const others = await present(["AGENTS.md", "CLAUDE.md"], SHARED_DIRS);
+  const global = layers.includes("user") ? await globalFiles(repo) : [];
+  // Its user has it, but the repository is not set up for it.
+  if (global.length > 0) return { vendor: VENDOR, files: [...global, ...others], borrowed: true };
   return others.length > 0 ? { vendor: VENDOR, files: others, borrowed: true, apart: true } : null;
 }
 

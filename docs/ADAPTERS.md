@@ -186,8 +186,14 @@ versions:
   opencode: 1 # or 2, the default
 ```
 
-OpenCode counts as a tool of the repository when it has an `opencode.json(c)` or agents, commands, skills or plugins in `.opencode/`. A
-repository with only `AGENTS.md`, `CLAUDE.md`, `.claude/skills` or `.agents/skills` stands apart, as with Copilot CLI and Cursor.
+OpenCode counts as a tool of the repository when it has an `opencode.json(c)` or agents, commands, skills, plugins or tools in `.opencode/`. A
+repository with only `AGENTS.md`, `CLAUDE.md`, `.claude/skills` or `.agents/skills` stands apart, as with Copilot CLI and Cursor. It is counted in
+
+- with `--user`, when the person has set OpenCode up in `~/.config/opencode` or `~/.opencode`: that loads in every repository,
+- when `.daedalyze/config.yaml` says `usedBy: [opencode]`, which works for each of these tools.
+
+In both cases it only borrows the files, so drift and scenario runs leave it out unless asked. A tool with sessions of the repository in its logs that is
+not counted in is named by `dz scan` and the UI, with the number of sessions. The logs decide nothing else: they are of one machine.
 
 The OpenCode column is compared with 1.19.6 and 2.6.7 (`packages/adapter-opencode/test/reality`, recorded by `scripts/opencode-context.ts`; a stand-in
 answers for the model, and nothing of the account or the home of the person is used). What differs between the two:

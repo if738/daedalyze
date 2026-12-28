@@ -182,6 +182,28 @@ describe("First run", () => {
     useNew.setState({ start: undefined });
   });
 
+  it("names a tool that was used here without files of its own", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    renderWith(
+      <NoHarness />,
+      fakeTransport({
+        initialize: () => ({ ...init, vendors: [] }),
+        "findings/list": () => ({ findings: [], counts: { error: 0, warn: 0, info: 0 } }),
+        "describe/directories": () => ({ likely: [], others: [] }),
+        "workspace/used": () => [
+          { vendor: "opencode", sessions: 1, files: [] },
+          { vendor: "cursor", sessions: 3, files: ["AGENTS.md"] },
+        ],
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "OpenCode was used here (1 session), but it loads no file of this repository.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("usedBy: [cursor]")).toBeTruthy();
+  });
+
   it("writes the imported sessions and their dates", () => {
     const at = (d: string) => ({ startedAt: d });
     expect(importedText(undefined)).toBe("");

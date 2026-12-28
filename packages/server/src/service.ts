@@ -160,6 +160,7 @@ import {
   type UsageMapItem,
   type UsageMapParams,
   type UsageMapResult,
+  type UsedVendor,
   type WatchState,
 } from "./protocol.ts";
 import type { RunHooks } from "./sandbox.ts";
@@ -169,6 +170,7 @@ import { type NameContext, nameFacts, sessionName } from "./session-name.ts";
 import { rulesResult, testsResult } from "./tests.ts";
 import { transferPlan } from "./transfer.ts";
 import { compareCommit, type TrendCache, trendsOf } from "./trends.ts";
+import { usedVendors } from "./used.ts";
 import { HarnessWatcher, type WatchOptions } from "./watch.ts";
 
 export const SERVER_VERSION = "0.0.0";
@@ -847,6 +849,11 @@ export class HarnessService {
   /** For whom a new component is, as a patch for `edit/preview`. Writes nothing. */
   createPlan(params: NewComponent): Promise<CreatePlan> {
     return createPlan(this.options, params);
+  }
+
+  /** Vendors whose logs have sessions of this repository, but whose files do not show it. */
+  async usedVendors(): Promise<UsedVendor[]> {
+    return usedVendors(await this.load());
   }
 
   /** Directories to choose from for the description of a harness of one's own. */

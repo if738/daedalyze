@@ -38,6 +38,7 @@ export { transferPlan } from "./transfer.ts";
 export * from "./trend-text.ts";
 export { compareCommit, trendsOf } from "./trends.ts";
 export { launchHint, type NestedHarness, nestedText } from "./unreached.ts";
+export { borrowedText, usedText, usedVendors } from "./used.ts";
 export * from "./visible.ts";
 export { HarnessWatcher, type WatchOptions } from "./watch.ts";
 export { dayOf } from "./words.ts";

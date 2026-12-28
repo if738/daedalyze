@@ -141,6 +141,7 @@ const transport: Transport = {
       return demoAnswer(mode, method, params, page, lookup) as never;
     }
     if (method === "runs/state") return { batch: null } as never;
+    if (method === "workspace/used") return [] as never;
     const answer = lookup(method, params);
     // The preview of another change would be a lie.
     if (WRITES.has(method) || (method === "edit/preview" && !calls.some(isCall(method, params))))

@@ -55,6 +55,7 @@ describe("detect", () => {
     ".opencode/modes/a.md",
     ".opencode/skills/a/SKILL.md",
     ".opencode/plugin/a.ts",
+    ".opencode/tool/a.ts",
   ])("takes %s for a harness of OpenCode", async (file) => {
     const found = await adapter.detect(repoOf({ [file]: "{}", "CLAUDE.md": "x" }));
     expect(found?.borrowed).toBeUndefined();
@@ -69,6 +70,27 @@ describe("detect", () => {
       borrowed: true,
       apart: true,
     });
+  });
+
+  it("counts what the user has set up in the home, when that layer is read", async () => {
+    const homeDir = write({
+      ".config/opencode/opencode.json": "{}",
+      ".config/opencode/plugin/a.js": "",
+      ".opencode/bin/opencode": "",
+    });
+    const repo = { ...repoOf({ "AGENTS.md": "x" }), homeDir };
+    expect(await adapter.detect(repo, USER)).toEqual({
+      vendor: "opencode",
+      files: ["~/.config/opencode/opencode.json", "~/.config/opencode/plugin", "AGENTS.md"],
+      borrowed: true,
+    });
+    expect(await adapter.detect(repo)).toMatchObject({ files: ["AGENTS.md"], apart: true });
+    const bare = { ...repoOf({ "README.md": "x" }), homeDir };
+    expect(await adapter.detect(bare, USER)).toMatchObject({ borrowed: true });
+    expect(await adapter.detect(bare)).toBeNull();
+    // The program itself is in ~/.opencode/bin: no setup.
+    const installed = { ...bare, homeDir: write({ ".opencode/bin/opencode": "" }) };
+    expect(await adapter.detect(installed, USER)).toBeNull();
   });
 
   it("does not take what OpenCode keeps in .opencode by itself", async () => {
