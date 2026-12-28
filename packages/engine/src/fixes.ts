@@ -272,7 +272,7 @@ export function fixer(
           {
             title: `Describe ${directory === "." ? "it" : `${directory}/`} in the config, so that it is analysed`,
             kind: "choice",
-            patch: { ops: [{ op: "describe", dir: directory }] },
+            patch: { ops: [{ op: "describe", dirs: [directory] }] },
           },
         ]
       : [];

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { CONFIG_FILE } from "@daedalyze/adapter-kit";
 import { type HarnessIR, IR_SCHEMA_VERSION } from "@daedalyze/ir";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { describeDirectory } from "../src/describe.ts";
+import { describeDirectories } from "../src/describe.ts";
 import { adapter } from "../src/index.ts";
 
 let root = "";
@@ -29,8 +29,12 @@ const own = (dir = ".ai") => ({
   [`${dir}/knowledge/domain.md`]: "Words.\n",
 });
 /** Describes a directory and reads the harness as it is then. */
-const described = async (dir: string, config: string | null = null, taken: string[] = []) => {
-  const text = await describeDirectory({ root }, config, dir, taken);
+const described = async (
+  dir: string | string[],
+  config: string | null = null,
+  taken: string[] = [],
+) => {
+  const text = await describeDirectories({ root }, config, [dir].flat(), taken);
   if (typeof text !== "string") throw new Error(text.cannot);
   put({ [CONFIG_FILE]: text });
   const ir = await adapter.parse({ root });
@@ -43,7 +47,7 @@ const described = async (dir: string, config: string | null = null, taken: strin
   };
 };
 const cannot = async (dir: string, config: string | null = null) => {
-  const result = await describeDirectory({ root }, config, dir, []);
+  const result = await describeDirectories({ root }, config, [dir].flat(), []);
   return typeof result === "string" ? result : result.cannot;
 };
 
@@ -149,8 +153,8 @@ describe("the config it is written into", () => {
     expect(await cannot("C:\\other")).toMatch(/from the root/);
     expect(await cannot("~/.ai")).toMatch(/home directory/);
     expect(await cannot(" ")).toMatch(/name a directory/);
-    expect(await cannot("src")).toMatch(/no Markdown files/);
-    expect(await cannot("nowhere")).toMatch(/no Markdown files/);
+    expect(await cannot("src")).toMatch(/no files in/);
+    expect(await cannot("nowhere")).toMatch(/no files in/);
     const { text } = await described(".ai");
     expect(await cannot(".ai", text)).toMatch(/already/);
   });
@@ -159,14 +163,14 @@ describe("the config it is written into", () => {
 it("is an operation of a patch", async () => {
   put({ ...own(), ...own("apps/web/.ai") });
   const ir: HarnessIR = { schemaVersion: IR_SCHEMA_VERSION, vendors: [], nodes: [], edges: [] };
-  const ops = [".ai", "apps/web/.ai"].map((dir) => ({ op: "describe" as const, dir }));
+  const ops = [".ai", "apps/web/.ai"].map((dir) => ({ op: "describe" as const, dirs: [dir] }));
   expect(await adapter.write?.(ir, { ops }, { root })).toMatchObject({
     edits: [
       { file: CONFIG_FILE, create: expect.stringMatching(/id: ai\n[\s\S]*id: apps-web-ai\n/) },
     ],
   });
   expect(
-    await adapter.write?.(ir, { ops: [{ op: "describe", dir: "x" }] }, { root }),
+    await adapter.write?.(ir, { ops: [{ op: "describe", dirs: ["x"] }] }, { root }),
   ).toMatchObject({
     refused: [{ op: 0 }],
   });

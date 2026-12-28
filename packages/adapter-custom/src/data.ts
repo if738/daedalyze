@@ -110,9 +110,13 @@ const EXTENSIONS: [RegExp, DataFormat][] = [
   [/\.toml$/i, "toml"],
 ];
 
+/** The format that the extension of a file names. */
+export const dataFormat = (file: string): DataFormat | undefined =>
+  EXTENSIONS.find(([extension]) => extension.test(file))?.[1];
+
 /** Reads a YAML, JSON or TOML file; null for every other extension, unless `format` says what it is. */
 export function dataOf(file: string, text: string, format?: DataFormat): Data | null {
-  const known = format ?? EXTENSIONS.find(([extension]) => extension.test(file))?.[1];
+  const known = format ?? dataFormat(file);
   return known ? READ[known](text) : null;
 }
 

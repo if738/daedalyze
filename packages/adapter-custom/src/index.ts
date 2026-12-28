@@ -40,7 +40,7 @@ import {
 } from "./config.ts";
 import { dataOf, fieldAt, yamlData } from "./data.ts";
 import { diagnose } from "./diagnose.ts";
-import { type Entity, lifted, readEntities } from "./entities.ts";
+import { type Entity, lifted, nameOf, readEntities, skillDir } from "./entities.ts";
 import {
   type Claimed,
   collectFiles,
@@ -53,7 +53,9 @@ import {
 import { MENTION_FIELDS, normalizeKey } from "./mentions.ts";
 import { write } from "./write.ts";
 
+export type { Analysis, Group, LeftOut } from "./analyse.ts";
 export * from "./config.ts";
+export { analyseDirectories } from "./describe.ts";
 export { usedByPlaces } from "./diagnose.ts";
 
 const ADAPTER_ID = "custom";
@@ -147,19 +149,6 @@ async function parse(repo: RepoRef, layers: LayerSet = ["project"]): Promise<Har
   }
   return sortIR({ schemaVersion: IR_SCHEMA_VERSION, vendors, nodes, edges });
 }
-
-/** A skill kept as `<name>/SKILL.md` is known by its directory. */
-const skillDir = (entry: Claimed): string | undefined => {
-  const dir = posix.dirname(entry.file);
-  return entry.kind === "skill" && /^skill\.md$/i.test(posix.basename(entry.file)) && dir !== "."
-    ? dir
-    : undefined;
-};
-
-const defaultName = (entry: Claimed): string => {
-  const dir = skillDir(entry);
-  return dir ? posix.basename(dir) : posix.basename(entry.rel, posix.extname(entry.rel));
-};
 
 /** One entry of an edge list: how to report it, and the names or paths to look it up by. */
 interface Mention {
@@ -330,14 +319,6 @@ async function parseSource(
   }
 
   return { nodes, edges: dedupe(edges) };
-}
-
-/** The name written in the entity, or the one its place gives. */
-function nameOf(entity: Entity): string {
-  const written = asString(lifted(entity, "name"));
-  if (written) return written;
-  if (entity.place === undefined) return defaultName(entity.entry);
-  return asString(entity.data.id) ?? entity.place;
 }
 
 /** `preToolUse`, `pre_tool_use` and `PreToolUse` are the same event. */

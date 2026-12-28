@@ -5,9 +5,23 @@ A harness that no vendor defines, such as a `.ai/` directory of your own, is des
 `id`. Files are only read; hooks, scripts and generators are never run.
 
 The UI writes the first entry for you. It names a directory that looks like a harness and offers **Add it…**; for any
-other one use **New**, **Own directory**. You see the change of the config before it is written. The entry goes by the
-names of the directories (`agents`, `skills`, `commands`, `prompts`, `rules`, `policies`, `instructions`); references,
-hooks and other formats are added by hand, as below.
+other one use **New**, **Own directory**. You see the change of the config before it is written. For a harness in several
+directories use the command line, which makes one source of them:
+
+```sh
+dz describe --dir core --dir mcp --dir commands
+```
+
+It says how many components of each kind it found and what it left out and why, then shows the change and asks. The entry goes by:
+
+- the names of the directories: `agents`, `skills`, `commands`, `prompts`, `rules`, `policies`, `instructions`. Other Markdown files
+  become documents;
+- the fields of JSON, YAML and TOML files: `command` or `url` for an MCP server, `event` for a hook, and lists of them. Of `.conf`, `.cfg`,
+  `.config` and `.ini` files it tries the three formats and writes the `format`;
+- lists in the metadata, such as `skills: [review]`, when most of their names are components: they become `edges`.
+
+Code is not read: a script counts only as a command, by its name, in a directory of commands without Markdown. Names of your own for
+fields (`fields`), `rules` and an `index` are added by hand, as below.
 
 `dz lint` says what a source leaves out (`sources/*`): a glob without files, metadata that cannot be read,
 a link that is not followed. `dz scan` shows what was found.

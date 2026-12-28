@@ -4,6 +4,7 @@
 
 - A harness of your own may keep its files under any extension, such as `mcp/servers/*.conf`: `format` in `.daedalyze/config.yaml` says how to read them, and
   `entries: false` that each file is one MCP server or hook.
+- **New** → **Own directory** also finds MCP servers, hooks, and agents in JSON, YAML and TOML files, and the lists that link components.
 
 ## 0.6.0 (2026-12-29)
 

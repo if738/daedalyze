@@ -24,7 +24,7 @@ export function DescribeBody({
   const [dir, setDir] = useState("");
   const [sent, setSent] = useState(false);
   const change = useChange({
-    change: { ops: [{ op: "describe", dir }] },
+    change: { ops: [{ op: "describe", dirs: [dir] }] },
     ready: dir !== "",
     onWritten: (files) => {
       onWritten(`Written: ${files.join(", ")}`);
@@ -74,7 +74,7 @@ export function DescribeBody({
             <Field
               name="dir"
               label="Directory"
-              hint="From the root of the repository. Directories in it named agents, skills, commands, prompts, rules, policies or instructions say what their files are; other Markdown files become documents."
+              hint="From the root of the repository. Directories in it named agents, skills, commands, prompts, rules, policies or instructions say what their files are; other Markdown files become documents. MCP servers and hooks are found by their fields."
             >
               {(field) => (
                 <input

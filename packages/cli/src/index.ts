@@ -44,6 +44,7 @@ import {
 } from "./common.ts";
 import { registerDatasetCommands } from "./dataset.ts";
 import { registerRunCommand } from "./dataset-run.ts";
+import { registerDescribeCommand } from "./describe.ts";
 import { registerDoctorCommand } from "./doctor.ts";
 import { registerDriftCommand } from "./drift.ts";
 import { previewAndWrite, registerEditCommand } from "./edit.ts";
@@ -496,6 +497,7 @@ export function program(
     saveCounter,
   );
   registerInitCommand(root, io, onExit);
+  registerDescribeCommand(root, io, onExit);
   registerNewCommand(root, io, onExit);
   registerEditCommand(root, io, onExit);
   registerTransferCommand(root, io, onExit);

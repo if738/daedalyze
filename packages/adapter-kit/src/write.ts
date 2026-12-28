@@ -326,7 +326,7 @@ export async function patchEdits(
       continue;
     }
     if (op.op === "describe") {
-      refuse(`${op.dir} cannot be described for ${rules.vendor}: its layout is known`);
+      refuse(`${op.dirs.join(", ")} cannot be described for ${rules.vendor}: its layout is known`);
       continue;
     }
     const node = ir.nodes.find((n) => n.id === op.id);
