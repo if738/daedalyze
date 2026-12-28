@@ -24,7 +24,7 @@ your machine. Sessions of Cursor are not read.
 - **Structure.** The whole harness as a graph: what each agent loads, may invoke and may delegate
   to, and which of those links the sessions used. Drag a tile onto the graph to
   create something there, or a node onto the bin to delete it; **Hand work to…** builds a
-  chain of agents.
+  chain of agents. Big groups open as a list, and a filter finds a component by name or path.
 - **Usage map.** Agents, components and sessions, coloured by the tokens they cost.
 - **Trends.** Past sessions week by week, and before and after a commit that changed the harness.
 - **Live.** A session of Claude Code, Codex, Copilot CLI or OpenCode that runs now, on the graph of its harness: calls, failures and

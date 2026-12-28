@@ -237,4 +237,45 @@ describe("a refresh keeps the place", () => {
     await rest();
     expect(zoom()).toBeCloseTo(whole * 2, 2);
   });
+
+  it("names every node of a small harness, above it where there is no room below", async () => {
+    let names: string[] = [];
+    let font = 0;
+    const context = new Proxy(
+      {},
+      {
+        get: (_t, name) =>
+          name === "clearRect"
+            ? () => {
+                names = [];
+              }
+            : name === "fillText"
+              ? (text: string) => names.push(text)
+              : name === "measureText"
+                ? (text: string) => ({ width: text.length * font * 0.62 })
+                : () => ({ addColorStop: () => {} }),
+        set: (_t, name, value) => {
+          if (name === "font") font = Number(/([\d.]+)px/.exec(value)?.[1]);
+          return true;
+        },
+      },
+    );
+    const stubs = [
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never),
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(960),
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(452),
+    ];
+    vi.stubGlobal("Path2D", class {});
+    onTestFinished(() => {
+      for (const stub of stubs) stub.mockRestore();
+      vi.unstubAllGlobals();
+    });
+    renderWith(<App />, fakeTransport({}));
+    await screen.findByText("/w/basic");
+    act(() => useUi.getState().showScreen("structure"));
+    await waitFor(() => expect(document.querySelector("main canvas")).toBeTruthy());
+    await act(() => new Promise((done) => setTimeout(done, 400)));
+    expect(names).toContain(".claude/rules/api.md");
+    expect(names).toContain("CLAUDE.md");
+  });
 });
