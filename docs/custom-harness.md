@@ -12,7 +12,7 @@ hooks and other formats are added by hand, as below.
 `dz lint` says what a source leaves out (`sources/*`): a glob without files, metadata that cannot be read,
 a link that is not followed. `dz scan` shows what was found.
 
-Ready configs for eight layouts are in [Examples by layout](custom-harness-examples.md).
+Ready configs for nine layouts are in [Examples by layout](custom-harness-examples.md).
 
 ## Markdown files with frontmatter
 
@@ -63,9 +63,12 @@ skill:
   entries: catalog.skills
 ```
 
+The extension says how a file is read. For any other one, such as `servers/*.conf`, name the `format`: `yaml`, `json` or
+`toml`. It holds for all `files` of its entry; a kind can have a list of entries when they differ.
+
 JSON may have comments. TOML gives no positions, so its components point at the whole file. An `instruction`
-or `document` in one of these formats is taken as a plain file unless `fields`, `entries`, `rules` or
-`edges` is set.
+or `document` in one of these formats is taken as a plain file unless `format`, `fields`, `entries`,
+`rules` or `edges` is set.
 
 ## Hooks and MCP servers
 
@@ -74,6 +77,15 @@ hook:
   files: [hooks.json] # read from `hooks`, unless `entries` says otherwise
 mcpServer:
   files: [mcp.json] # read from `mcpServers`
+```
+
+With `entries: false` each file is one hook or server, named as the file unless it has a `name`:
+
+```yaml
+mcpServer:
+  files: ["mcp/servers/*.conf"] # { "command": "npx", "args": ["tickets-mcp@1.2.0"] }
+  format: json
+  entries: false
 ```
 
 Hooks are a list with an `event` in each entry, or a map `event -> entries`. An entry is a command, a set of
@@ -126,7 +138,8 @@ that no config names is never looked at.
 
 ## Limits
 
-- A harness written in code (LangGraph, an agent SDK) cannot be described.
+- A harness written in code (LangGraph, an agent SDK) cannot be described. A command kept as a script, such as
+  `commands/*.js`, is known by the name of its file; a description in its code is not read.
 - `root` and links that lead outside the repository are not read, except for a declared `~/...`. The same holds for
   the home directory: `~/.ai` as a link to another disk is not followed.
 - A file that a vendor has in its own layout too, as with `root: .claude`, is counted once, as the vendor's.

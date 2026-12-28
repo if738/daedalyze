@@ -37,6 +37,12 @@ const FOUND: Record<string, string[]> = {
   ],
   "printed-by-a-hook": ["instruction:project:style"],
   "prompts-with-an-index": ["command:project:explain", "document:project:words-of-the-domain"],
+  "separate-directories": [
+    "agent:project:reviewer",
+    "instruction:project:style",
+    "mcpServer:project:tickets",
+    "skill:project:release-notes",
+  ],
   "tool-without-an-adapter": ["instruction:project:style"],
 };
 

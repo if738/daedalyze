@@ -34,6 +34,39 @@ sources:
         files: ["policies/*.md"]
 ```
 
+## Parts in several directories
+
+Prompts in one directory, MCP servers in another. One source reads them all, so an agent can name a server; two sources
+would be two vendors. The `.conf` files hold JSON, one server each.
+
+```text
+CLAUDE.md
+core/agents/reviewer.md
+core/rules/style.md
+core/skills/release-notes/SKILL.md
+mcp/servers/tickets.conf
+```
+
+```yaml
+# separate-directories
+sources:
+  - adapter: custom
+    id: team
+    root: . # the directory that holds all of them
+    entities:
+      agent:
+        files: ["core/agents/*.md"]
+        edges: { canInvoke: skills, canUse: servers }
+      skill:
+        files: ["core/skills/*/SKILL.md"]
+      instruction:
+        files: ["core/rules/*.md"]
+      mcpServer:
+        files: ["mcp/servers/*.conf"]
+        format: json # the extension does not say it
+        entries: false # one server in each file, named as the file
+```
+
 ## Everything in one file
 
 Agents, skills, hooks and MCP servers are lists or maps in one YAML file (TOML and JSON work the same way).

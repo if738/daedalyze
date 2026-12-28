@@ -8,6 +8,7 @@ import {
 } from "jsonc-parser";
 import { parse as parseToml } from "smol-toml";
 import { isMap, isNode, isScalar, parseDocument } from "yaml";
+import type { DataFormat } from "./config.ts";
 
 export type DataPath = (string | number)[];
 export type LineRange = [number, number];
@@ -97,16 +98,22 @@ function tomlData(text: string): Data {
   }
 }
 
-const FORMATS: [RegExp, (text: string) => Data][] = [
-  [/\.ya?ml$/i, (text) => yamlData(text)],
-  [/\.jsonc?$/i, jsonData],
-  [/\.toml$/i, tomlData],
+const READ: Record<DataFormat, (text: string) => Data> = {
+  yaml: (text) => yamlData(text),
+  json: jsonData,
+  toml: tomlData,
+};
+
+const EXTENSIONS: [RegExp, DataFormat][] = [
+  [/\.ya?ml$/i, "yaml"],
+  [/\.jsonc?$/i, "json"],
+  [/\.toml$/i, "toml"],
 ];
 
-/** Reads a YAML, JSON or TOML file; null for every other extension. */
-export function dataOf(file: string, text: string): Data | null {
-  const format = FORMATS.find(([extension]) => extension.test(file));
-  return format ? format[1](text) : null;
+/** Reads a YAML, JSON or TOML file; null for every other extension, unless `format` says what it is. */
+export function dataOf(file: string, text: string, format?: DataFormat): Data | null {
+  const known = format ?? EXTENSIONS.find(([extension]) => extension.test(file))?.[1];
+  return known ? READ[known](text) : null;
 }
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>

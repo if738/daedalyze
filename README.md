@@ -417,7 +417,7 @@ OpenCode 1 (`opencode-ai`) and 2 (`@opencode/cli`) load the same files in differ
 for version 1 write `versions: { opencode: 1 }` into `.daedalyze/config.yaml`.
 
 A harness in a layout of your own, such as `.ai/` or `~/.ai`, can be described in `.daedalyze/config.yaml`: see
-[Custom harness](docs/custom-harness.md) and the [example configs](docs/custom-harness-examples.md) for eight layouts. In the web UI and the IDEs
+[Custom harness](docs/custom-harness.md) and the [example configs](docs/custom-harness-examples.md) for nine layouts. In the web UI and the IDEs
 **New** → **Own directory** writes that entry for you.
 The exact files and the known gaps are in [Adapters](docs/ADAPTERS.md).
 
@@ -485,7 +485,7 @@ Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog]
 | [Testing a harness](docs/TESTING.md)                        | Scenarios, graders, tests as graders, ablation, the sandbox       |
 | [Adapters](docs/ADAPTERS.md)                                | Which files are read for each vendor, and how to write an adapter |
 | [Custom harness](docs/custom-harness.md)                    | How to describe a layout of your own in the config                |
-| [Custom harness: examples](docs/custom-harness-examples.md) | Ready configs for eight layouts                                   |
+| [Custom harness: examples](docs/custom-harness-examples.md) | Ready configs for nine layouts                                    |
 | [Looks of Live](docs/LOOKS.md)                              | How to add a look to the Live screen                              |
 | [Privacy and safety](docs/PRIVACY.md)                       | What is read, stored and sent, and where the data lives           |
 | [Specification](docs/SPEC.md)                               | The design: model, adapter contract, roadmap                      |

@@ -59,14 +59,16 @@ export async function diagnose(repo: RepoRef, layers: LayerSet): Promise<SourceD
     for (const entry of claimed) {
       const { file } = entry;
       const { problems } = readEntities(entry, (await readSource(repo, file)) ?? "");
-      for (const { code, reason, line } of problems) {
+      for (const { code, reason, line, recommendation } of problems) {
         const report =
           code === "invalid-metadata"
             ? invalid(reason)
             : {
                 code,
                 message: `custom source ${source.id}: no ${entry.kind} is read from ${file}: ${reason}`,
-                recommendation: "Set `entries` to the field that lists them, or narrow the glob.",
+                recommendation:
+                  recommendation ??
+                  "Set `entries` to the field that lists them, or to `false` when each file is one of them, or narrow the glob.",
               };
         found.push({ ...report, source: at1(file, line), vendor: source.id });
       }
