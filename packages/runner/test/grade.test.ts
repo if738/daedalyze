@@ -39,7 +39,7 @@ const verdict = (entry: unknown, evidence: RunEvidence) => grade(g(entry), evide
 
 describe("script", () => {
   const entry = { script: { run: "npm test", cwd: "packages/api" } };
-  const evidence = { events: [] };
+  const evidence: RunEvidence = { events: [], readFile: () => null };
 
   it("is unknown until its command ran, and then left out of the score", () => {
     const graders = [g(entry), g({ not: entry })];
@@ -49,6 +49,8 @@ describe("script", () => {
       ["not", "unknown", "not run"],
     ]);
     expect(score.score).toBeNull();
+    // An imported log has nothing to run a command on.
+    expect(grade(g(entry), { events: [] }).detail).toBe("no workspace of the run");
   });
 
   it("takes the outcome of its own command, negated under not", () => {

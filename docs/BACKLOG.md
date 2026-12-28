@@ -914,7 +914,7 @@ is an opinion of a model. The project already has a better answer: its tests, it
 **Steps**
 
 1. Done: the format, `dz dataset validate`, refusal in rule checks. The commands do not run yet, so `validate` calls them an error and `dz run` refuses.
-2. The containers and their outcomes.
+2. Done: the containers and their outcomes. Nothing starts them yet.
 3. The commands in runs, the trial before them, the comparison of batches.
 4. The web UI, the Action and the other places that show a run.
 5. The docs, and a measurement with a real agent.

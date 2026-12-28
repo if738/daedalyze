@@ -13,6 +13,7 @@ import type {
 } from "@daedalyze/adapter-kit";
 import { MCP_MOCK_SCRIPT } from "./mocks.ts";
 import type { Driver } from "./run.ts";
+import { LAY_SCRIPT } from "./script-lay.ts";
 import { plainOnly, removeTemp } from "./temp.ts";
 
 /**
@@ -36,6 +37,8 @@ const MOCK_SERVER = "/opt/daedalyze/mcp-mock.mjs";
 const PROXY_PORT = 3128;
 const KILL_AGAIN_MS = 300;
 const OUTPUT_LIMIT = 64 * 1024 * 1024;
+/** Memory of a container, where the options name none. */
+export const SANDBOX_MEMORY = "4g";
 
 export interface ExecResult {
   code: number | null;
@@ -47,10 +50,39 @@ export interface ExecOptions {
   /** Extra environment of the `docker` process (credentials for `-e NAME`). */
   env?: Record<string, string>;
   signal?: AbortSignal;
+  /** Keeps only the last bytes of each stream; otherwise the first 64 MB of both. */
+  tailBytes?: number;
 }
 
 /** Runs `docker <args>`. Injected in tests. */
 export type DockerExec = (args: string[], options?: ExecOptions) => Promise<ExecResult>;
+
+/** Keeps the last `limit` bytes of a stream. */
+export function outputTail(limit: number): { take: (chunk: Buffer) => void; text: () => string } {
+  let chunks: Buffer[] = [];
+  let size = 0;
+  let cut = false;
+  return {
+    take: (chunk) => {
+      chunks.push(chunk);
+      size += chunk.length;
+      // Joined only now and then: a flood of small chunks must not cost a copy each.
+      if (size > 2 * limit || chunks.length > 4096) {
+        chunks = [Buffer.concat(chunks).subarray(-limit)];
+        size = chunks[0]?.length ?? 0;
+        cut = true;
+      }
+    },
+    text: () => {
+      const all = Buffer.concat(chunks);
+      let from = Math.max(0, all.length - limit);
+      // Not in the middle of a character.
+      if (cut || from > 0)
+        while (from < all.length && ((all[from] as number) & 0xc0) === 0x80) from++;
+      return all.subarray(from).toString("utf8");
+    },
+  };
+}
 
 export const dockerExec: DockerExec = (args, options = {}) =>
   new Promise((resolve, reject) => {
@@ -59,15 +91,22 @@ export const dockerExec: DockerExec = (args, options = {}) =>
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
     let size = 0;
-    const take = (into: Buffer[]) => (chunk: Buffer) => {
-      size += chunk.length;
-      if (size <= OUTPUT_LIMIT) into.push(chunk);
+    const head = () => {
+      const chunks: Buffer[] = [];
+      return {
+        take: (chunk: Buffer) => {
+          size += chunk.length;
+          if (size <= OUTPUT_LIMIT) chunks.push(chunk);
+        },
+        text: () => Buffer.concat(chunks).toString("utf8"),
+      };
     };
-    child.stdout.on("data", take(out));
-    child.stderr.on("data", take(err));
+    const { tailBytes } = options;
+    const [out, err] =
+      tailBytes === undefined ? [head(), head()] : [outputTail(tailBytes), outputTail(tailBytes)];
+    child.stdout.on("data", out.take);
+    child.stderr.on("data", err.take);
     const abort = () => child.kill();
     options.signal?.addEventListener("abort", abort, { once: true });
     child.on("error", (error) => {
@@ -80,11 +119,7 @@ export const dockerExec: DockerExec = (args, options = {}) =>
     });
     child.on("close", (code) => {
       options.signal?.removeEventListener("abort", abort);
-      resolve({
-        code,
-        stdout: Buffer.concat(out).toString("utf8"),
-        stderr: Buffer.concat(err).toString("utf8"),
-      });
+      resolve({ code, stdout: out.text(), stderr: err.text() });
     });
   });
 
@@ -153,14 +188,18 @@ export function imageSpec(clis: readonly HeadlessCli[]): ImageSpec {
     ...(packages.length > 0
       ? [`RUN npm install -g ${packages.join(" ")} && npm cache clean --force`]
       : []),
-    "COPY proxy.mjs mcp-mock.mjs /opt/daedalyze/",
+    "COPY proxy.mjs mcp-mock.mjs script-lay.mjs /opt/daedalyze/",
     `RUN mkdir -p ${SANDBOX_HOME} ${SANDBOX_WORKDIR} && chown node:node ${SANDBOX_HOME} ${SANDBOX_WORKDIR}`,
     "USER node",
     `ENV HOME=${SANDBOX_HOME}`,
     `WORKDIR ${SANDBOX_WORKDIR}`,
     "",
   ].join("\n");
-  const files = { "proxy.mjs": PROXY_SCRIPT, "mcp-mock.mjs": MCP_MOCK_SCRIPT };
+  const files = {
+    "proxy.mjs": PROXY_SCRIPT,
+    "mcp-mock.mjs": MCP_MOCK_SCRIPT,
+    "script-lay.mjs": LAY_SCRIPT,
+  };
   const hash = createHash("sha256").update(dockerfile);
   for (const [name, text] of Object.entries(files)) hash.update(name).update(text);
   const digest = hash.digest("hex");
@@ -233,6 +272,145 @@ export function missingCredentials(
   return cli.credentials.some((name) => (hostEnv[name] ?? "") !== "") ? null : cli.credentials;
 }
 
+// ---------- containers ----------
+
+/**
+ * Kills a container by name, again and again until `over`: killing the docker
+ * client leaves it running, and one that is only being created cannot be
+ * killed yet.
+ */
+export function killer(exec: DockerExec, name: string): { stop: () => void; over: () => void } {
+  let over = false;
+  const kill = async () => {
+    while (!over) {
+      await exec(["kill", name]).catch(() => undefined);
+      if (!over) await new Promise((next) => setTimeout(next, KILL_AGAIN_MS));
+    }
+  };
+  return {
+    stop: () => void kill(),
+    over: () => {
+      over = true;
+    },
+  };
+}
+
+export interface ContainerEnd {
+  /** False: the command did not run, and `error` says why, unless it was stopped before. */
+  started: boolean;
+  exitCode: number | null;
+  outOfMemory: boolean;
+  /** From the start of the command to its end. */
+  durationMs: number;
+  timedOut: boolean;
+  aborted: boolean;
+  stdout: string;
+  stderr: string;
+  error?: string;
+}
+
+/** What went wrong, in one line without control characters. */
+export function errorLine(text: string): string {
+  const lines = text
+    .split("\n")
+    .map((line) => line.replace(/[\p{Cc}\p{Cf}]+/gu, " ").trim())
+    .filter((line) => line !== "");
+  return (lines.find((l) => /^\[?\w*Error\b/.test(l)) ?? lines.at(-1) ?? "no message").slice(
+    0,
+    200,
+  );
+}
+
+interface ContainerState {
+  Status?: string;
+  Error?: string;
+  ExitCode?: number;
+  OOMKilled?: boolean;
+  StartedAt?: string;
+  FinishedAt?: string;
+}
+
+/**
+ * Creates, starts, inspects and removes a container. The exit code comes from
+ * its state, not from the docker client: 125 is what the client returns when
+ * the container did not start, but also what the command itself may return.
+ * Never throws.
+ */
+export async function runContainer(
+  exec: DockerExec,
+  name: string,
+  args: readonly string[],
+  options: { timeoutMs?: number; signal?: AbortSignal; tailBytes?: number } = {},
+): Promise<ContainerEnd> {
+  const { signal, timeoutMs, tailBytes } = options;
+  const stopped = () => signal?.aborted === true;
+  const none = (error?: string): ContainerEnd => ({
+    started: false,
+    exitCode: null,
+    outOfMemory: false,
+    durationMs: 0,
+    timedOut: false,
+    aborted: stopped(),
+    stdout: "",
+    stderr: "",
+    ...(error !== undefined ? { error } : {}),
+  });
+  if (stopped()) return none();
+  try {
+    const created = await exec(["create", "--name", name, ...args]);
+    if (stopped()) return none();
+    if (created.code !== 0) return none(errorLine(created.stderr));
+
+    const { stop, over } = killer(exec, name);
+    let late = false;
+    const timer =
+      timeoutMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            late = true;
+            stop();
+          }, timeoutMs);
+    signal?.addEventListener("abort", stop, { once: true });
+    let out: ExecResult;
+    try {
+      out = await exec(["start", "-a", name], tailBytes === undefined ? {} : { tailBytes });
+    } finally {
+      clearTimeout(timer);
+      over();
+      signal?.removeEventListener("abort", stop);
+    }
+
+    const inspected = await exec(["inspect", "--format", "{{json .State}}", name]);
+    if (inspected.code !== 0) return none(errorLine(inspected.stderr));
+    const state = JSON.parse(inspected.stdout) as ContainerState;
+    if (state.Status !== "exited" || state.Error || typeof state.ExitCode !== "number")
+      return none(errorLine(state.Error || out.stderr || `the container is ${state.Status}`));
+    const durationMs = Math.max(
+      0,
+      Date.parse(state.FinishedAt ?? "") - Date.parse(state.StartedAt ?? "") || 0,
+    );
+    // Killed as soon as it ran: docker used up the time, not the command.
+    if (late && !stopped() && timeoutMs !== undefined && durationMs < timeoutMs / 2)
+      if (state.ExitCode !== 0) return none("the container took too long to start");
+    return {
+      started: true,
+      exitCode: state.ExitCode,
+      outOfMemory: state.OOMKilled === true,
+      durationMs,
+      // One that was killed never ends with 0: this one was done just before.
+      timedOut: late && state.ExitCode !== 0,
+      aborted: stopped(),
+      stdout: out.stdout,
+      stderr: out.stderr,
+    };
+  } catch (error) {
+    return none(errorLine((error as Error).message));
+  } finally {
+    // With the volumes that an image declares.
+    await exec(["rm", "-f", "-v", name]).catch(() => undefined);
+  }
+}
+
 // ---------- driver ----------
 
 export interface DockerDriverOptions {
@@ -247,7 +425,7 @@ export interface DockerDriverOptions {
   cpus?: number;
 }
 
-const hostUser = (): string | undefined =>
+export const hostUser = (): string | undefined =>
   typeof process.getuid === "function" && typeof process.getgid === "function"
     ? `${process.getuid()}:${process.getgid()}`
     : undefined;
@@ -375,7 +553,7 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
         "--pids-limit",
         "512",
         "--memory",
-        options.memory ?? "4g",
+        options.memory ?? SANDBOX_MEMORY,
         ...(options.cpus ? ["--cpus", String(options.cpus)] : []),
         ...(user ? ["--user", user] : []),
         "--mount",
@@ -396,22 +574,13 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
 
       // Stopped while the network came up: the abort event is over, nothing would end the run.
       request.signal?.throwIfAborted();
-      let over = false;
-      // Killing the docker client leaves the container running; kill it by name. Again while
-      // the run goes on: a container that is only being created cannot be killed yet.
-      const kill = async () => {
-        while (!over) {
-          await exec(["kill", agent]).catch(() => undefined);
-          if (!over) await new Promise((next) => setTimeout(next, KILL_AGAIN_MS));
-        }
-      };
-      const stop = () => void kill();
+      const { stop, over } = killer(exec, agent);
       request.signal?.addEventListener("abort", stop, { once: true });
       let result: ExecResult;
       try {
         result = await exec(args, { env: secrets });
       } finally {
-        over = true;
+        over();
         request.signal?.removeEventListener("abort", stop);
       }
 

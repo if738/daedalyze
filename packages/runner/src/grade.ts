@@ -563,7 +563,12 @@ function outcome(g: Grader, ev: RunEvidence, depth: number): Outcome {
       return { verdict: "unknown", detail: text === undefined ? missing : "not judged" };
     }
     case "script":
-      return ev.scripts?.get(scriptKey(g)) ?? { verdict: "unknown", detail: "not run" };
+      return (
+        ev.scripts?.get(scriptKey(g)) ?? {
+          verdict: "unknown",
+          detail: ev.readFile ? "not run" : "no workspace of the run",
+        }
+      );
   }
 }
 

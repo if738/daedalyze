@@ -128,3 +128,15 @@ it("only files and directories stay, and what a link led to is as it was", async
   await removeTemp(dir);
   expect(existsSync(dir)).toBe(false);
 });
+
+it.skipIf(!POSIX)("removes a directory that a run left without the right to write", async () => {
+  const dir = join(base, "left");
+  mkdirSync(join(dir, "cache/mod"), { recursive: true });
+  writeFileSync(join(dir, "cache/mod/a.go"), "x");
+  chmodSync(join(dir, "cache/mod"), 0o555);
+  chmodSync(join(dir, "cache"), 0o555);
+  await removeTemp(dir);
+  // The last attempt goes on beside the work.
+  for (let i = 0; i < 50 && existsSync(dir); i++) await new Promise((r) => setTimeout(r, 20));
+  expect(existsSync(dir)).toBe(false);
+});
