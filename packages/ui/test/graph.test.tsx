@@ -9,8 +9,9 @@ import type {
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { linkStart, refusal } from "../src/screens/graph/connect.ts";
-import { squeeze } from "../src/screens/graph/draw.ts";
+import { along, squeeze } from "../src/screens/graph/draw.ts";
 import {
+  around,
   blob,
   edgeOf,
   within as inside,
@@ -329,6 +330,32 @@ describe("graph hierarchy", () => {
       ["c", "a"],
     ];
     expect(drawn(own).some((st) => st.d)).toBe(false);
+  });
+
+  it("leads a line around a list, on the side with fewer nodes", () => {
+    const list = { x0: -200, x1: 200, y0: -100, y1: 100 };
+    const line = (y: number) => ({
+      a: { x: -300, y },
+      c: { x: -100, y },
+      d: { x: 100, y },
+      b: { x: 300, y },
+    });
+    const crosses = (way: Parameters<typeof along>[0]) =>
+      Array.from({ length: 99 }, (_, i) => along(way, (i + 1) / 100)).some(
+        (p) => p.x > -200 && p.x < 200 && p.y > -100 && p.y < 100,
+      );
+    // One that crosses nothing stays as it is.
+    const clear = line(150);
+    expect(around(clear, [list], [])).toBe(clear);
+    expect(crosses(line(40))).toBe(true);
+    const below = around(line(40), [list], []);
+    expect(crosses(below)).toBe(false);
+    expect(along(below, 0.5).y).toBeGreaterThan(100);
+    // A row of nodes in the way makes the longer side the better one.
+    const nodes = Array.from({ length: 40 }, (_, i) => ({ x: i * 20 - 400, y: 160, r: 60 }));
+    const above = around(line(40), [list], nodes);
+    expect(crosses(above)).toBe(false);
+    expect(along(above, 0.5).y).toBeLessThan(-100);
   });
 
   it("puts the tags at the edge beside each other, and counts the ones without room", () => {

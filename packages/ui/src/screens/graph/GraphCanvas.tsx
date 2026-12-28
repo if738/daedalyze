@@ -1632,7 +1632,126 @@ function cables(s: Shown): (from: GKey, to: GKey) => [Point, Point] | undefined 
   };
 }
 
-/** Every strand as a curve; the strands of one pair bend apart. */
+/** The lists of the open groups, with the names in them: only a line of their own goes in. */
+function listsOf(s: Shown): (Box & { key: GKey })[] {
+  const out = new Map<string, Box & { key: GKey }>();
+  for (const n of s.sim.nodes) {
+    // A row that somebody took out of its list does not make it bigger.
+    if (n.row === undefined || n.fixed || !n.cluster) continue;
+    const b = out.get(n.cluster);
+    const own = {
+      x0: n.x - n.r - 6,
+      x1: n.x + n.row,
+      y0: n.y - ROW_H / 2,
+      y1: n.y + ROW_H / 2,
+    };
+    if (!b) out.set(n.cluster, { key: n.cluster as GKey, ...own });
+    else {
+      b.x0 = Math.min(b.x0, own.x0);
+      b.x1 = Math.max(b.x1, own.x1);
+      b.y0 = Math.min(b.y0, own.y0);
+      b.y1 = Math.max(b.y1, own.y1);
+    }
+  }
+  return [...out.values()];
+}
+
+const inBox = (b: Box, p: Point) => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1;
+
+/** Whether a straight line from one point to another touches a box. */
+function touches(q: Box, a: Point, b: Point): boolean {
+  let [from, to] = [0, 1];
+  for (const [at, way, low, high] of [
+    [a.x, b.x - a.x, q.x0, q.x1],
+    [a.y, b.y - a.y, q.y0, q.y1],
+  ] as const) {
+    if (Math.abs(way) < 1e-9) {
+      if (at <= low || at >= high) return false;
+      continue;
+    }
+    const [s, t] = [(low - at) / way, (high - at) / way];
+    from = Math.max(from, Math.min(s, t));
+    to = Math.min(to, Math.max(s, t));
+  }
+  return from < to;
+}
+
+/** Points of a line that are looked at for what it crosses. */
+const STEPS = Array.from({ length: 23 }, (_, i) => (i + 1) / 24);
+
+type Curve = { a: Point; c: Point; d: Point; b: Point };
+
+/** The curve from `a` to `b` through one point, or through two in this order. */
+function through(a: Point, b: Point, p: Point, q: Point = p): Curve {
+  const at = (axis: "x" | "y") => {
+    const [s, e, u, v] = [a[axis], b[axis], p[axis], q[axis]];
+    // Through one point it is there half way, through two at a third and two thirds.
+    if (p === q) {
+      const mid = 2 * u - (s + e) / 2;
+      return [s + (mid - s) / 1.5, e + (mid - e) / 1.5] as const;
+    }
+    return [(-5 * s + 18 * u - 9 * v + 2 * e) / 6, (2 * s - 9 * u + 18 * v - 5 * e) / 6] as const;
+  };
+  const [x, y] = [at("x"), at("y")];
+  return { a, c: { x: x[0], y: y[0] }, d: { x: x[1], y: y[1] }, b };
+}
+
+/**
+ * The curve led past the corners of the boxes that it crosses: the shortest way that is clear
+ * of all of them and runs into few nodes. As it was, when it crosses none or there is no way.
+ */
+export function around(
+  way: Curve,
+  boxes: readonly Box[],
+  nodes: readonly (Point & { r: number })[],
+): Curve {
+  const pointsOf = (w: Curve) => [w.a, ...STEPS.map((t) => along(w, t)), w.b];
+  const crossed = (points: readonly Point[]) =>
+    boxes.filter((q) => points.some((p, i) => i > 0 && touches(q, points[i - 1] as Point, p)));
+  const { a, b } = way;
+  const met = crossed(pointsOf(way));
+  if (met.length === 0) return way;
+  // Several in the way are gone around as one.
+  const all = {
+    x0: Math.min(...met.map((q) => q.x0)),
+    x1: Math.max(...met.map((q) => q.x1)),
+    y0: Math.min(...met.map((q) => q.y0)),
+    y1: Math.max(...met.map((q) => q.y1)),
+  };
+  let best: { way: Curve; cost: number } | undefined;
+  for (const pad of [10, 40, 90, 160]) {
+    const [x0, x1, y0, y1] = [all.x0 - pad, all.x1 + pad, all.y0 - pad, all.y1 + pad];
+    const corners = [
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ] as const;
+    const ways = corners.flatMap((p, i) => {
+      const next = corners[(i + 1) % 4] as Point;
+      return [through(a, b, p), through(a, b, p, next), through(a, b, next, p)];
+    });
+    for (const one of ways) {
+      const points = pointsOf(one);
+      if (crossed(points).length > 0) continue;
+      const long = points.reduce((sum, p, i) => {
+        const before = points[i - 1];
+        return before ? sum + Math.hypot(p.x - before.x, p.y - before.y) : 0;
+      }, 0);
+      const hits = nodes.filter((n) =>
+        points.some((p) => Math.hypot(p.x - n.x, p.y - n.y) < n.r + 4),
+      ).length;
+      const cost = long + hits * DETOUR;
+      if (!best || cost < best.cost) best = { way: one, cost };
+    }
+  }
+  return best?.way ?? way;
+}
+
+/** How much longer a way may be to run into one node less. */
+const DETOUR = 90;
+
+/** Every strand as a curve; the strands of one pair bend apart, and none crosses the names of a list. */
 export function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] {
   const gap = 4 / s.view.k;
   const few = links.length * s.sim.nodes.length <= 8000;
@@ -1644,6 +1763,8 @@ export function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] 
   );
   const endOf = (key: GKey): End | undefined => s.sim.get(key) ?? areas.get(key);
   const cable = cables(s);
+  const lists = listsOf(s);
+  const loose = lists.length > 0 ? s.sim.nodes.filter((n) => n.row === undefined) : [];
   return RELATIONS.flatMap((relation) =>
     links.flatMap((link): DrawnStrand[] => {
       const strand = link.strands[relation];
@@ -1685,6 +1806,28 @@ export function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] 
           ),
         );
         if (clear) c = clear;
+      }
+      const [start, stop] = [
+        from.outline ? edgeOf(from.outline, from, c) : from,
+        to.outline ? edgeOf(to.outline, to, into ?? c) : to,
+      ];
+      const others = lists.filter(
+        (l) => l.key !== link.from && l.key !== link.to && !inBox(l, start) && !inBox(l, stop),
+      );
+      if (others.length > 0) {
+        const third = (p: Point) => ({ x: p.x + (c.x - p.x) / 1.5, y: p.y + (c.y - p.y) / 1.5 });
+        const way = into
+          ? { a: start, c, d: into, b: stop }
+          : { a: start, c: third(start), d: third(stop), b: stop };
+        const free = around(
+          way,
+          others,
+          loose.filter((n) => n !== from && n !== to),
+        );
+        if (free !== way) {
+          c = free.c;
+          into = free.d;
+        }
       }
       const rim = (n: End, space: number, end: boolean) => {
         const via = (end && into) || c;
