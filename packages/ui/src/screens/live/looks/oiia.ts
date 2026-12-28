@@ -17,7 +17,7 @@ import {
   signals,
   TURN,
 } from "./look.ts";
-import { type Pose, tabby } from "./tabby.ts";
+import { type Picture, type Pose, tabby } from "./tabby.ts";
 
 /** What it says, a step each; a space is a step in which it stands and looks. */
 export const WORDS = "OIIAIOOIIIAI    ";
@@ -38,9 +38,21 @@ function canvas(w: number, h: number) {
   return { cv, ctx: cv.getContext("2d") };
 }
 
+/**
+ * The pixels of the cats so far. They take long to compute and are the same for every rim, so
+ * they outlive the look; they are numbers, which no lost canvas takes away.
+ */
+const known = new Map<string, Picture>();
+function pixels(pose: Pose, turn: number): Picture {
+  const name = `${pose}|${turn}`;
+  const made = known.get(name) ?? tabby(pose, turn);
+  known.set(name, made);
+  return made;
+}
+
 /** One picture of the cat, cut out as people cut out pictures: with a rim. */
 function cut(pose: Pose, turn: number, rim?: string): HTMLCanvasElement {
-  const { w, h, data } = tabby(pose, turn);
+  const { w, h, data } = pixels(pose, turn);
   const { cv: plain, ctx: p } = canvas(w, h);
   if (!p) return plain;
   const picture = p.createImageData(w, h);

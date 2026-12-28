@@ -300,36 +300,63 @@ function star(
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** Soft noise from 0 to 1, in several sizes on top of each other. */
-function noise(x: number, y: number, sizes: number): number {
-  let [sum, part, all] = [0, 1, 0];
-  for (let n = 0; n < sizes; n++) {
-    const [ix, iy] = [Math.floor(x), Math.floor(y)];
-    const [fx, fy] = [smooth(x - ix), smooth(y - iy)];
-    const top = dice(ix, iy, n) * (1 - fx) + dice(ix + 1, iy, n) * fx;
-    const low = dice(ix, iy + 1, n) * (1 - fx) + dice(ix + 1, iy + 1, n) * fx;
-    sum += (top * (1 - fy) + low * fy) * part;
-    all += part;
-    part *= 0.52;
-    x *= 2.03;
-    y *= 2.03;
-  }
-  return sum / all;
+/**
+ * Soft noise from 0 to 1, in several sizes on top of each other. For points next to each
+ * other: it remembers the corners of the cell it was in last, of every size.
+ */
+function noise(sizes: number): (x: number, y: number) => number {
+  const cells = Array.from({ length: sizes }, () => ({
+    x: Number.NaN,
+    y: Number.NaN,
+    a: 0,
+    b: 0,
+    c: 0,
+    d: 0,
+  }));
+  return (x, y) => {
+    let sum = 0;
+    let part = 1;
+    let all = 0;
+    for (const [n, cell] of cells.entries()) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      if (cell.x !== ix || cell.y !== iy) {
+        cell.x = ix;
+        cell.y = iy;
+        cell.a = dice(ix, iy, n);
+        cell.b = dice(ix + 1, iy, n);
+        cell.c = dice(ix, iy + 1, n);
+        cell.d = dice(ix + 1, iy + 1, n);
+      }
+      const fx = smooth(x - ix);
+      const fy = smooth(y - iy);
+      const top = cell.a * (1 - fx) + cell.b * fx;
+      const low = cell.c * (1 - fx) + cell.d * fx;
+      sum += (top * (1 - fy) + low * fy) * part;
+      all += part;
+      part *= 0.52;
+      x *= 2.03;
+      y *= 2.03;
+    }
+    return sum / all;
+  };
 }
 
 const CLOUDS = { w: 640, h: 300 };
 
 /**
  * Clouds of gas, point by point: blue and violet with bright veins and black gaps, along
- * a band from the lower left to the upper right. Painted once and then only stretched.
+ * a band from the lower left to the upper right. Red, green, blue and alpha of every pixel.
  */
-function nebula(): HTMLCanvasElement {
-  const cv = document.createElement("canvas");
-  cv.width = CLOUDS.w;
-  cv.height = CLOUDS.h;
-  const ctx = cv.getContext("2d");
-  if (!ctx) return cv;
-  const picture = ctx.createImageData(CLOUDS.w, CLOUDS.h);
+export function gases(): Uint8ClampedArray {
+  const data = new Uint8ClampedArray(CLOUDS.w * CLOUDS.h * 4);
+  const [bends, clouds, others, veins, dusts] = [3, 5, 4, 4, 4].map(noise) as [
+    ReturnType<typeof noise>,
+    ReturnType<typeof noise>,
+    ReturnType<typeof noise>,
+    ReturnType<typeof noise>,
+    ReturnType<typeof noise>,
+  ];
   const step = (v: number, from: number, to: number) =>
     smooth(Math.min(Math.max((v - from) / (to - from), 0), 1));
   for (let py = 0; py < CLOUDS.h; py++)
@@ -337,23 +364,39 @@ function nebula(): HTMLCanvasElement {
       const [x, y] = [px / 78, py / 78];
       const [u, v] = [px / CLOUDS.w, py / CLOUDS.h];
       // The noise is bent by another one: that makes threads and swirls out of spots.
-      const bend = noise(x + 7, y + 3, 3);
-      const cloud = noise(x + bend * 2.6, y + bend * 1.9, 5);
-      const other = noise(x * 0.8 - bend * 1.7 + 31, y * 0.8 + 17, 4);
-      const vein = 1 - Math.abs(noise(x * 1.5 + bend * 2.2 + 50, y * 1.5 + 9, 4) - 0.5) * 9;
+      const bend = bends(x + 7, y + 3);
+      const cloud = clouds(x + bend * 2.6, y + bend * 1.9);
+      const other = others(x * 0.8 - bend * 1.7 + 31, y * 0.8 + 17);
+      const vein = 1 - Math.abs(veins(x * 1.5 + bend * 2.2 + 50, y * 1.5 + 9) - 0.5) * 9;
       const off = v - (0.88 - 0.74 * u + (bend - 0.5) * 0.24);
       const band = Math.exp(-(off * off) / 0.05);
       const gas = step(cloud, 0.36, 0.74) * (0.2 + 0.95 * band);
       const violet = step(other, 0.42, 0.72) * (0.25 + 0.85 * band);
       const hot = Math.max(vein, 0) ** 3 * step(cloud, 0.42, 0.66) * band;
       const core = Math.exp(-(off * off) / 0.007) * step(cloud, 0.45, 0.75);
-      const dust = 1 - 0.85 * step(noise(x * 2.1 + 80, y * 2.1 - bend * 2, 4), 0.52, 0.7) * band;
+      const dust = 1 - 0.85 * step(dusts(x * 2.1 + 80, y * 2.1 - bend * 2), 0.52, 0.7) * band;
       const at = (py * CLOUDS.w + px) * 4;
-      picture.data[at] = (3 + 26 * gas + 138 * violet + 120 * hot + 150 * core) * dust;
-      picture.data[at + 1] = (4 + 74 * gas + 24 * violet + 150 * hot + 96 * core) * dust;
-      picture.data[at + 2] = (12 + 178 * gas + 168 * violet + 190 * hot + 150 * core) * dust;
-      picture.data[at + 3] = 255;
+      data[at] = (3 + 26 * gas + 138 * violet + 120 * hot + 150 * core) * dust;
+      data[at + 1] = (4 + 74 * gas + 24 * violet + 150 * hot + 96 * core) * dust;
+      data[at + 2] = (12 + 178 * gas + 168 * violet + 190 * hot + 150 * core) * dust;
+      data[at + 3] = 255;
     }
+  return data;
+}
+
+/** Computed once for all looks: numbers, which no lost canvas takes away. */
+let gas: Uint8ClampedArray | undefined;
+
+/** The clouds as a picture. They are only stretched from here on. */
+function nebula(): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = CLOUDS.w;
+  cv.height = CLOUDS.h;
+  const ctx = cv.getContext("2d");
+  if (!ctx) return cv;
+  gas ??= gases();
+  const picture = ctx.createImageData(CLOUDS.w, CLOUDS.h);
+  picture.data.set(gas);
   ctx.putImageData(picture, 0, 0);
   return cv;
 }
