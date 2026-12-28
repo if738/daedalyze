@@ -84,7 +84,7 @@ import {
 export { loadHarness, UsageError } from "./harness.ts";
 export { LOWER, REPORT_MARKER, SCENARIOS_END, SCENARIOS_START } from "./report-markdown.ts";
 
-export const VERSION = "0.5.1";
+export const VERSION = "0.5.2";
 export { EXIT, FORMAT_VERSION, type IO } from "./common.ts";
 
 interface LintOptions extends CommonOptions {
