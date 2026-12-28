@@ -26,4 +26,4 @@ The second part of the UX audit of the screen; the first is in `2026-12-28-struc
 
 ## Left
 
-- Colours and strokes of the links (findings 12, 17, 20, 31), the outline as a tree with arrow keys (15), the table with a thousand rows (25).
+- Colours and strokes of the links: done in `2026-12-28-structure-links.md`. The outline as a tree with arrow keys (15), the table with a thousand rows (25).

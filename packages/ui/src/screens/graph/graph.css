@@ -4,13 +4,16 @@
  * canvas reads them too).
  */
 /*
- * The links by how certain they are: used in the sessions, set by the
- * config, asked for in a text, only possible. Also told apart by the stroke.
+ * The links by how certain they are: used in the sessions, loaded at start
+ * by the config, named in a file, asked for in a text, only possible. Also told
+ * apart by the stroke. Mixed with the text colour: a thin line needs more contrast
+ * than the area of a chart.
  */
 :root {
   --dz-link-used: var(--dz-chart-2);
-  --dz-link-set: var(--dz-chart-1);
-  --dz-link-asked: var(--dz-chart-4);
+  --dz-link-set: color-mix(in srgb, var(--dz-chart-1) 82%, var(--dz-fg));
+  --dz-link-names: color-mix(in srgb, var(--dz-link-set) 32%, var(--dz-muted));
+  --dz-link-asked: color-mix(in srgb, var(--dz-chart-4) 82%, var(--dz-fg));
   --dz-link-can: var(--dz-muted);
 }
 .dz-gswitches {
@@ -33,41 +36,40 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 0;
+  gap: 6px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 .dz-glgroup {
-  display: inline-flex;
-  flex-wrap: wrap;
-}
-.dz-glgroup + .dz-glgroup {
-  margin-left: 6px;
-  padding-left: 6px;
-  border-left: 1px solid var(--dz-border);
+  display: contents;
 }
 .dz-glink {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   min-height: 28px;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: var(--dz-radius);
-  background: none;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--dz-control-fill);
   color: var(--dz-fg);
   font: inherit;
   font-size: var(--dz-text-sm);
   cursor: pointer;
 }
 .dz-glink:hover {
-  background: var(--dz-hover);
+  background: var(--dz-control-fill-hover);
 }
+/* Switched off: an empty button, its links are not on the graph. */
 .dz-glink[aria-pressed="false"] {
+  border-color: var(--dz-border-strong);
+  background: none;
   color: var(--dz-muted);
-  text-decoration: line-through;
+}
+.dz-glink[aria-pressed="false"]:hover {
+  background: var(--dz-control-fill);
 }
 .dz-gstroke {
   flex: none;

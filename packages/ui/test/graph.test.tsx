@@ -10,7 +10,15 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { linkStart, refusal } from "../src/screens/graph/connect.ts";
 import { squeeze } from "../src/screens/graph/draw.ts";
-import { blob, edgeOf, within as inside, strandText } from "../src/screens/graph/GraphCanvas.tsx";
+import {
+  blob,
+  edgeOf,
+  within as inside,
+  lineUp,
+  strandsOf,
+  strandText,
+  type Tag,
+} from "../src/screens/graph/GraphCanvas.tsx";
 import {
   ancestors,
   buildTree,
@@ -23,6 +31,7 @@ import {
 } from "../src/screens/graph/hierarchy.ts";
 import { GraphScreen } from "../src/screens/graph/index.tsx";
 import { useLayout } from "../src/screens/graph/layoutState.ts";
+import { relationOfType } from "../src/screens/graph/links.ts";
 import { LABEL_H, ROW_H, Simulation, seed, sunflower } from "../src/screens/graph/sim.ts";
 import { useNew } from "../src/shell/newState.ts";
 import { useUi } from "../src/store.ts";
@@ -157,7 +166,7 @@ describe("graph hierarchy", () => {
     const t = treeOf(big(300));
     const shown = frontier(t, initialExpansion(t));
     const links = shownLinks(t, shown);
-    const refs = links.filter((l) => l.strands.set?.types.references);
+    const refs = links.filter((l) => l.strands.names?.types.references);
     // Each of the 299 references crosses folders: three lines carry them all.
     expect(refs).toHaveLength(3);
     expect(refs.reduce((n, l) => n + l.count, 0)).toBe(299);
@@ -226,7 +235,7 @@ describe("graph hierarchy", () => {
     const link = (i: number) => ({
       from: `n:a${i}` as GKey,
       to: `n:a${i + 1}` as GKey,
-      strands: { set: { types: { references: 1 }, count: 1, uses: 0, assumed: false } },
+      strands: { names: { types: { references: 1 }, count: 1, uses: 0, assumed: false } },
       count: 1,
     });
     const within = (n: number) =>
@@ -241,6 +250,111 @@ describe("graph hierarchy", () => {
   it("shortens a name in the middle", () => {
     expect(squeeze("strategies-note-12", 9)).toBe("stra…e-12");
     expect(squeeze("short", 9)).toBe("short");
+  });
+
+  it("tells what is loaded at start from what a file only names", () => {
+    expect(relationOfType("loads")).toBe("set");
+    for (const type of ["references", "contains", "matches", "overrides", "scopedTo"] as const)
+      expect(relationOfType(type)).toBe("names");
+  });
+
+  it("runs the links between two open groups through one place", () => {
+    const at = { a: [0, 0], b: [0, 60], c: [0, 120], d: [600, 0], e: [600, 60], f: [600, 120] };
+    const sim = new Simulation();
+    sim.set(
+      Object.entries(at).map(([key, [x = 0, y = 0]]) => ({ key, r: 10, x, y, vx: 0, vy: 0 })),
+      [],
+    );
+    const area = (key: string, x: number) => ({
+      key: key as GroupKey,
+      label: key,
+      outline: blob(
+        [0, 60, 120].map((y) => ({ x, y, r: 10 })),
+        20,
+      ),
+      x,
+      below: x,
+      top: -40,
+      bottom: 160,
+      left: x - 60,
+      right: x + 60,
+    });
+    const link = (from: string, to: string) => ({
+      from: from as GKey,
+      to: to as GKey,
+      strands: { names: { types: { references: 1 }, count: 1, uses: 0, assumed: false } },
+      count: 1,
+    });
+    const drawn = (pairs: [string, string][]) => {
+      const links = pairs.map(([from, to]) => link(from, to));
+      const nodes = Object.keys(at).map((key) => ({
+        key: key as GKey,
+        cluster: (key < "d" ? "g:x/skill" : "g:x/document") as GroupKey,
+        label: key,
+        kind: "document",
+        r: 10,
+        group: false,
+      }));
+      const s = {
+        sim,
+        view: { x: 0, y: 0, k: 1 },
+        areas: [area("g:x/skill", 0), area("g:x/document", 600)],
+        props: { nodes },
+        crowds: { rest: links },
+      };
+      return strandsOf(s as unknown as Parameters<typeof strandsOf>[0], links);
+    };
+    const many = drawn([
+      ["a", "d"],
+      ["b", "e"],
+      ["c", "f"],
+    ]);
+    // One place to leave the one area, one to enter the other.
+    expect(new Set(many.map((st) => JSON.stringify([st.c, st.d]))).size).toBe(1);
+    expect(many[0]?.d).toBeDefined();
+    // Two links, or links within one group, go their own way.
+    const two: [string, string][] = [
+      ["a", "d"],
+      ["b", "e"],
+    ];
+    expect(drawn(two).some((st) => st.d)).toBe(false);
+    const own: [string, string][] = [
+      ["a", "b"],
+      ["b", "c"],
+      ["c", "a"],
+    ];
+    expect(drawn(own).some((st) => st.d)).toBe(false);
+  });
+
+  it("puts the tags at the edge beside each other, and counts the ones without room", () => {
+    const tags = (n: number, side: Tag["side"]): Tag[] =>
+      Array.from({ length: n }, (_, i) => ({
+        key: `n:${i}` as GKey,
+        text: `n${i}`,
+        side,
+        relation: "can",
+        x: 200,
+        y: 200,
+        wide: 100,
+      }));
+    expect(lineUp([], 0, 400)).toEqual([]);
+    for (const [side, axis, long] of [
+      ["left", "y", 24],
+      ["top", "x", 0],
+    ] as const) {
+      const few = lineUp(tags(3, side), 8, 400).sort((a, b) => a[axis] - b[axis]);
+      expect(few).toHaveLength(3);
+      const all = lineUp(tags(30, side), 8, 400).sort((a, b) => a[axis] - b[axis]);
+      const keys = all.filter((t) => t.key);
+      expect(all.find((t) => !t.key)?.text).toBe(`${30 - keys.length} more`);
+      for (const list of [few, all]) {
+        for (const [i, t] of list.entries()) {
+          const end = t[axis] + (long || t.wide);
+          expect(t[axis]).toBeGreaterThanOrEqual(8);
+          expect(end).toBeLessThanOrEqual(list[i + 1]?.[axis] ?? 400);
+        }
+      }
+    }
   });
 
   it("says what a line is", () => {

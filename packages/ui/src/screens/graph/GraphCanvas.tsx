@@ -4,14 +4,15 @@
  * background, drag a node to move it: it stays there, and the rest of the
  * layout works around it. The arrow at the rim of a node that can hand work
  * on is dragged to an agent, and a node dropped on the bin is to be deleted. The colour and the stroke of a link
- * tell how certain it is: used in the sessions, set by the config, or only
- * possible. Hover lights a node with its links and dims the rest; over a
+ * tell how certain it is: used in the sessions, loaded at start, named in a file, or only
+ * possible. The links between two open groups run together like a cable. Hover lights a node with its links and dims the rest; over a
  * link a tip says what it is. A click selects; a double click opens a group
  * (or a component's page); a double click inside the area of an open group
  * closes it. Many links into one open group are drawn as one line until a
  * node at their end is in focus, and its nodes stand in a list with their
  * names beside them. A node that is dragged moves only what it lies on. The view moves only to show what was just
- * opened or picked, and never on its own. Colours come from the --dz-* tokens and follow the theme. The
+ * opened or picked, and never on its own. Where a link of the node in focus leaves the
+ * screen, a tag at the edge names its other end; a click goes there. Colours come from the --dz-* tokens and follow the theme. The
  * canvas is decorative for assistive technology: the outline and the table
  * carry the same facts.
  */
@@ -86,6 +87,8 @@ interface Props {
   origin: (key: GKey) => { inside: GKey[]; near: GKey[] };
   onSelect: (key: GKey | undefined) => void;
   onOpen: (key: GKey) => void;
+  /** To the other end of a link that leaves the screen. */
+  onGo: (key: GKey) => void;
   onClose: (group: GroupKey) => void;
   /** Nodes that somebody put somewhere: the layout works around them. */
   places: ReadonlyMap<string, Point>;
@@ -162,6 +165,8 @@ export function GraphCanvas(props: Props) {
     /** The row whose name is under the pointer, and where the names of the rows are. */
     read: undefined as GKey | undefined,
     names: [] as (Box & { key: GKey })[],
+    /** The tags at the edge of the screen, in its pixels. */
+    tags: [] as Tag[],
     /** The strand under the pointer. */
     link: undefined as string | undefined,
     /** The lit nodes, kept while they fade, and how far the rest is dimmed: 0..1. */
@@ -170,7 +175,14 @@ export function GraphCanvas(props: Props) {
     drag: undefined as
       | { kind: "node"; key: string; moved: number; from: Point; bin?: boolean }
       /** From the name of a row: without a move it is a click on that. */
-      | { kind: "pan"; x: number; y: number; moved: number; key?: GKey | undefined }
+      | {
+          kind: "pan";
+          x: number;
+          y: number;
+          moved: number;
+          key?: GKey | undefined;
+          go?: GKey | undefined;
+        }
       /** A new link: its loose end, the node there, and the nodes that would take it. */
       | { kind: "link"; key: GKey; x: number; y: number; to?: GKey; takes: Set<GKey> }
       /** Two fingers: how far apart they are, and the point between them. */
@@ -538,10 +550,10 @@ export function GraphCanvas(props: Props) {
         else ctx.quadraticCurveTo(p.x, p.y, mx, my);
       }
       ctx.closePath();
-      ctx.globalAlpha = fade(area.kind ? 0.08 : 0.05, 0.03);
+      ctx.globalAlpha = fade(area.kind ? 0.09 : 0.05, 0.03);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.globalAlpha = fade(0.16, 0.08);
+      ctx.globalAlpha = fade(0.32, 0.14);
       ctx.strokeStyle = color;
       ctx.lineWidth = px;
       ctx.stroke();
@@ -564,27 +576,30 @@ export function GraphCanvas(props: Props) {
     // Links: the least certain first, the used ones on top.
     const strands = strandsOf(s, drawnLinks(focus));
     // A crowd of links thins out, so that the nodes and the used links stand out.
-    const many = Math.min(1, Math.max(0.3, (70 / strands.length) ** 0.8));
+    const many = Math.min(1, Math.max(0.45, (70 / strands.length) ** 0.8));
     let flowing = false;
     for (const st of strands) {
       const on =
         !!heart && [st.link.from, st.link.to].some((end) => end === focus || heart.has(end));
       const over = st.key === s.link;
       const color = c.link[st.relation];
-      const base = (st.relation === "used" ? 0.95 : 0.7 * many) * (st.strand.assumed ? 0.65 : 1);
+      const base = (st.relation === "used" ? 0.95 : 0.88 * many) * (st.strand.assumed ? 0.88 : 1);
       ctx.globalAlpha = over ? 1 : on ? fade(base, 1) : fade(base, 0.07);
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
       const thin = st.relation === "used" || on || over ? 1 : Math.max(many, 0.7);
       const width = strandWidth(st.relation, st.strand) * thin * (over ? 1.3 : 1);
       // The head: slim, notched at the back; the line ends in the notch.
-      const angle = Math.atan2(st.b.y - st.c.y, st.b.x - st.c.x);
+      const last = st.d ?? st.c;
+      const angle = Math.atan2(st.b.y - last.y, st.b.x - last.x);
       const size = (6.5 + width) * px;
       const back = (along: number, side: number) => ({
         x: st.b.x - Math.cos(angle) * size * along - Math.sin(angle) * size * side,
         y: st.b.y - Math.sin(angle) * size * along + Math.cos(angle) * size * side,
       });
-      const notch = back(0.72, 0);
+      // A link that only names something has an open head, and its line runs to the tip.
+      const open = st.relation === "names";
+      const notch = open ? st.b : back(0.72, 0);
       // The line comes in softly and is full where it points: no need to
       // search for its direction. A crowd is drawn plain.
       const clear = strands.length <= 200 ? transparent(ctx, color, 0.25) : undefined;
@@ -609,17 +624,26 @@ export function GraphCanvas(props: Props) {
       );
       ctx.beginPath();
       ctx.moveTo(st.a.x, st.a.y);
-      ctx.quadraticCurveTo(st.c.x, st.c.y, notch.x, notch.y);
+      if (st.d) ctx.bezierCurveTo(st.c.x, st.c.y, st.d.x, st.d.y, notch.x, notch.y);
+      else ctx.quadraticCurveTo(st.c.x, st.c.y, notch.x, notch.y);
       ctx.stroke();
       ctx.setLineDash([]);
       const [l, r] = [back(1, 0.42), back(1, -0.42)];
       ctx.beginPath();
-      ctx.moveTo(st.b.x, st.b.y);
-      ctx.lineTo(l.x, l.y);
-      ctx.lineTo(notch.x, notch.y);
-      ctx.lineTo(r.x, r.y);
-      ctx.closePath();
-      ctx.fill();
+      if (open) {
+        ctx.strokeStyle = color;
+        ctx.moveTo(l.x, l.y);
+        ctx.lineTo(st.b.x, st.b.y);
+        ctx.lineTo(r.x, r.y);
+        ctx.stroke();
+      } else {
+        ctx.moveTo(st.b.x, st.b.y);
+        ctx.lineTo(l.x, l.y);
+        ctx.lineTo(notch.x, notch.y);
+        ctx.lineTo(r.x, r.y);
+        ctx.closePath();
+        ctx.fill();
+      }
       // Calls run along the used links of the node in focus.
       if (on && st.relation === "used" && !calm()) {
         flowing = true;
@@ -642,7 +666,7 @@ export function GraphCanvas(props: Props) {
       const alpha = off ? fade(1, 0.16) : 1;
       const color = c.kind(n.kind);
       // Too small for its icon a node is a plain dot.
-      const small = n.r * k < 7;
+      const small = (n.row ? ROW_R : n.r) * k < 7;
       const disc = (r: number) => {
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
@@ -688,14 +712,14 @@ export function GraphCanvas(props: Props) {
         ctx.stroke();
       }
       ctx.globalAlpha = alpha;
-      const counted = n.group && n.count !== undefined && n.r * k >= 16;
+      const counted = n.group && n.count !== undefined && n.r * k >= 18;
       if (!small) {
         const size = counted ? n.r * 0.72 : n.r * 1.15;
         icon(ctx, n.kind, p.x, p.y - (counted ? n.r * 0.3 : 0), size, n.main ? c.bg : color);
       }
       if (counted) {
         ctx.fillStyle = c.fg;
-        ctx.font = `600 ${Math.min(n.r * 0.5, 15 * px)}px ${c.font}`;
+        ctx.font = `600 ${Math.min(Math.max(n.r * 0.5, 11 * px), 15 * px)}px ${c.font}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(String(n.count), p.x, p.y + n.r * 0.42);
@@ -705,6 +729,11 @@ export function GraphCanvas(props: Props) {
     drawRows(ctx, c, focus, drawLabels(ctx, c, areas, focus));
     ctx.globalAlpha = 1;
     drawHandles(ctx, c, px);
+    s.tags = s.drag && s.drag.kind !== "pan" ? [] : tagsOf(ctx, focus, strands);
+    if (s.tags.length > 0) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawTags(ctx, c);
+    }
     return flowing;
   }
 
@@ -875,6 +904,101 @@ export function GraphCanvas(props: Props) {
     return [...rest.filter((l) => !at(l) || !(area(l.from) || area(l.to))), ...own];
   }
 
+  /**
+   * Where the links of the node in focus leave the screen: the names of the ends that are
+   * not on it, each at the edge where its line crosses that.
+   */
+  function tagsOf(
+    ctx: CanvasRenderingContext2D,
+    focus: GKey | undefined,
+    strands: readonly DrawnStrand[],
+  ): Tag[] {
+    const s = state.current;
+    const from = focus && s.sim.get(focus);
+    if (!from) return [];
+    const { x: vx, y: vy, k } = s.view;
+    const [w, h] = [s.size.w - s.cover, s.size.h];
+    const onScreen = (p: Point) => ({ x: p.x * k + vx + s.size.w / 2, y: p.y * k + vy + h / 2 });
+    const f = onScreen(from);
+    const off = (p: Point) => p.x < 0 || p.x > w || p.y < 0 || p.y > h;
+    if (off(f)) return [];
+    ctx.font = `12px ${s.colors?.font}`;
+    const sides: Record<Tag["side"], Tag[]> = { left: [], right: [], top: [], bottom: [] };
+    const seen = new Set<GKey>();
+    // The most certain link to an end comes last.
+    for (const st of strands.toReversed()) {
+      const l = st.link;
+      const key = l.from === focus ? l.to : l.to === focus ? l.from : undefined;
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const node = s.sim.get(key);
+      const area = node ? undefined : s.areas.find((a) => a.key === key);
+      const at = node ?? (area && { x: area.x, y: (area.top + area.bottom) / 2 });
+      if (!at) continue;
+      const p = onScreen(at);
+      const [rx, ry] = area
+        ? [((area.right - area.left) / 2) * k, ((area.bottom - area.top) / 2) * k]
+        : [0, 0];
+      if (p.x + rx > 0 && p.x - rx < w && p.y + ry > 0 && p.y - ry < h) continue;
+      // Along the line from the node in focus, to the first point past an edge.
+      const steps = Array.from({ length: 41 }, (_, i) => i / 40);
+      const way = (l.from === focus ? steps : steps.reverse()).map((u) => onScreen(along(st, u)));
+      const q = way.find(off) ?? p;
+      const past = { left: -q.x, right: q.x - w, top: -q.y, bottom: q.y - h };
+      const [side] = (Object.keys(past) as Tag["side"][]).sort((m, n) => past[n] - past[m]);
+      if (!side) continue;
+      const text = squeeze(nameOf(key), NAME_MAX);
+      const wide = ctx.measureText(text).width + 30;
+      sides[side].push({ key, text, side, relation: st.relation, x: q.x, y: q.y, wide });
+    }
+    // The upper and lower edge go through the corners; the zoom keeps the lower right one.
+    const [top, low] = [sides.top, sides.bottom].map((of) => (of.length > 0 ? 12 + TAG_H : 8));
+    return [
+      ...lineUp(sides.left, top ?? 8, h - (low ?? 8)),
+      ...lineUp(sides.right, top ?? 8, h - 124),
+      ...lineUp(sides.top, 8, w - 8),
+      ...lineUp(sides.bottom, 8, w - 56),
+    ].map((tag) => ({
+      ...tag,
+      ...(tag.side === "left" ? { x: 8 } : tag.side === "right" ? { x: w - 8 - tag.wide } : {}),
+      ...(tag.side === "top" ? { y: 8 } : tag.side === "bottom" ? { y: h - 8 - TAG_H } : {}),
+    }));
+  }
+
+  function drawTags(ctx: CanvasRenderingContext2D, c: Colors) {
+    ctx.font = `12px ${c.font}`;
+    ctx.textAlign = "left";
+    ctx.lineWidth = 1;
+    for (const { key, text, side, relation, x, y, wide } of state.current.tags) {
+      const color = key ? c.link[relation] : c.muted;
+      ctx.beginPath();
+      ctx.roundRect(x + 0.5, y + 0.5, wide - 1, TAG_H - 1, 6);
+      ctx.fillStyle = c.bg;
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.fillStyle = c.fg;
+      ctx.fillText(text, x + (key && side === "left" ? 21 : 9), y + 16);
+      if (!key) continue;
+      // Points the way.
+      const turn = { right: 0, bottom: 1, left: 2, top: 3 }[side] * (Math.PI / 2);
+      ctx.save();
+      ctx.translate(x + (side === "left" ? 11 : wide - 11), y + TAG_H / 2);
+      ctx.rotate(turn);
+      ctx.beginPath();
+      ctx.moveTo(-2, -4);
+      ctx.lineTo(2, 0);
+      ctx.lineTo(-2, 4);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  const tagAt = (sx: number, sy: number): GKey | undefined =>
+    state.current.tags.find(
+      (t) => sx >= t.x && sx <= t.x + t.wide && sy >= t.y && sy <= t.y + TAG_H,
+    )?.key;
+
   /** The arrows that links are drawn from, and the link that is being drawn. */
   function drawHandles(ctx: CanvasRenderingContext2D, c: Colors, px: number) {
     const s = state.current;
@@ -956,13 +1080,13 @@ export function GraphCanvas(props: Props) {
   };
   const hit = (wx: number, wy: number): GKey | undefined => {
     const s = state.current;
-    const slack = 4 / s.view.k;
     let best: { key: GKey; d: number } | undefined;
     for (const n of s.props.nodes) {
       const p = s.sim.get(n.key);
       if (!p) continue;
-      const d = Math.hypot(p.x - wx, p.y - wy);
-      if (d <= n.r + slack && (!best || d < best.d)) best = { key: n.key, d };
+      // From the rim: of two that are near, the one whose circle is nearer. A small one is easier to hit than it looks.
+      const d = (Math.hypot(p.x - wx, p.y - wy) - n.r) * s.view.k;
+      if (d <= Math.max(4, 12 - n.r * s.view.k) && (!best || d < best.d)) best = { key: n.key, d };
     }
     return best?.key;
   };
@@ -989,6 +1113,10 @@ export function GraphCanvas(props: Props) {
     }
     return best?.st;
   };
+  const nameOf = (key: GKey): string => {
+    const { nodes, halos } = state.current.props;
+    return (nodes.find((n) => n.key === key) ?? halos.find((hl) => hl.key === key))?.label ?? "";
+  };
   /** Shows what a strand is next to the pointer; without one hides the tip. */
   const showTip = (st: DrawnStrand | undefined, sx = 0, sy = 0) => {
     const el = tip.current;
@@ -1008,12 +1136,9 @@ export function GraphCanvas(props: Props) {
     sy: number,
   ) => {
     const s = state.current;
-    const name = (key: GKey) =>
-      (s.props.nodes.find((n) => n.key === key) ?? s.props.halos.find((hl) => hl.key === key))
-        ?.label ?? "";
     const [ends, what] = el.children;
     el.hidden = false;
-    if (ends) ends.textContent = `${name(from)} → ${name(to)}`;
+    if (ends) ends.textContent = `${nameOf(from)} → ${nameOf(to)}`;
     if (what) what.textContent = text;
     el.dataset.relation = relation;
     const left = Math.min(sx + 14, s.size.w - el.offsetWidth - 8);
@@ -1113,7 +1238,9 @@ export function GraphCanvas(props: Props) {
             s.drag = { kind: "pinch", ...two };
             return;
           }
-          if (handle) {
+          const go = tagAt(at.sx, at.sy);
+          if (go) s.drag = { kind: "pan", x: e.clientX, y: e.clientY, moved: 0, go };
+          else if (handle) {
             const takes = s.props.nodes
               .map((n) => n.key)
               .filter((to) => s.props.refuses(handle, to) === undefined);
@@ -1190,17 +1317,22 @@ export function GraphCanvas(props: Props) {
             wake();
             return;
           }
-          const handle = handleAt(at.x, at.y);
-          const key = handle ?? hit(at.x, at.y);
-          const read = key ? undefined : nameAt(at.x, at.y);
+          const go = tagAt(at.sx, at.sy);
+          const handle = go ? undefined : handleAt(at.x, at.y);
+          const key = go ? s.hover : (handle ?? hit(at.x, at.y));
+          const read = key || go ? undefined : nameAt(at.x, at.y);
           if (canvas.current)
-            canvas.current.style.cursor = handle ? "crosshair" : key || read ? "pointer" : "grab";
+            canvas.current.style.cursor = handle
+              ? "crosshair"
+              : key || read || go
+                ? "pointer"
+                : "grab";
           if (key !== s.hover || read !== s.read) {
             s.hover = key;
             s.read = read;
             wake();
           }
-          const st = key || read ? undefined : strandAt(at.x, at.y);
+          const st = key || read || go ? undefined : strandAt(at.x, at.y);
           showTip(st, at.sx, at.sy);
           if (st?.key !== s.link) {
             s.link = st?.key;
@@ -1231,7 +1363,10 @@ export function GraphCanvas(props: Props) {
           } else if (drag?.kind === "link") {
             showTip(undefined);
             if (drag.to) s.props.onConnect(drag.key, drag.to);
-          } else if (drag?.kind === "pan" && drag.moved <= 3) s.props.onSelect(drag.key);
+          } else if (drag?.kind === "pan" && drag.moved <= 3) {
+            if (drag.go) s.props.onGo(drag.go);
+            else s.props.onSelect(drag.key);
+          }
           wake();
         }}
         onPointerCancel={(e) => {
@@ -1251,6 +1386,7 @@ export function GraphCanvas(props: Props) {
         onDoubleClick={(e) => {
           const s = state.current;
           const at = toWorld(e);
+          if (tagAt(at.sx, at.sy)) return;
           const key = hit(at.x, at.y) ?? nameAt(at.x, at.y);
           if (key) s.props.onOpen(key);
           else {
@@ -1283,7 +1419,56 @@ type Shown = {
   view: { x: number; y: number; k: number };
   areas: readonly Area[];
   props: Props;
+  crowds: { rest: readonly ShownLink[] };
 };
+
+// ---------- tags at the edge of the screen ----------
+
+/** Names an end of a link that is not on the screen. The last of too many has no `key`. */
+export interface Tag extends Point {
+  key?: GKey;
+  text: string;
+  side: "left" | "right" | "top" | "bottom";
+  relation: Relation;
+  wide: number;
+}
+const TAG_H = 24;
+
+/** Puts the tags of one side beside each other between two ends of it, near where each belongs. */
+export function lineUp(tags: readonly Tag[], from: number, to: number): Tag[] {
+  const [first] = tags;
+  if (!first) return [];
+  const axis = first.side === "left" || first.side === "right" ? "y" : "x";
+  const long = (t: Tag) => (axis === "y" ? TAG_H : t.wide) + 4;
+  const room = Math.min(to - from, axis === "y" ? (TAG_H + 4) * 8 : Number.POSITIVE_INFINITY);
+  const kept: Tag[] = [];
+  let used = 0;
+  for (const t of tags) {
+    if (used + long(t) > room - (kept.length + 1 < tags.length ? 80 : 0)) break;
+    kept.push(t);
+    used += long(t);
+  }
+  kept.sort((a, b) => a[axis] - b[axis]);
+  if (kept.length < tags.length) {
+    const { side, relation, x, y } = kept.at(-1) ?? first;
+    const text = `${tags.length - kept.length} more`;
+    kept.push({ text, side, relation, x, y, wide: 58 });
+  }
+  // Each as near to its place as the ones before it allow; then back from the far end.
+  const out = kept.map((t) => ({ ...t, [axis]: t[axis] - long(t) / 2 }));
+  let least = from;
+  for (const t of out) {
+    t[axis] = Math.max(t[axis], least);
+    least = t[axis] + long(t);
+  }
+  let most = to;
+  for (const t of out.reverse()) {
+    t[axis] = Math.min(t[axis], most - long(t));
+    most = t[axis];
+  }
+  return out;
+}
+
 // ---------- links ----------
 
 interface DrawnStrand {
@@ -1291,17 +1476,65 @@ interface DrawnStrand {
   link: ShownLink;
   relation: Relation;
   strand: Strand;
-  /** Start, control point and end of the curve, at the rims of the nodes. */
+  /** Start, control point and end of the curve, at the rims of the nodes; `d` is a second control point. */
   a: Point;
   c: Point;
+  d?: Point;
   b: Point;
 }
 
 /** An end of a link: a node, or the area of an open group. */
 type End = Point & { r: number; hw?: number; outline?: readonly Point[] };
 
+/** This many links between two open groups go together through the space between their areas. */
+const TOGETHER = 3;
+
+/**
+ * The way between the areas of two open groups that share many links: they leave the one
+ * and enter the other at one place, like the wires of a cable. `undefined` for the rest.
+ */
+function cables(s: Shown): (from: GKey, to: GKey) => [Point, Point] | undefined {
+  if (s.areas.length < 2) return () => undefined;
+  const areas = new Map(s.areas.map((a) => [a.key, a]));
+  const home = new Map(s.props.nodes.map((n) => [n.key, [n.cluster, ...(n.outer ?? [])]]));
+  /** The areas around an end, outermost first. */
+  const around = (key: GKey): Area[] =>
+    home.has(key)
+      ? (home.get(key) ?? []).flatMap((g) => (g && areas.get(g)) ?? []).reverse()
+      : s.areas.filter((a) => key === a.key || key.startsWith(`${a.key}/`));
+  const known = new Map<GKey, Area[]>();
+  const ends = (key: GKey) => {
+    const list = known.get(key) ?? around(key);
+    known.set(key, list);
+    return list;
+  };
+  /** The two areas that a link goes between, inside the innermost one around both. */
+  const between = (from: GKey, to: GKey): [Area, Area] | undefined => {
+    const [a, b] = [ends(from), ends(to)];
+    let i = 0;
+    while (a[i] && a[i] === b[i]) i++;
+    const [x, y] = [a[i], b[i]];
+    return x && y ? [x, y] : undefined;
+  };
+  // Counted over what is drawn at rest: a cable does not come and go with the pointer.
+  const counts = new Map<string, number>();
+  const id = (x: Area, y: Area) => [x.key, y.key].sort().join("\u0000");
+  for (const l of s.crowds.rest) {
+    const pair = between(l.from, l.to);
+    if (pair) counts.set(id(...pair), (counts.get(id(...pair)) ?? 0) + 1);
+  }
+  const middle = (a: Area) => ({ x: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2 });
+  return (from, to) => {
+    const pair = between(from, to);
+    if (!pair || (counts.get(id(...pair)) ?? 0) < TOGETHER) return undefined;
+    const [x, y] = [middle(pair[0]), middle(pair[1])];
+    if (within(pair[0].outline, y.x, y.y) || within(pair[1].outline, x.x, x.y)) return undefined;
+    return [edgeOf(pair[0].outline, x, y), edgeOf(pair[1].outline, y, x)];
+  };
+}
+
 /** Every strand as a curve; the strands of one pair bend apart. */
-function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] {
+export function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] {
   const gap = 4 / s.view.k;
   const few = links.length * s.sim.nodes.length <= 8000;
   const areas = new Map(
@@ -1311,6 +1544,7 @@ function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] {
     ]),
   );
   const endOf = (key: GKey): End | undefined => s.sim.get(key) ?? areas.get(key);
+  const cable = cables(s);
   return RELATIONS.flatMap((relation) =>
     links.flatMap((link): DrawnStrand[] => {
       const strand = link.strands[relation];
@@ -1327,7 +1561,18 @@ function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] {
         y: (from.y + to.y) / 2 + (dx / d) * bend,
       });
       let c = bent(arc + rank * Math.min(d * 0.2, 44));
-      if (few && rank === 0 && !from.outline && !to.outline) {
+      const way = cable(link.from, link.to);
+      let into: Point | undefined;
+      if (way) {
+        // Beside each other by relation, also those that go the other way.
+        const [p, q] = way;
+        const long = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+        const turn = link.from < link.to ? 1 : -1;
+        const aside = ((RELATIONS.indexOf(relation) - 2) * 7 * turn) / Math.max(s.view.k, 0.5);
+        const [ax, ay] = [(-(q.y - p.y) / long) * aside, ((q.x - p.x) / long) * aside];
+        c = { x: p.x + ax, y: p.y + ay };
+        into = { x: q.x + ax, y: q.y + ay };
+      } else if (few && rank === 0 && !from.outline && !to.outline) {
         // Around the nodes in between: a line behind one reads as its own.
         const clear = [arc, -arc, arc * 3, -arc * 3].map(bent).find((via) =>
           s.sim.nodes.every(
@@ -1343,14 +1588,19 @@ function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] {
         if (clear) c = clear;
       }
       const rim = (n: End, space: number, end: boolean) => {
-        if (n.outline) return edgeOf(n.outline, n, c);
-        const l = Math.hypot(c.x - n.x, c.y - n.y) || 1;
-        const ux = (c.x - n.x) / l;
-        const uy = (c.y - n.y) / l;
+        const via = (end && into) || c;
+        if (n.outline) return edgeOf(n.outline, n, via);
+        const l = Math.hypot(via.x - n.x, via.y - n.y) || 1;
+        const ux = (via.x - n.x) / l;
+        const uy = (via.y - n.y) / l;
         // The head of a link from below stands under the label, not behind it.
         const under =
           end && uy > 0.6
-            ? Math.min((n.r + LABEL_H) / uy, ((n.hw ?? 0) + 6) / Math.max(Math.abs(ux), 0.01))
+            ? Math.min(
+                (n.r + Math.min(LABEL_H, 20 / s.view.k)) / uy,
+                Math.min((n.hw ?? 0) + 6, ((n.hw ?? 0) + 6) / s.view.k) /
+                  Math.max(Math.abs(ux), 0.01),
+              )
             : 0;
         const r = Math.max(n.r, Math.min(under, l * 0.8)) + space;
         return { x: n.x + ux * r, y: n.y + uy * r };
@@ -1363,6 +1613,7 @@ function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] {
           strand,
           a: rim(from, gap / 2, false),
           c,
+          ...(into ? { d: into } : {}),
           b: rim(to, gap, true),
         },
       ];
@@ -1398,7 +1649,8 @@ function segmentDistance(x: number, y: number, a: Point, b: Point): number {
 /** Width in screen px: grows with the uses, or slowly with the links behind it. */
 function strandWidth(relation: Relation, strand: Strand): number {
   if (relation === "used") return Math.min(1.5 + Math.log10(strand.uses) * 0.5, 2.6);
-  return Math.min(1.1 + Math.log10(strand.count) * 0.3, 1.8);
+  if (relation === "set") return Math.min(1.7 + Math.log10(strand.count) * 0.3, 2.3);
+  return Math.min(1.2 + Math.log10(strand.count) * 0.3, 1.8);
 }
 
 /** What a strand is, in words. */
@@ -1588,8 +1840,11 @@ function steer(
   }
   const nodes = follow.keys.map((key) => s.sim.get(key)).filter(Boolean) as SimNode[];
   if (nodes.length === 0) return false;
-  const x0 = Math.min(...nodes.map((n) => n.x - n.r));
-  const x1 = Math.max(...nodes.map((n) => n.x + (n.row ?? n.r)));
+  // The name of a single one may reach past the room there is around it.
+  const half = (n: SimNode) =>
+    nodes.length > 1 ? n.r : Math.max(n.r, ((n.hw ?? 0) + 12 - ROOM) / view.k);
+  const x0 = Math.min(...nodes.map((n) => n.x - half(n)));
+  const x1 = Math.max(...nodes.map((n) => n.x + (n.row ?? half(n))));
   const y0 = Math.min(...nodes.map((n) => n.y - n.r));
   const y1 = Math.max(...nodes.map((n) => n.y + n.r));
   const c = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
@@ -1655,6 +1910,9 @@ const labelFont = (n: DrawNode, px: number, family: string) =>
 
 /** Letters of a name on the graph; a longer one is cut in the middle. */
 const NAME_MAX = 28;
+
+/** The radius by which all rows change from dots to icons together. */
+const ROW_R = 12;
 
 /** Where the name of a row starts, from the middle of its circle. */
 const NAME_X = 22;

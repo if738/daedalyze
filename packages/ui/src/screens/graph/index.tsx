@@ -7,7 +7,7 @@
  * everything inside a closed group add up into one line. The links: what an
  * agent loads at start, may invoke or delegate to, what a plugin contains,
  * which file points at which. Their colour tells how certain they are: used
- * in the imported sessions, set by the config, or only possible. Where the
+ * in the imported sessions, loaded at start, named in a file, or only possible. Where the
  * tokens go is the Usage map.
  *
  * The canvas is for the eye; the outline, the details and the Table view
@@ -551,6 +551,7 @@ export function GraphScreen() {
         )}
         {present.links.length > 0 && (
           <fieldset className="dz-glinks" aria-label="Links shown">
+            <span className="dz-gfl">Links</span>
             {[...RELATIONS].reverse().map((r) => {
               const types = present.links.filter((t) => relationOfType(t) === r);
               return types.length === 0 ? null : (
@@ -672,6 +673,7 @@ export function GraphScreen() {
                   if (leaf) openPage(leaf);
                 }
               }}
+              onGo={reveal}
               onClose={(key) => setOpen(key, false)}
               places={places}
               onMove={move}
@@ -727,7 +729,8 @@ export function GraphScreen() {
 
 const RELATION_HINT: Record<Relation, string> = {
   used: "links the imported sessions went along",
-  set: "links the config sets",
+  set: "what the config puts into the context at start",
+  names: "a file names, contains or covers another; that alone loads nothing",
   asked: "links a text asks for; the model can leave them out",
   can: "links the model may choose, not used so far",
 };
@@ -745,9 +748,9 @@ function Stroke({ relation, type }: { relation: Relation; type?: StructureLinkTy
   return (
     <svg className="dz-gstroke" width="26" height="10" viewBox="0 0 26 10" aria-hidden="true">
       <path
-        d="M1 5H18"
+        d={relation === "names" ? "M1 5H24.5" : "M1 5H18"}
         stroke={color}
-        strokeWidth={relation === "used" ? 2 : 1.4}
+        strokeWidth={relation === "used" ? 2 : relation === "set" ? 1.9 : 1.4}
         strokeDasharray={
           type === "canDelegate"
             ? "6 3 0.1 3"
@@ -759,7 +762,18 @@ function Stroke({ relation, type }: { relation: Relation; type?: StructureLinkTy
         }
         strokeLinecap="round"
       />
-      <path d="M25 5L16.5 1.6L18.8 5L16.5 8.4Z" fill={color} />
+      {relation === "names" ? (
+        <path
+          d="M18.5 1.6L24.5 5L18.5 8.4"
+          fill="none"
+          stroke={color}
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <path d="M25 5L16.5 1.6L18.8 5L16.5 8.4Z" fill={color} />
+      )}
     </svg>
   );
 }
@@ -1099,7 +1113,11 @@ function Details({
           )}
         </dl>
         <div className="dz-sd-actions">
-          <Button size="sm" onClick={() => onOpen(nodeKey, !isOpen)}>
+          <Button
+            size="sm"
+            {...(isOpen ? { kind: "secondary" } : {})}
+            onClick={() => onOpen(nodeKey, !isOpen)}
+          >
             {isOpen ? "Close group" : "Open group"}
           </Button>
           {g.level === "vendor" && creates?.some((c) => c.vendor === g.vendor) && (

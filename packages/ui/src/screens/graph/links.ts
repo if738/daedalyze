@@ -35,18 +35,20 @@ export const LINK_ORDER: readonly StructureLinkType[] = [
 
 /**
  * How certain a link is, which decides its colour and stroke: `used` the
- * imported sessions went along it; `set` the config makes it so (loaded at
- * start, a file that names another); `asked` a text asks the model for it, which
- * can leave it out; `can` the model may choose it.
+ * imported sessions went along it; `set` the config puts it into the context at
+ * start; `names` a file names, contains or covers another, which loads nothing by
+ * itself; `asked` a text asks the model for it, which can leave it out; `can` the
+ * model may choose it.
  */
-export type Relation = "used" | "set" | "asked" | "can";
+export type Relation = "used" | "set" | "names" | "asked" | "can";
 
 /** From the least to the most certain: the order they are drawn in. */
-export const RELATIONS: readonly Relation[] = ["can", "asked", "set", "used"];
+export const RELATIONS: readonly Relation[] = ["can", "names", "asked", "set", "used"];
 
 export const RELATION_TOKEN: Record<Relation, string> = {
   used: "--dz-link-used",
   set: "--dz-link-set",
+  names: "--dz-link-names",
   asked: "--dz-link-asked",
   can: "--dz-link-can",
 };
@@ -59,7 +61,9 @@ export const relationOfType = (type: StructureLinkType): Relation =>
       ? "asked"
       : type === "canInvoke" || type === "canDelegate" || type === "canUse"
         ? "can"
-        : "set";
+        : type === "loads"
+          ? "set"
+          : "names";
 
 /**
  * The relation a link is shown with, `undefined` when it is hidden. A used
