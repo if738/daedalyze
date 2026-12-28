@@ -92,7 +92,13 @@ export function renderWith(ui: ReactElement, transport: Transport = fakeTranspor
 
 /** Puts the UI store back to its start: Context, no history, nothing open. For `afterEach`. */
 export function resetUi(): void {
-  useLayout.setState({ expanded: undefined, selected: undefined, kept: undefined });
+  useLayout.setState({
+    expanded: undefined,
+    selected: undefined,
+    kept: undefined,
+    filter: "",
+    wanted: undefined,
+  });
   useUi.setState({
     route: "context",
     nodeId: undefined,

@@ -151,7 +151,7 @@ export function label(
 export const clip = (text: string, max = 28) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
-/** Shortens in the middle: the names of a list often differ only at their end. */
+/** Shortens in the middle: names often differ only at their end. */
 export function squeeze(text: string, max: number): string {
   if (text.length <= max) return text;
   const end = Math.floor((max - 1) / 2);

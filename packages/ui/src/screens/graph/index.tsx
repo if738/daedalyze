@@ -56,7 +56,8 @@ import {
   SourceLink,
   Term,
 } from "../../ui/index.ts";
-import { PlaceLink } from "../../ui/PlaceLink.tsx";
+import { MiddleCut } from "../../ui/MiddleCut.tsx";
+import { LinkButton, PlaceLink } from "../../ui/PlaceLink.tsx";
 import { LevelTag } from "../../ui/primitives.tsx";
 import { useViewChoice, useViewSet } from "../../view.ts";
 import { handsFrom, linkStart, refusal } from "./connect.ts";
@@ -79,8 +80,10 @@ import {
   type GroupKey,
   groupLabel,
   initialExpansion,
+  isGroup,
   type Leaf,
   type LeafKey,
+  matching,
   shownLinks,
   type Tree,
   type UseStatus,
@@ -131,8 +134,6 @@ function pageOf({ agent, item }: Leaf): AppPlace {
     return { route: "context", context: { vendor: agent.vendor, agent: agent.agent } };
   return item ? { route: "item", nodeId: item.nodeId } : { route: "sessions" };
 }
-
-const isGroup = (key: GKey): key is GroupKey => key.startsWith("g:");
 
 const itemName = (i: StructureItem): string =>
   nodeDisplayName({
@@ -208,6 +209,7 @@ export function GraphScreen() {
     useLayout.setState({ expanded });
   const setSelected = (selected: GKey | undefined) => useLayout.setState({ selected });
   const [fit, setFit] = useState(0);
+  const [zoom, setZoom] = useState<{ by: number }>();
   /** What was just opened, closed or picked beside the graph: the view shows it. */
   const [aim, setAim] = useState<Aim>();
   /** A component just created: shown as soon as the graph has it. */
@@ -240,6 +242,17 @@ export function GraphScreen() {
   }, [query.data, tree]);
   const draw = useMemo(() => (tree ? drawNodes(tree, shown) : []), [tree, shown]);
   const halos = useMemo(() => (tree ? haloList(tree, shown) : []), [tree, shown]);
+  const filter = useLayout((s) => s.filter);
+  const found = useMemo(
+    () => (tree && filter.trim() ? matching(tree, filter) : undefined),
+    [tree, filter],
+  );
+  // On the graph also the closed groups with such components inside.
+  const lit = useMemo(() => {
+    if (!tree || !found) return undefined;
+    const around = new Set<GKey>(found.flatMap((key) => [key, ...ancestors(tree, key)]));
+    return new Set(shown.filter((key) => around.has(key)));
+  }, [tree, found, shown]);
   const origin = useCallback(
     (key: GKey) =>
       tree
@@ -302,6 +315,14 @@ export function GraphScreen() {
     setSelected(key);
     show(key, next);
   };
+  const wanted = useLayout((s) => s.wanted);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once the graph is there
+  useEffect(() => {
+    if (!wanted || !tree) return;
+    useLayout.setState({ wanted: undefined, filter: "" });
+    const key = leafOf(tree, wanted);
+    if (key) reveal(key);
+  }, [wanted, tree]);
   const isThere = made && tree ? leafOf(tree, made.id) : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once the graph has it
   useEffect(() => {
@@ -384,6 +405,18 @@ export function GraphScreen() {
   const onEscape = useRef<() => void>(undefined);
   const drawer = useUi((s) => s.queueOpen || s.railOpen);
   onEscape.current = view === "graph" && current && !landing && !drawer ? letGo : undefined;
+  const onZoomKey = useRef<(key: string) => boolean>(undefined);
+  const single = useUi((s) => s.shortcuts);
+  onZoomKey.current =
+    view === "graph" && single
+      ? (key) => {
+          if (key === "0") setFit((f) => f + 1);
+          else if (key === "+" || key === "=") setZoom({ by: ZOOM_STEP });
+          else if (key === "-") setZoom({ by: 1 / ZOOM_STEP });
+          else return false;
+          return true;
+        }
+      : undefined;
   const onDeleteKey = useRef<() => void>(undefined);
   onDeleteKey.current = view === "graph" && canDelete(current) ? () => remove(current) : undefined;
   useEffect(() => {
@@ -392,6 +425,14 @@ export function GraphScreen() {
         if (!onEscape.current || e.defaultPrevented || isTyping(e.target) || dialogOpen()) return;
         e.preventDefault();
         onEscape.current();
+        return;
+      }
+      if (
+        !(e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) &&
+        !(isTyping(e.target) || dialogOpen()) &&
+        onZoomKey.current?.(e.key)
+      ) {
+        e.preventDefault();
         return;
       }
       if (e.key !== "Delete" && e.key !== "Backspace") return;
@@ -534,9 +575,6 @@ export function GraphScreen() {
         )}
         {view === "graph" && (
           <span className="dz-gactions">
-            <Button kind="secondary" size="sm" onClick={() => setFit((f) => f + 1)}>
-              Fit
-            </Button>
             <Button
               kind="secondary"
               size="sm"
@@ -554,7 +592,7 @@ export function GraphScreen() {
               size="sm"
               title="Every group and node as the graph lays them out by itself"
               onClick={() => {
-                if (places.size > 0) setUndo({ moved, local, expanded });
+                if (places.size > 0 || expanded) setUndo({ moved, local, expanded });
                 setExpanded(undefined);
                 useLayout.getState().release([...places.keys()], saved);
                 setFit((f) => f + 1);
@@ -566,7 +604,7 @@ export function GraphScreen() {
               <Button
                 kind="text"
                 size="sm"
-                title={`Puts ${plural(placesOf(saved, undo.local, undo.moved).size, "node")} back where you had moved them`}
+                title="Opens what was open, and puts the nodes back where you had moved them"
                 onClick={() => {
                   useLayout.setState({ moved: undo.moved, local: undo.local });
                   setExpanded(undo.expanded);
@@ -603,6 +641,10 @@ export function GraphScreen() {
             <Outline
               nav={outline}
               tree={tree}
+              filter={filter}
+              found={found}
+              onFind={reveal}
+              onLetGo={letGo}
               open={open}
               selected={current}
               onToggle={(key) => setOpen(key, !open.has(key))}
@@ -612,36 +654,42 @@ export function GraphScreen() {
               }}
             />
           </div>
-          <GraphCanvas
-            nodes={draw}
-            links={links}
-            halos={halos}
-            selected={current}
-            origin={origin}
-            onSelect={(key) => {
-              setSelected(key);
-              setRefused(undefined);
-            }}
-            onOpen={(key) => {
-              if (isGroup(key)) setOpen(key, true);
-              else {
-                const leaf = tree.leaves.get(key);
-                if (leaf) openPage(leaf);
-              }
-            }}
-            onClose={(key) => setOpen(key, false)}
-            places={places}
-            onMove={move}
-            linksFrom={(key) => !isGroup(key) && handsFrom(tree.leaves.get(key)) !== undefined}
-            refuses={(from, to) => refusal(tree, from, to)}
-            onConnect={connect}
-            deletes={canDelete}
-            onDelete={remove}
-            fit={fit}
-            aim={aim}
-            landing={landing}
-            source={query.data}
-          />
+          <div className="dz-gstage">
+            <GraphCanvas
+              nodes={draw}
+              links={links}
+              halos={halos}
+              selected={current}
+              origin={origin}
+              onSelect={(key) => {
+                setSelected(key);
+                setRefused(undefined);
+              }}
+              onOpen={(key) => {
+                if (isGroup(key)) setOpen(key, true);
+                else {
+                  const leaf = tree.leaves.get(key);
+                  if (leaf) openPage(leaf);
+                }
+              }}
+              onClose={(key) => setOpen(key, false)}
+              places={places}
+              onMove={move}
+              linksFrom={(key) => !isGroup(key) && handsFrom(tree.leaves.get(key)) !== undefined}
+              refuses={(from, to) => refusal(tree, from, to)}
+              onConnect={connect}
+              onDraw={() => setRefused(undefined)}
+              deletes={canDelete}
+              onDelete={remove}
+              found={lit}
+              fit={fit}
+              zoom={zoom}
+              aim={aim}
+              landing={landing}
+              source={query.data}
+            />
+            <Zoom onStep={(by) => setZoom({ by })} onFit={() => setFit((f) => f + 1)} />
+          </div>
           {current && (
             <Details
               tree={tree}
@@ -656,7 +704,6 @@ export function GraphScreen() {
               onOpen={setOpen}
               onReveal={reveal}
               onAdd={add}
-              onPage={openPage}
               onDelete={() => remove(current)}
               onClose={letGo}
             />
@@ -793,11 +840,44 @@ function haloList(tree: Tree, shown: readonly GKey[]): Halo[] {
   return out;
 }
 
+/** One press of a zoom button or key. */
+const ZOOM_STEP = 1.4;
+
+function Zoom({ onStep, onFit }: { onStep: (by: number) => void; onFit: () => void }) {
+  return (
+    <fieldset className="dz-gzoom" aria-label="Zoom">
+      <button
+        type="button"
+        aria-label="Zoom in"
+        title="Closer (+)"
+        onClick={() => onStep(ZOOM_STEP)}
+      >
+        <Icon name="plus" size={16} />
+      </button>
+      <button
+        type="button"
+        aria-label="Zoom out"
+        title="Farther (−)"
+        onClick={() => onStep(1 / ZOOM_STEP)}
+      >
+        <Icon name="minus" size={16} />
+      </button>
+      <button type="button" aria-label="Fit" title="The whole graph (0)" onClick={onFit}>
+        <Icon name="fit" size={16} />
+      </button>
+    </fieldset>
+  );
+}
+
 // ---------- outline ----------
 
 function Outline({
   nav,
   tree,
+  filter,
+  found,
+  onFind,
+  onLetGo,
   open,
   selected,
   onToggle,
@@ -805,48 +885,79 @@ function Outline({
 }: {
   nav: RefObject<HTMLElement | null>;
   tree: Tree;
+  filter: string;
+  /** What answers the filter; only that is listed then, whatever is open. */
+  found: readonly GKey[] | undefined;
+  onFind: (key: GKey) => void;
+  onLetGo: () => void;
   open: ReadonlySet<GroupKey>;
   selected: GKey | undefined;
   onToggle: (key: GroupKey) => void;
   onSelect: (key: GKey) => void;
 }) {
   // The row of what was picked on the graph comes into view; only the list scrolls, not the page.
+  const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const list = nav.current;
+    const list = scroll.current;
     const row = selected && list?.querySelector("[data-selected]");
     if (!list || !row) return;
     const [box, at] = [list.getBoundingClientRect(), row.getBoundingClientRect()];
     const room = Math.min(at.height, box.height / 4);
     if (at.top < box.top + room) list.scrollTop -= box.top + room - at.top;
     else if (at.bottom > box.bottom - room) list.scrollTop += at.bottom - box.bottom + room;
-  }, [selected, nav]);
+  }, [selected]);
+  // How many of the found ones are in a group.
+  const inside = useMemo(() => {
+    if (!found) return undefined;
+    const n = new Map<GKey, number>(found.map((key) => [key, 1]));
+    for (const key of found) for (const g of ancestors(tree, key)) n.set(g, (n.get(g) ?? 0) + 1);
+    return n;
+  }, [tree, found]);
+  const at = selected && found ? found.indexOf(selected) : -1;
+  const step = (by: number) => {
+    if (!found?.length) return;
+    const next = at < 0 ? (by > 0 ? 0 : found.length - 1) : at + by + found.length;
+    onFind(found[next % found.length] as GKey);
+  };
+  // What the filter lists may be in a closed group.
+  const pick = (key: GKey) => (inside && key !== selected ? onFind(key) : onSelect(key));
+  const setFilter = (filter: string) => useLayout.setState({ filter });
   const row = (key: GKey, depth: number): ReactNode => {
+    if (inside && !inside.has(key)) return null;
     const pad = { paddingLeft: 4 + depth * 14 };
     if (isGroup(key)) {
       const g = tree.groups.get(key) as Group;
       const label = groupLabel(g);
-      const isOpen = open.has(key);
+      const isOpen = inside !== undefined || open.has(key);
       return (
         <li key={key}>
           <div className="dz-gorow" style={pad} data-selected={selected === key ? "" : undefined}>
-            <button
-              type="button"
-              className="dz-gotoggle"
-              aria-expanded={isOpen}
-              aria-label={`${isOpen ? "Close" : "Open"} ${label}`}
-              onClick={() => onToggle(key)}
-            >
-              <Icon name="forward" size={12} />
-            </button>
+            {inside ? (
+              <span className="dz-gotoggle" aria-hidden="true" />
+            ) : (
+              <button
+                type="button"
+                className="dz-gotoggle"
+                aria-expanded={isOpen}
+                aria-label={`${isOpen ? "Close" : "Open"} ${label}`}
+                onClick={() => onToggle(key)}
+              >
+                <Icon name="forward" size={12} />
+              </button>
+            )}
             <button
               type="button"
               className="dz-goname"
+              // The label is in two pieces, to be cut between them.
+              aria-label={`${label} ${formatNumber(inside?.get(key) ?? g.leaves)}`}
               aria-pressed={selected === key}
-              onClick={() => onSelect(key)}
+              onClick={() => pick(key)}
             >
               <KindIcon kind={g.kind ?? "vendors"} size={15} />
-              <span className="dz-golabel">{label}</span>
-              <span className="dz-gocount">{formatNumber(g.leaves)}</span>
+              <span className="dz-golabel" title={label}>
+                <MiddleCut end={6} text={label} />
+              </span>
+              <span className="dz-gocount">{formatNumber(inside?.get(key) ?? g.leaves)}</span>
             </button>
           </div>
           {isOpen && <ul>{g.children.map((c) => row(c, depth + 1))}</ul>}
@@ -861,13 +972,16 @@ function Outline({
           <button
             type="button"
             className="dz-goname"
+            aria-label={l.name}
             aria-pressed={selected === key}
             data-dead={l.status === "dead" ? "" : undefined}
             data-ghost={l.agent?.ghost ? "" : undefined}
-            onClick={() => onSelect(key)}
+            onClick={() => pick(key)}
           >
             <KindIcon kind={l.kind} size={15} />
-            <span className="dz-golabel">{l.name}</span>
+            <span className="dz-golabel" title={l.file ? `${l.name}\n${l.file}` : l.name}>
+              <MiddleCut end={6} text={l.name} />
+            </span>
           </button>
         </div>
       </li>
@@ -875,7 +989,36 @@ function Outline({
   };
   return (
     <nav className="dz-goutline" aria-label="Outline" ref={nav}>
-      <ul>{tree.roots.map((r) => row(r, 0))}</ul>
+      <div className="dz-gofind">
+        <Icon name="search" size={14} />
+        <input
+          type="search"
+          aria-label="Filter by name or path"
+          placeholder="Filter by name or path"
+          title="Enter: the next one. Shift+Enter: the one before"
+          spellCheck={false}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") step(e.shiftKey ? -1 : 1);
+            else if (e.key !== "Escape") return;
+            else if (filter) setFilter("");
+            else if (selected) onLetGo();
+            else return;
+            e.preventDefault();
+          }}
+        />
+        <output>
+          {found && (at >= 0 ? `${at + 1} of ${found.length}` : formatNumber(found.length))}
+        </output>
+      </div>
+      <div className="dz-golist" ref={scroll}>
+        {found?.length === 0 ? (
+          <p>No component with this in its name or path</p>
+        ) : (
+          <ul>{tree.roots.map((r) => row(r, 0))}</ul>
+        )}
+      </div>
     </nav>
   );
 }
@@ -893,7 +1036,6 @@ function Details({
   onOpen,
   onReveal,
   onAdd,
-  onPage,
   onDelete,
   onClose,
 }: {
@@ -908,10 +1050,13 @@ function Details({
   onOpen: (key: GroupKey, on: boolean) => void;
   onReveal: (key: GKey) => void;
   onAdd: (kind: AddKind, vendor: string) => void;
-  onPage: (leaf: Leaf) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
+  /** The group whose contents are listed to the end. */
+  const [allOf, setAllOf] = useState<GKey>();
+  /** Components of one name, such as AGENTS.md, are told apart by their file. */
+  const fileOf = (key: GKey) => (isGroup(key) ? undefined : tree.leaves.get(key)?.file);
   const creates = useRpc("initialize").data?.creates;
   const name = nameOf(tree, nodeKey);
   const head = (kind: string, what: string) => (
@@ -933,7 +1078,7 @@ function Details({
     const g = tree.groups.get(nodeKey) as Group;
     const isOpen = open.has(nodeKey);
     const own = links.filter((l) => l.from === nodeKey || l.to === nodeKey);
-    const MAX = 40;
+    const listed = allOf === nodeKey ? g.children.length : Math.min(g.children.length, 40);
     return (
       <aside className="dz-sdetails" aria-label={`Details of ${name}`}>
         {head(g.kind ?? "vendors", LEVEL_TEXT[g.level])}
@@ -996,6 +1141,7 @@ function Details({
                     <button
                       type="button"
                       className="dz-link dz-textbtn"
+                      title={fileOf(other)}
                       onClick={() => onReveal(other)}
                     >
                       {nameOf(tree, other)}
@@ -1020,9 +1166,14 @@ function Details({
             Contents <span className="text-muted">{g.children.length}</span>
           </h3>
           <ul>
-            {g.children.slice(0, MAX).map((c) => (
+            {g.children.slice(0, listed).map((c) => (
               <li key={c}>
-                <button type="button" className="dz-link dz-textbtn" onClick={() => onReveal(c)}>
+                <button
+                  type="button"
+                  className="dz-link dz-textbtn"
+                  title={fileOf(c)}
+                  onClick={() => onReveal(c)}
+                >
                   {nameOf(tree, c)}
                 </button>
                 {isGroup(c) && (
@@ -1033,8 +1184,16 @@ function Details({
                 )}
               </li>
             ))}
-            {g.children.length > MAX && (
-              <li className="dz-sd-facts-line">and {g.children.length - MAX} more</li>
+            {listed < g.children.length && (
+              <li>
+                <button
+                  type="button"
+                  className="dz-link dz-textbtn"
+                  onClick={() => setAllOf(nodeKey)}
+                >
+                  Show {g.children.length - listed} more
+                </button>
+              </li>
             )}
           </ul>
         </section>
@@ -1150,9 +1309,9 @@ function Details({
         )}
       </dl>
       <div className="dz-sd-actions">
-        <Button size="sm" onClick={() => onPage(leaf)}>
+        <LinkButton size="sm" place={pageOf(leaf)}>
           {agent ? (agent.ghost ? "Open Sessions" : "Open its context") : "Open component page"}
-        </Button>
+        </LinkButton>
         {from && (
           <Button kind="secondary" size="sm" onClick={() => useHandOff.getState().open({ from })}>
             Hand work to…
@@ -1197,6 +1356,7 @@ function Details({
                   <button
                     type="button"
                     className="dz-link dz-textbtn"
+                    title={fileOf(other)}
                     onClick={() => onReveal(other)}
                   >
                     {nameOf(tree, other)}

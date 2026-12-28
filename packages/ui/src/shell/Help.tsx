@@ -97,6 +97,8 @@ const KEYS: readonly { place: string; keys: readonly [caps: string[], what: stri
   {
     place: "Structure",
     keys: [
+      [["+", "−"], "Closer, farther"],
+      [["0"], "Show the whole graph"],
       [["Del"], "Delete the selected component, after a preview"],
       [["Esc"], "Let go of the selection"],
     ],
@@ -150,7 +152,7 @@ function Keys() {
           checked={shortcuts}
           onChange={(e) => setShortcuts(e.target.checked)}
         />{" "}
-        Use the single keys / ? [ ]
+        Use the single keys / ? [ ] + − 0
       </label>
     </>
   );

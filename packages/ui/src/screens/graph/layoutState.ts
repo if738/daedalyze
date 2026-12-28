@@ -31,6 +31,10 @@ interface LayoutState {
   expanded?: ReadonlySet<GroupKey> | undefined;
   selected?: GKey | undefined;
   kept?: Kept | undefined;
+  /** What the outline is filtered by. */
+  filter: string;
+  /** A component that another screen asks to show: opened, picked and in view as soon as the graph is there. */
+  wanted?: string | undefined;
   /** Not saved yet; `null`: let go. */
   moved: Moves;
   /** Not for the repository, such as a component of the home directory: they hold in this page. */
@@ -51,6 +55,7 @@ const without = <T>(all: Record<string, T>, keys: readonly string[]): Record<str
 
 export const useLayout = create<LayoutState>((set) => ({
   forget: (keys) => set((s) => ({ moved: without(s.moved, keys), local: without(s.local, keys) })),
+  filter: "",
   moved: {},
   local: {},
   move: (key, to) => set((s) => ({ moved: { ...s.moved, [key]: to } })),

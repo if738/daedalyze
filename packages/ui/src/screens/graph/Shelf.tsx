@@ -1,7 +1,8 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { KIND_HINT, madeInText, madeLabel } from "../../shell/kinds.ts";
 import { useNew } from "../../shell/newState.ts";
-import { KindIcon, kindStyle } from "../../ui/index.ts";
+import { storedSwitch, storeSwitch } from "../../store.ts";
+import { Icon, KindIcon, kindStyle } from "../../ui/index.ts";
 import type { Place } from "./layoutState.ts";
 
 /** What can be created from Structure, in the order of the shelf. */
@@ -23,11 +24,38 @@ interface Drops {
   onDrop: (kind: AddKind, at: Place) => void;
 }
 
-/** The shelf beside the graph: a tile for each kind of component, to drag onto it or to click. */
+const SHELF_KEY = "daedalyze.structure.add";
+
+/**
+ * The shelf beside the graph: a tile for each kind of component, to drag onto it or to click.
+ * It folds to its heading and leaves its room to the outline; the browser remembers that.
+ */
 export function Shelf(props: Drops) {
+  const [open, setOpen] = useState(() => storedSwitch(SHELF_KEY, true));
+  const heading = (
+    <h2 id="dz-gshelf">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          storeSwitch(SHELF_KEY, !open);
+          setOpen(!open);
+        }}
+      >
+        Add
+        <Icon name="forward" size={12} />
+      </button>
+    </h2>
+  );
+  if (!open)
+    return (
+      <section className="dz-gshelf" aria-labelledby="dz-gshelf">
+        {heading}
+      </section>
+    );
   return (
     <section className="dz-gshelf" aria-labelledby="dz-gshelf">
-      <h2 id="dz-gshelf">Add</h2>
+      {heading}
       <p>{props.draggable ? "Drag onto the graph, or click" : "Click to create"}</p>
       <div className="dz-gtiles">
         {ADDED.map((kind) => (

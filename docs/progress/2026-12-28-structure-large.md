@@ -42,4 +42,6 @@ After a UX audit of the screen (26 of 40 by Nielsen's heuristics, 34 findings), 
 
 - Not tried in the IDE shells.
 - A reload still starts anew.
-- Findings of the audit still open, first: search and filter for the graph, zoom with buttons, keys and pinch, a width of 1024 px.
+- Pinch with two fingers is covered by a test with made up pointers, not tried on a touch screen.
+- The search of the header still opens the page of a component; from there **Show in Structure** leads to the graph.
+- See `2026-12-28-structure-find-and-zoom.md` for the next findings of the audit.

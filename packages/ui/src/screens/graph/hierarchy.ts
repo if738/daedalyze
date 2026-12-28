@@ -533,6 +533,21 @@ export function bundled(
   return { rest, folded };
 }
 
+export const isGroup = (key: GKey): key is GroupKey => key.startsWith("g:");
+
+/** The components with every word of `text` in their name or path, in the order of the outline. */
+export function matching(tree: Tree, text: string): LeafKey[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const under = (key: GKey): LeafKey[] => {
+    if (isGroup(key)) return tree.groups.get(key)?.children.flatMap(under) ?? [];
+    const { name, file = "" } = tree.leaves.get(key as LeafKey) as Leaf;
+    const said = `${name} ${file.replaceAll("\\", "/")}`.toLowerCase();
+    return words.every((w) => said.includes(w)) ? [key as LeafKey] : [];
+  };
+  return tree.roots.flatMap(under);
+}
+
 /** The nodes `of` and the shown nodes linked to one of them. */
 export function neighbours(links: readonly ShownLink[], of: ReadonlySet<GKey>): Set<GKey> {
   const out = new Set<GKey>(of);

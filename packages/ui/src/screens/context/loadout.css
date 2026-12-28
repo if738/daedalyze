@@ -837,7 +837,7 @@
   flex: 0 1 auto;
   max-width: 100%;
 }
-.ld-idelete.dz-btn {
+:is(.ld-ishow, .ld-idelete).dz-btn {
   margin-left: 8px;
 }
 .ld-iopen-path {

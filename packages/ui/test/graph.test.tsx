@@ -788,19 +788,94 @@ describe("graph screen", () => {
     expect(screen.getByRole("complementary", { name: "Details of code-reviewer" })).toBeTruthy();
   });
 
+  it("filters the outline by name or path and walks through what it found", async () => {
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />);
+    const tree = await outline();
+    // What is in a closed group is found too.
+    fireEvent.click(within(tree).getByRole("button", { name: "Close Claude Code" }));
+    const field = within(tree).getByRole("searchbox", { name: "Filter by name or path" });
+    fireEvent.change(field, { target: { value: "code-rev" } });
+    expect(within(tree).getByRole("button", { name: /^code-reviewer/ })).toBeTruthy();
+    expect(within(tree).queryByRole("button", { name: /^Codex/ })).toBeNull();
+    expect(within(tree).queryByRole("button", { name: /^(Open|Close) / })).toBeNull();
+    // Enter opens its groups and picks it; Escape clears the field and keeps what is picked.
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(screen.getByRole("complementary", { name: "Details of code-reviewer" })).toBeTruthy();
+    expect(count()).toBe("16 nodes of 16 items · 17 links");
+    expect(within(tree).getByText("1 of 1")).toBeTruthy();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(within(tree).getByRole("button", { name: /^Codex/ })).toBeTruthy();
+    expect(screen.getByRole("complementary")).toBeTruthy();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("complementary")).toBeNull();
+    fireEvent.change(field, { target: { value: "nothing like this" } });
+    expect(within(tree).getByText(/^No component/)).toBeTruthy();
+  });
+
+  it("shows a component that another screen asks for", async () => {
+    const item = data().agents.find((a) => a.agent === "code-reviewer");
+    useLayout.setState({ wanted: item?.nodeId, filter: "old", expanded: new Set() });
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />);
+    await outline();
+    expect(screen.getByRole("complementary", { name: "Details of code-reviewer" })).toBeTruthy();
+    expect(useLayout.getState()).toMatchObject({ wanted: undefined, filter: "" });
+  });
+
+  it("lists the rest of a long group when asked", async () => {
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />, fakeTransport({ "structure/get": () => big(4, 60) }));
+    const tree = await outline();
+    fireEvent.click(within(tree).getByRole("button", { name: /^Skills/ }));
+    const details = screen.getByRole("complementary");
+    expect(within(details).queryByRole("button", { name: "s59" })).toBeNull();
+    fireEvent.click(within(details).getByRole("button", { name: "Show 20 more" }));
+    expect(within(details).getByRole("button", { name: "s59" })).toBeTruthy();
+    expect(within(details).queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
+  });
+
+  it("takes back a reset that only closed groups", async () => {
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />);
+    const tree = await outline();
+    fireEvent.click(within(tree).getByRole("button", { name: "Close Claude Code" }));
+    const left = count();
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(count()).not.toBe(left);
+    fireEvent.click(screen.getByRole("button", { name: "Undo the reset" }));
+    expect(count()).toBe(left);
+  });
+
+  it("folds the shelf to its heading and remembers it", async () => {
+    onTestFinished(() => localStorage.clear());
+    useUi.getState().showScreen("structure");
+    const first = renderWith(<GraphScreen />);
+    await outline();
+    const tile = () => screen.queryByRole("button", { name: "Add skill" });
+    expect(tile()).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(tile()).toBeNull();
+    first.unmount();
+    renderWith(<GraphScreen />);
+    await outline();
+    expect(tile()).toBeNull();
+  });
+
   it("scrolls the outline to what is picked, and not the page", async () => {
     useUi.getState().showScreen("structure");
     renderWith(<GraphScreen />);
     const tree = await outline();
+    const list = tree.querySelector(".dz-golist") as HTMLElement;
     const box = (top: number, height: number) => ({ top, height, bottom: top + height }) as DOMRect;
     const rects = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
       this: Element,
     ) {
-      return this === tree ? box(100, 200) : box(700 - tree.scrollTop, 26);
+      return this === list ? box(100, 200) : box(700 - list.scrollTop, 26);
     });
     onTestFinished(() => rects.mockRestore());
     fireEvent.click(within(tree).getByRole("button", { name: /^code-reviewer/ }));
-    const at = 700 - tree.scrollTop;
+    const at = 700 - list.scrollTop;
     expect(at).toBeGreaterThan(100);
     expect(at + 26).toBeLessThanOrEqual(300);
     expect(document.scrollingElement?.scrollTop ?? 0).toBe(0);

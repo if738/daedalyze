@@ -258,7 +258,7 @@ const GUIDE_KEY = "daedalyze.guide";
 /** One origin per repository (`uiPort` of the CLI), so the consent holds for one repository. */
 const AUTO_IMPORT_KEY = "daedalyze.import.auto";
 
-function storedSwitch(key: string, standard: boolean): boolean {
+export function storedSwitch(key: string, standard: boolean): boolean {
   try {
     const value = globalThis.localStorage?.getItem(key);
     return value === "on" || (value !== "off" && standard);
@@ -267,7 +267,7 @@ function storedSwitch(key: string, standard: boolean): boolean {
   }
 }
 
-function storeSwitch(key: string, on: boolean): void {
+export function storeSwitch(key: string, on: boolean): void {
   try {
     globalThis.localStorage?.setItem(key, on ? "on" : "off");
   } catch {
