@@ -87,7 +87,7 @@ describe("commands in a terminal", () => {
     expect(budget).toMatch(
       /1 {2}152 {2}78% {2}instruction .*\n.*2 {3}25 {2}13% {2}skill .*\n.*3 {3}18 {3}9% {2}agent .*\n.* \? {7}MCP/,
     );
-    expect(budget).toContain("cut at 1556 chars");
+    expect(budget).not.toContain("cut at");
     expect(budget).toContain("not of the window of the model");
 
     const drift = (await dz(WIDE, "drift", repo)).out;

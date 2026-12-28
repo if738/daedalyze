@@ -179,6 +179,15 @@ describe("daedalyze prove", () => {
 
     const none = await prove("useless", "--yes");
     expect(none.stdout).toContain("useless on claude-code: no difference");
+    const visible = (size: string, effect: number) =>
+      `With ${size} on each side, an effect smaller than about ${effect} on the scale from 0 to 1 can go unseen.`;
+    expect(none.stdout).toContain(visible("3 cases of 5 runs", 0.6));
+    expect(none.stdout).toContain("More --runs or --cases show a smaller one.");
+    expect(refused.stderr).toContain(visible("3 cases of 5 runs", 0.6));
+    const more = await prove("useless", "--dry-run", "--runs", "10");
+    expect(more.stderr).toContain(visible("3 cases of 10 runs", 0.4));
+    const plan = await prove("useless", "--dry-run", "--format", "json");
+    expect(JSON.parse(plan.stdout).visibleEffect).toBe(0.6);
     expect(none.stdout).toContain(
       "Only these 3 cases were tested: it may still help with other work",
     );
@@ -236,6 +245,16 @@ describe("daedalyze prove", () => {
     const args = /prove (.*)\n/.exec(stdout)?.[1]?.split(" ") as string[];
     expect((await prove(...args, "--dry-run")).stderr).toContain("36 runs: 3 scenarios");
   }, 120_000);
+
+  it("names on the card and in Markdown what it can miss", async () => {
+    const card = join(repo, "card.svg");
+    const { stdout } = await prove("useless", "--yes", "--card", card, "--format", "markdown");
+    const text = "an effect smaller than about 0.6 on the scale from 0 to 1 can go unseen.";
+    expect(stdout).toContain(text);
+    expect(readFileSync(card, "utf8").replace(/<\/text>\n<text [^>]*>/g, " ")).toContain(text);
+    // With a verdict there is nothing left to miss.
+    expect((await prove("helpful", "--yes")).stdout).not.toContain("can go unseen");
+  }, 60_000);
 
   it("says how many cases carry the result, and which show nothing", async () => {
     const extra = (name: string, prompt: string) =>

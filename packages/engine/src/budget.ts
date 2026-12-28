@@ -59,7 +59,10 @@ export interface BudgetLine {
   name: string;
   file: string;
   part: LoadedItem["part"];
+  /** The limit of the vendor for this text, whether it is reached or not. */
   truncate?: LoadedItem["truncate"];
+  /** The text is longer than `truncate` allows, so a part of it is missing in the context. */
+  cut?: true;
   reason: string;
   origin: Origin;
   /** `null` when the size cannot be known statically (e.g. MCP tool schemas). */
@@ -179,10 +182,13 @@ export async function computeBudget(
   ];
 
   const texts: (string | null)[] = [];
+  const cut = new Set<LoadedItem>();
   for (const item of items) {
     const node = byId.get(item.nodeId);
     const text = node ? await nodeText(node, item.part, reader) : null;
-    texts.push(text === null ? null : truncateText(text, item.truncate));
+    const loadedText = text === null ? null : truncateText(text, item.truncate);
+    if (loadedText !== text) cut.add(item);
+    texts.push(loadedText);
   }
   const known = texts.flatMap((text, i) => (text === null ? [] : [[i, text] as const]));
   const counts = await options.counter.count(known.map(([, text]) => text));
@@ -199,6 +205,7 @@ export async function computeBudget(
       file: node?.source.file ?? "",
       part: item.part,
       ...(item.truncate ? { truncate: item.truncate } : {}),
+      ...(cut.has(item) ? { cut: true as const } : {}),
       reason: item.reason,
       origin: item.origin,
       tokens: counted ?? asked?.tokens ?? null,

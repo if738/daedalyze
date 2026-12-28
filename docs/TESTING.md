@@ -49,7 +49,8 @@ Each component doubles the cost of the runs, so pick them one at a time. Give su
 because without it their answer is known beforehand. How often it was used is shown apart; a scenario that asks for nothing
 else is "not comparable". The verdict says whether the difference is more than chance: `helps`, `harms`, `no difference shown`,
 `not used` or `not enough data`. It takes at least 3 scenarios, and 5 runs of each to say that nothing differs. A small effect
-needs more runs than that.
+needs more runs than that: `dz prove` says in its plan and next to `no difference` how large an effect has to be to show, about 0.4 of the scale from 0 to 1
+with its 6 cases of 5 runs.
 
 `prove <component>` does all of this for one component. It takes the scenarios that name it and have a grader for the
 result; with fewer than three, a model writes the missing cases for a skill, agent or rule once you agree. It shows the cases and

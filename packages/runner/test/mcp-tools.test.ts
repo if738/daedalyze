@@ -22,7 +22,13 @@ function program(mode: string): { target: McpTarget; log(): string[] } {
 const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0);
-    return true;
+  } catch {
+    return false;
+  }
+  // In a container whose first process collects no children, one that ended stays as a zombie.
+  if (process.platform !== "linux") return true;
+  try {
+    return !/^\d+ \(.*\) Z/s.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
   } catch {
     return false;
   }

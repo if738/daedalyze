@@ -29,6 +29,7 @@ import {
   targetFor,
   VERDICT,
   validateDataset,
+  visibleEffect,
 } from "@daedalyze/runner";
 import { ADAPTERS, type RunHooks, runVendors } from "@daedalyze/server";
 import { defaultRunStoreFile, RunStore } from "@daedalyze/store";
@@ -42,7 +43,7 @@ import { confirm, type ResolvedModel, resolveModel, usd } from "./model.ts";
 import { plural, program } from "./page.ts";
 import { cardSvg, checkCardFile } from "./prove-card.ts";
 import { resultMarkdown } from "./prove-markdown.ts";
-import { cliText, proofResult, repeatCommand, resultText } from "./prove-result.ts";
+import { cliText, proofResult, repeatCommand, resultText, visibleText } from "./prove-result.ts";
 
 /** Dataset that generated cases go to once they are accepted. */
 const DATASET = "generated";
@@ -389,6 +390,7 @@ export function registerProveCommand(
         const plan = await planGeneration(harness, target, missing, options, hooks);
         tell(plan.text);
         tell(await laterRunsText(node.vendor, count, runs, options));
+        tell(`${visibleText(count, runs)}\n`);
         if (options.dryRun) {
           if (!text) {
             io.stdout(
@@ -403,6 +405,7 @@ export function registerProveCommand(
                   paths: plan.files.length,
                 },
                 plannedRuns: count * runs * 2,
+                visibleEffect: visibleEffect(count, runs),
               }),
             );
           }
@@ -428,7 +431,7 @@ export function registerProveCommand(
       tell(casesText(label, node.vendor, chosen, written.size));
       if (chosen.cases.length < VERDICT.cases) {
         tell(`note: a verdict needs at least ${VERDICT.cases} cases\n`);
-      }
+      } else tell(`${visibleText(chosen.cases.length, runs)}\n`);
       if (runs < VERDICT.runs) {
         tell(`note: "no difference" needs at least ${VERDICT.runs} runs of each case\n`);
       }
@@ -462,7 +465,15 @@ export function registerProveCommand(
       const cases = chosen.cases.map((c) => caseJson(c, written));
       if ("dryRun" in ran) {
         if (!text) {
-          io.stdout(json({ component: node.id, vendor: node.vendor, cases, ...ran.dryRun }));
+          io.stdout(
+            json({
+              component: node.id,
+              vendor: node.vendor,
+              cases,
+              visibleEffect: visibleEffect(cases.length, runs),
+              ...ran.dryRun,
+            }),
+          );
         }
         onExit(EXIT.ok);
         return;
@@ -500,7 +511,12 @@ export function registerProveCommand(
           json({
             component: id,
             vendor,
-            verdict: { ...verdict, alpha: VERDICT.alpha, minDelta: VERDICT.minDelta },
+            verdict: {
+              ...verdict,
+              alpha: VERDICT.alpha,
+              minDelta: VERDICT.minDelta,
+              visibleEffect: visibleEffect(verdict.cases - (verdict.failed ?? 0), verdict.runs),
+            },
             ...compared,
             range: result.range,
             usedWhere: result.use,

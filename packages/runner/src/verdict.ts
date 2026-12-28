@@ -135,6 +135,29 @@ function onlyCase(cases: readonly CaseScores[], kind: "helps" | "harms"): string
   return cases[at]?.name ?? `case ${at + 1}`;
 }
 
+/** 1.96: p of 0.05 on two sides (`VERDICT.alpha`). 0.84: found in 4 of 5 tests. */
+const [Z_ALPHA, Z_POWER] = [1.96, 0.8416];
+const EFFECT_STEP = 0.05;
+
+/**
+ * The smallest difference of the mean scores that a test of this size finds in
+ * at least 4 of 5 tries; null when it finds none so often, however large. It is
+ * a bound that can be named before the first run: worked out for runs that
+ * either pass or fail, around a score of 0.5, where chance is largest. Scores
+ * in between and easier or harder cases show smaller differences.
+ */
+export function visibleEffect(cases: number, runs: number): number | null {
+  const n = cases * runs;
+  if (cases < VERDICT.cases || n === 0) return null;
+  for (let step = Math.round(VERDICT.minDelta / EFFECT_STEP); step * EFFECT_STEP <= 1; step++) {
+    const effect = Math.round(step * EFFECT_STEP * 100) / 100;
+    // Shares of passed runs come in steps of 1/n, hence the correction.
+    const over = effect - Z_ALPHA * Math.sqrt(0.5 / n) - 1 / n;
+    if (over >= Z_POWER * Math.sqrt((0.5 - effect ** 2 / 2) / n)) return effect;
+  }
+  return null;
+}
+
 /**
  * `unused`: runs with the component asked for it, and it was used in none of
  * them. Then a difference cannot come from it.

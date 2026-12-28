@@ -162,7 +162,33 @@ describe("daedalyze budget", () => {
     expect(stdout).toContain("claude-code, main agent, session start: 195 tokens");
     expect(stdout).toContain("claude-code, agent code-reviewer, session start: 208 tokens");
     expect(stdout).toContain("codex, main agent, session start: 176 tokens");
-    expect(stdout).toContain("cut at 1556 chars");
+    // No description is that long.
+    expect(stdout).not.toContain("cut at");
+  });
+
+  it("says that a description is cut only when it is", async () => {
+    const dir = join(tmp, "cut");
+    const skill = (name: string, about: string) => {
+      mkdirSync(join(dir, ".claude/skills", name), { recursive: true });
+      writeFileSync(
+        join(dir, ".claude/skills", name, "SKILL.md"),
+        `---\nname: ${name}\ndescription: ${about}\n---\nx\n`,
+      );
+    };
+    skill("long", "word ".repeat(400).trim());
+    skill("short", "Deploys the service to staging");
+    const { stdout } = await daedalyze("budget", dir, "--vendor", "claude-code", "--no-cache");
+    const line = (name: string) => stdout.split("\n").find((l) => l.includes(` ${name} `));
+    expect(line("long")).toContain("metadata, cut at 1542 chars");
+    expect(line("short")).toMatch(/metadata$/);
+    const args = ["--vendor", "claude-code", "--no-cache", "--format", "json"];
+    const { reports } = JSON.parse((await daedalyze("budget", dir, ...args)).stdout);
+    expect(
+      reports[0].report.lines.map((l: Record<string, unknown>) => [l.name, l.cut, l.truncate]),
+    ).toEqual([
+      ["long", true, { unit: "chars", max: 1542 }],
+      ["short", undefined, { unit: "chars", max: 1543 }],
+    ]);
   });
 
   it("filters by vendor and agent, and prints JSON", async () => {

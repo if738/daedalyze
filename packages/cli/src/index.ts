@@ -22,6 +22,7 @@ import {
   budgetDelta,
   budgetReports,
   lintHarness,
+  nestedHint,
   noBudgetReason,
   type SandboxHooks,
   SHARE_OF,
@@ -115,7 +116,8 @@ function scanText(harness: Harness, ir: HarnessIR): string {
   );
   out.push(`harness roots: ${harness.roots.join(", ") || "none"}`);
   if (harness.parts.length === 0) {
-    out.push("", "no harness found");
+    const hint = nestedHint(harness);
+    out.push("", "no harness found", ...(hint ? [hint] : []));
     return `${out.join("\n")}\n`;
   }
   for (const part of harness.parts) {
@@ -190,7 +192,7 @@ function budgetText(reports: { vendor: string; report: BudgetReport }[], nothing
       const tokens = line.tokens === null ? "?" : String(line.tokens);
       const share = line.share === undefined ? "" : shareText(line.share);
       const rank = line.rank === undefined ? "" : `#${line.rank}`;
-      const flags = `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}${measuredText(line)}`;
+      const flags = `${line.part}${line.cut && line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}${measuredText(line)}`;
       out.push(
         `  ${padStart(tokens, 6)} ${padStart(share, 4)} ${padStart(rank, 4)}  ${pad(line.kind, 11)} ${pad(line.name, 40)} ${flags}`,
       );
@@ -310,6 +312,7 @@ export function program(
               launchDir: harness.repo.launchDir ?? ".",
               layers: harness.layers,
               roots: harness.roots,
+              ...(harness.nested.length > 0 ? { nested: harness.nested } : {}),
               adapters: harness.parts.map((p) => ({
                 id: p.adapter.id,
                 vendors: p.ir.vendors,

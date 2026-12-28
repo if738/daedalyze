@@ -645,6 +645,7 @@ export class HarnessService {
       layers: [...harness.layers],
       roots: harness.roots,
       sourceRoots: sourceRoots(harness.config),
+      ...(harness.nested.length > 0 ? { nested: harness.nested } : {}),
       vendors: harness.parts.map((part) => ({
         adapter: part.adapter.id,
         vendors: part.ir.vendors,

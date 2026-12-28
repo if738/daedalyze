@@ -198,8 +198,12 @@ const OTHERS = {
 
 async function present(repo: RepoRef, { files, dirs }: typeof OWN): Promise<string[]> {
   const found: string[] = [];
-  for (const file of files) if ((await readText(repo.root, file)) !== null) found.push(file);
-  for (const dir of dirs) if ((await listDir(repo.root, dir)).length > 0) found.push(dir);
+  for (const at of launchPathOf(launchDirOf(repo))) {
+    for (const file of files)
+      if ((await readText(repo.root, join(at, file))) !== null) found.push(join(at, file));
+    for (const dir of dirs)
+      if ((await listDir(repo.root, join(at, dir))).length > 0) found.push(join(at, dir));
+  }
   return found;
 }
 

@@ -41,7 +41,7 @@ function listing(node: IRNode): LoadedItem | null {
         unit: "chars",
         max: node.name.length + 2 + CLAUDE_CODE_LIMITS.skillDescriptionChars,
       },
-      reason: "listed for selection; description cut at 1,536 characters",
+      reason: "listed for selection; a description over 1,536 characters is cut",
       origin: "computed",
     };
   }

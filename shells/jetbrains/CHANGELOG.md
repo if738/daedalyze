@@ -15,6 +15,9 @@
 - The table of Structure has the filter too, sorts by its columns and shows 100 rows at a time.
 - The details of the main agent, or of a component from outside the repository, say why it has no arrow to hand work on.
 - Orange, green and yellow of the light theme are darker on all screens, so they are easier to read.
+- When the project has no setup but directories in it do, the start screen names them. Before, it said only that there was none.
+- Plugins that a repository offers to others are counted, and a note says that they are not analysed.
+- Fixed: warnings about the same or a short description named copies of a skill that are not loaded.
 
 ## 0.5.0 (2026-12-28)
 

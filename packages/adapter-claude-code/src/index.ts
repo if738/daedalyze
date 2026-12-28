@@ -9,6 +9,7 @@ import {
   hooksFromEventMap,
   type LayerSet,
   launchDirOf,
+  launchPathOf,
   lineAt,
   linkTarget,
   listDir,
@@ -119,6 +120,7 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  */
 export const adapter: HarnessAdapter = {
   id: VENDOR,
+  marketplace: ".claude-plugin/marketplace.json",
   upstream: ">=2.1.0",
   cli: { command: "claude" },
   homeVariable: { name: "CLAUDE_CONFIG_DIR", directory: ".claude", files: [".claude.json"] },
@@ -292,22 +294,22 @@ export const adapter: HarnessAdapter = {
 
 async function detect(repo: RepoRef): Promise<Detection | null> {
   const files: string[] = [];
-  for (const candidate of [
-    "CLAUDE.md",
-    ".claude/CLAUDE.md",
-    ".claude/settings.json",
-    ".mcp.json",
-  ]) {
-    if ((await readText(repo.root, candidate)) !== null) files.push(candidate);
-  }
-  for (const dir of [".claude/agents", ".claude/skills", ".claude/rules", ".claude/commands"]) {
-    if ((await listDir(repo.root, dir)).length > 0) files.push(dir);
+  const borrowed: string[] = [];
+  for (const at of launchPathOf(launchDirOf(repo))) {
+    for (const name of ["CLAUDE.md", ".claude/CLAUDE.md", ".claude/settings.json", ".mcp.json"]) {
+      const file = posix.join(at, name);
+      if ((await readText(repo.root, file)) !== null) files.push(file);
+    }
+    for (const name of [".claude/agents", ".claude/skills", ".claude/rules", ".claude/commands"]) {
+      const dir = posix.join(at, name);
+      if ((await listDir(repo.root, dir)).length > 0) files.push(dir);
+    }
+    const agents = posix.join(at, "AGENTS.md");
+    if ((await readText(repo.root, agents)) !== null) borrowed.push(agents);
   }
   if (files.length > 0) return { vendor: VENDOR, files };
   // Without files of its own Claude Code reads AGENTS.md (since 2.1.277).
-  return (await readText(repo.root, "AGENTS.md")) === null
-    ? null
-    : { vendor: VENDOR, files: ["AGENTS.md"], borrowed: true };
+  return borrowed.length > 0 ? { vendor: VENDOR, files: borrowed, borrowed: true } : null;
 }
 
 /** Collects nodes and edges of one parse. */

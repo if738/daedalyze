@@ -67,6 +67,14 @@ import type { SessionSummary, SourceFile, TraceStore } from "@daedalyze/store";
 import { customReach, usedBySource } from "./custom-budget.ts";
 import { knownSize, readMcpSizes, serverDigest, sharedServerOf } from "./mcp-sizes.ts";
 import type { ChangedFile } from "./protocol.ts";
+import {
+  launchHint,
+  type NestedHarness,
+  nestedDiagnostics,
+  nestedHarnesses,
+  nestedText,
+  unreadPlugins,
+} from "./unreached.ts";
 
 /**
  * What the CLI and the server share: loading a harness and the analyses that
@@ -115,6 +123,8 @@ export interface Harness {
    * request. One that the config names under `usedBy` is in `parts`.
    */
   apart: LoadedPart[];
+  /** With no `parts`: directories in which a tool would find a harness if it was started there. */
+  nested: NestedHarness[];
   /** What the adapters skipped or could not read, for `lint`. */
   diagnostics: SourceDiagnostic[];
   /** All parts merged, with `references` edges between vendors. */
@@ -203,14 +213,29 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const merged = parts.length > 0 ? mergeIR(parts.map((part) => part.ir)) : emptyIR();
   const { ir: once, folded } = foldShared(merged, describedVendors(parts));
   const ir = markLoadedElsewhere(once, config);
-  diagnostics.push(...sharedFiles(merged, folded), ...(await strangeUsers(repo, config, parts)));
+  const roots = await discoverRoots(repo);
+  const nested =
+    parts.length > 0 ? [] : await nestedHarnesses(repo, roots, knownAdapters(), layers);
+  const own = describedVendors(parts);
+  diagnostics.push(
+    ...sharedFiles(merged, folded),
+    ...(await strangeUsers(repo, config, parts)),
+    ...nestedDiagnostics(repo, nested),
+    // Of all adapters: a tool that is not used here may still get plugins from here.
+    ...(await unreadPlugins(
+      repo,
+      ADAPTERS,
+      merged.nodes.filter((n) => own.has(n.vendor)),
+    )),
+  );
   return {
     repo,
     layers,
     config,
-    roots: await discoverRoots(repo),
+    roots,
     parts,
     apart,
+    nested,
     diagnostics,
     ir: await linkReferences(ir, repo),
   };
@@ -252,7 +277,8 @@ const describedVendors = (parts: readonly LoadedPart[]): ReadonlySet<string> =>
   new Set(parts.filter((p) => p.adapter.id === custom.id).flatMap((p) => p.ir.vendors));
 
 /** Adapters of products, as `usedBy` may name them. */
-const knownVendors = (): string[] => ADAPTERS.map((a) => a.id).filter((id) => id !== custom.id);
+const knownAdapters = (): HarnessAdapter[] => ADAPTERS.filter((a) => a.id !== custom.id);
+const knownVendors = (): string[] => knownAdapters().map((a) => a.id);
 
 /**
  * Notes in `ext.loadedElsewhere` which tools use a source when none of them has
@@ -467,7 +493,18 @@ export async function budgetReports(
   }
   // The base may predate a vendor or an agent: then it simply has no report.
   if (options.vendor && parts.length === 0 && !lenient) {
-    throw new UsageError(`vendor ${options.vendor} is not detected in ${harness.repo.root}`);
+    const asked = ADAPTERS.filter((a) => a.id === options.vendor);
+    const nested = await nestedHarnesses(harness.repo, harness.roots, asked, harness.layers);
+    const place = harness.repo.launchDir
+      ? `${harness.repo.launchDir} of ${harness.repo.root}`
+      : harness.repo.root;
+    throw new UsageError(
+      `vendor ${options.vendor} is not detected in ${place}${
+        nested.length > 0
+          ? `; it has files in ${nestedText(nested)}: try ${launchHint(nested)}`
+          : ""
+      }`,
+    );
   }
   const reports: VendorReport[] = [];
   for (const part of parts) {
@@ -508,8 +545,15 @@ export async function budgetReports(
   return reports;
 }
 
+/** What to do when no harness is found from the launch directory, but in others; undefined without those. */
+export const nestedHint = ({ nested }: Harness): string | undefined =>
+  nested.length === 0
+    ? undefined
+    : `There is a harness in ${nestedText(nested)}: name the directory the tool is started in, as in ${launchHint(nested)}.`;
+
 /** Why there is no budget although there is a harness; undefined when there is one, or none of either. */
 export function noBudgetReason(harness: Harness): string | undefined {
+  if (harness.nested.length > 0) return `No harness is found here. ${nestedHint(harness)}`;
   const sources = [...describedVendors(harness.parts)];
   if (sources.length === 0 || harness.parts.some((p) => p.adapter.id !== custom.id))
     return undefined;

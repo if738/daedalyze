@@ -18,6 +18,14 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - The table of Structure has the filter too, sorts by its columns and shows 100 rows at a time.
 - The details of the main agent, or of a component from outside the repository, say why it has no arrow to hand work on.
 - Orange, green and yellow of the light theme are darker on all screens, so they are easier to read.
+- When nothing is found from where you start, `dz`, `dz scan`, `dz lint`, `dz budget` and the web UI name the directories that have a harness, with the
+  `--launch` that shows it (`sources/nested-harness`).
+- Plugins that a repository offers to others, in `.claude-plugin/marketplace.json` or `.cursor-plugin/marketplace.json`, are counted, and `dz lint` and the
+  start screens say that they are not analysed (`sources/unread-plugins`). Both new findings are `info`: `dz lint` exits as before, unless you use `--fail-on info`.
+- `dz prove` says how large an effect has to be to show, in the plan and next to "no difference": about 0.4 of the scale from 0 to 1 with its 6 cases of 5 runs.
+- Fixed: Claude Code, Codex and Copilot CLI were looked for in the root only, so a harness below it was not found even with `--launch`.
+- Fixed: `triggers/duplicate-description` and `triggers/short-description` warned about copies of a skill that are not loaded.
+- Fixed: `dz budget` said "cut at" also of texts shorter than the limit. In the JSON `cut` says whether a text is cut.
 
 ## 0.5.0 (2026-12-28)
 

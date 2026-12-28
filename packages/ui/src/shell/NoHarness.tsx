@@ -13,6 +13,9 @@ import { useNew } from "./newState.ts";
 const FIRST = { kind: "instruction", name: "CLAUDE.md" } as const;
 const STARTER = starterText(FIRST);
 const UNDECLARED = "sources/undeclared-directory";
+const PLUGINS = "sources/unread-plugins";
+/** Directories listed; the others are counted. */
+const SHOWN = 10;
 
 /** No adapter found a harness; false until the server has answered. */
 export function useNoHarness(): boolean {
@@ -39,6 +42,47 @@ function Found() {
   ));
 }
 
+/** What is in the repository all the same: setups for other launch directories, and plugins for others. */
+function Elsewhere() {
+  const nested = useRpc("initialize").data?.nested ?? [];
+  const { all } = useQueueRows();
+  const plugins = all.flatMap((row) => row.findings.filter((f) => f.code === PLUGINS));
+  const [first] = nested;
+  return (
+    <>
+      {first && (
+        <EmptyState
+          icon="document"
+          title="There is a setup in another directory"
+          hint={
+            <>
+              Open one of these directories, or start with{" "}
+              <code>dz ui --launch {/\s/.test(first.dir) ? `"${first.dir}"` : first.dir}</code>.
+              What a tool loads depends on the directory it is started in.
+              <ul>
+                {nested.slice(0, SHOWN).map(({ dir }) => (
+                  <li key={dir}>
+                    <code>{dir}</code>
+                  </li>
+                ))}
+                {nested.length > SHOWN && <li>and {nested.length - SHOWN} more</li>}
+              </ul>
+            </>
+          }
+        />
+      )}
+      {plugins.map((f) => (
+        <EmptyState
+          key={f.message}
+          icon="document"
+          title="There are plugins here"
+          hint={`${f.message}. ${f.recommendation ?? ""}`}
+        />
+      ))}
+    </>
+  );
+}
+
 export function NoHarness() {
   const init = useRpc("initialize");
   const reload = useReload();
@@ -52,6 +96,7 @@ export function NoHarness() {
           meta="Daedalyze shows what coding agents load in a repository. It found nothing to show in this one."
         />
         <Found />
+        <Elsewhere />
         <EmptyState
           icon="instruction"
           title="Start with one instruction file"
