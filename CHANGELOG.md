@@ -15,6 +15,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - `--show-output` of `dz run` prints the last lines that a failed command wrote. They are never stored.
 - The duration of a run is that of the agent alone, without copying the repository and the judge, so it is a little shorter than before.
 - The sandbox image is built once more.
+- Fixed: Live stuttered on displays faster than 60 Hz while a call ran for long, and its look Classic drew only about 20 frames a second. The looks Space
+  and OIIA open without the pause of half a second.
 - Fixed: on macOS and Linux, the copy of a run stayed in the temporary directory when it held directories without the right to write.
 
 ## 0.5.2 (2026-12-28)

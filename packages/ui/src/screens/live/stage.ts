@@ -223,6 +223,22 @@ export class Stage {
   }
 }
 
+/** Between two frames of waiting: every frame at 60 Hz, every second one at 120 to 200 Hz. */
+const PACE_MS = 9.5;
+
+/**
+ * The shortest time between two frames while only waiting moves, by what a frame costs:
+ * drawing takes half of the time at most. It keeps the pace it had (`before`) until the
+ * cost has really changed, or the frames would come in turns after two and three of the display.
+ */
+export function paceOf(cost: number, before: number): number {
+  const want = cost * 2;
+  // Cheap again, as after the first frame of a look: nothing of the slow pace is left.
+  if (want < PACE_MS * 0.8) return PACE_MS;
+  if (want <= before && want > before * 0.7) return before;
+  return Math.max(want * 1.15, PACE_MS);
+}
+
 /** Where a value from 0 to 1 is in the life of an animation. */
 export const progress = (a: Span, now: number): number =>
   Math.min(Math.max((now - a.start) / (a.end - a.start), 0), 1);

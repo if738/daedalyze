@@ -61,7 +61,7 @@ import {
   shownRun,
 } from "./model.ts";
 import type { View } from "./player.ts";
-import { type Anim, ease, orbits, progress, ringsOf, SQUEEZE_MS, Stage } from "./stage.ts";
+import { type Anim, ease, orbits, paceOf, progress, ringsOf, SQUEEZE_MS, Stage } from "./stage.ts";
 import { callTokens, duration, isUntold, shortPath, tintOf, waitText } from "./text.ts";
 import { placed, type Spot, STATE_WORD, STEP, type Work } from "./works.ts";
 
@@ -233,8 +233,6 @@ function curve(from: Round, to: Round): { a: Point; c: Point; b: Point } {
   return { a: rim(from, 3), c, b: rim(to, 3) };
 }
 
-/** Pause between frames while the only motion is that of waiting. */
-const AMBIENT_MS = 33;
 /** Only a lamp blinks, maybe for hours. */
 const LAMP_MS = 80;
 /** What the level hides is shown once a call of it runs for so long, */
@@ -277,6 +275,11 @@ export function LiveCanvas(props: Props) {
     last: 0,
     /** What a frame costs, in milliseconds, smoothed. */
     cost: 0,
+    /** Shortest time between two frames while only waiting moves, and when the last one was. */
+    pace: 0,
+    drawn: 0,
+    /** Something happened: the next frame of the display is drawn. */
+    due: true,
     positions: new Map<string, Point>(),
     /** Per node: how far it is lit, 0..1. */
     lit: new Map<NodeKey, number>(),
@@ -454,7 +457,7 @@ export function LiveCanvas(props: Props) {
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: redraw on these
-  useEffect(wake, [props.selected, props.alerts, props.works]);
+  useEffect(() => wake(false), [props.selected, props.alerts, props.works]);
 
   // Another level: everything it leaves is on screen again.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of the level
@@ -554,17 +557,25 @@ export function LiveCanvas(props: Props) {
     };
   }, []);
 
-  function wake() {
+  /** `due`: with the next frame of the display. Else a running pace is kept. */
+  function wake(due = true) {
     const s = state.current;
+    if (due) s.due = true;
     if (s.frame || typeof requestAnimationFrame === "undefined") return;
     clearTimeout(s.timer);
     s.timer = undefined;
     s.frame = requestAnimationFrame(loop);
   }
 
-  function loop() {
+  function loop(shown = performance.now()) {
     const s = state.current;
+    if (!s.due && shown - s.drawn < s.pace) {
+      s.frame = requestAnimationFrame(loop);
+      return;
+    }
     s.frame = 0;
+    s.due = false;
+    s.drawn = shown;
     const now = performance.now();
     const still = calm();
     const { model, session } = s.props.feed;
@@ -617,11 +628,15 @@ export function LiveCanvas(props: Props) {
 
     const ambient = draw(now, clock, still);
     s.cost += (performance.now() - now - s.cost) * 0.1;
-    if (moving || s.drag || (s.stage.busy && !still)) s.frame = requestAnimationFrame(loop);
-    // Waiting and thinking go on for minutes: half the frames are enough for them.
-    // A look needs more to be smooth, but never more than half of the time.
-    else if (ambient && !still && !s.props.feed.frozen)
-      s.timer = setTimeout(wake, s.look ? Math.max(s.cost, 8) : AMBIENT_MS);
+    s.pace = paceOf(s.cost, s.pace);
+    if (moving || s.drag || (s.stage.busy && !still)) {
+      s.due = true;
+      s.frame = requestAnimationFrame(loop);
+    }
+    // Waiting and thinking go on for minutes: a fast display needs not every frame of them.
+    // Frames of the display are left out, not milliseconds waited: a timer meets the display
+    // now one frame later and now three, and that is seen as a stutter.
+    else if (ambient && !still && !s.props.feed.frozen) s.frame = requestAnimationFrame(loop);
     else if (s.props.alerts?.length && !still) s.timer = setTimeout(wake, LAMP_MS);
     // Lights of reduced motion go out by themselves.
     else if (s.stage.busy) s.timer = setTimeout(wake, Math.max(s.stage.until - now, 16));
