@@ -146,6 +146,50 @@ point of running it yourself. Every run, its cost and what went wrong is in the 
 
 <sub>Claude Code 2.1.288 with claude-sonnet-5-5, graded by claude-opus-5-5, on 2026-12-25. The two full tests took 100 runs and $14.80.</sub>
 
+### Sixteen popular skills
+
+On 2026-12-28 we asked the same of sixteen popular skills, picked by their installs on [skills.sh](https://skills.sh), with a newer model and
+three projects: does Claude Code call the skill by itself? Each got four ordinary requests that fit it and two that do not,
+three times each. No request names the skill.
+
+| Skill                                                                     | From                                                                                  | Called when it should be |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -----------------------: |
+| `web-design-guidelines`                                                   | [Vercel](https://github.com/vercel-labs/agent-skills)                                 |                 12 of 12 |
+| `supabase-postgres-best-practices`                                        | [Supabase](https://github.com/supabase/agent-skills)                                  |                 12 of 12 |
+| `brainstorming`, `systematic-debugging`, `verification-before-completion` | [superpowers](https://github.com/obra/superpowers), with the start text of the plugin |            12 of 12 each |
+| `caveman-commit`                                                          | [caveman](https://github.com/juliusbrussee/caveman)                                   |                 11 of 12 |
+| `domain-modeling`                                                         | [Matt Pocock](https://github.com/mattpocock/skills)                                   |                 10 of 12 |
+| `code-simplification`                                                     | [Addy Osmani](https://github.com/addyosmani/agent-skills)                             |                 10 of 12 |
+| `emil-design-eng`                                                         | [Emil Kowalski](https://github.com/emilkowalski/skills)                               |                 10 of 12 |
+| `tdd`                                                                     | Matt Pocock                                                                           |                  9 of 12 |
+| `code-review-and-quality`                                                 | Addy Osmani                                                                           |                  9 of 12 |
+| `frontend-design`                                                         | [Anthropic](https://github.com/anthropics/skills)                                     |                  6 of 12 |
+| `codebase-design`                                                         | Matt Pocock                                                                           |                  5 of 12 |
+| `vercel-react-best-practices`                                             | Vercel                                                                                |                  2 of 12 |
+| `diagnosing-bugs`                                                         | Matt Pocock                                                                           |                  0 of 12 |
+| `security-audit`                                                          | [Cloudflare](https://github.com/cloudflare/security-audit-skill)                      |                  0 of 12 |
+
+- **Most are called, and none was called in vain:** 132 of 192 runs that should call the skill did, and 0 of 96 others.
+- **A skill can depend on its plugin.** `systematic-debugging` was called in 12 of 12 runs with the text that its plugin adds at the start of a
+  session, and in 0 of 12 without it, on the same tasks. `brainstorming` was called in 12 of 12 either way.
+
+Three that are called got the full test, on the four requests that fit them, 40 runs each:
+
+| Skill                              | Score with it | Without it | Answer            |
+| ---------------------------------- | ------------: | ---------: | ----------------- |
+| `emil-design-eng`                  |          0.95 |       0.30 | helps             |
+| `web-design-guidelines`            |          0.80 |       0.55 | helps in one case |
+| `supabase-postgres-best-practices` |          1.00 |       0.95 | no difference     |
+
+- **`emil-design-eng`** has the model respect `prefers-reduced-motion` and name what it animates, which it otherwise forgets.
+- **`web-design-guidelines`** won by its format: a file and a line for each finding. Whether it finds more, the test does not show.
+- **`supabase-postgres-best-practices`** teaches what the model already did on these tasks: indexes, row level security, `SKIP LOCKED`.
+
+This is not a ranking. It is one model, one project for each skill and twelve runs, and the tasks and what counts as good were written by a model
+that had read the skill. The [log](docs/progress/2026-12-28-sixteen-skills.md) has the details.
+
+<sub>Claude Code 2.1.358 with claude-sonnet-5-6, graded by claude-opus-5-5. All 434 runs cost about $44.</sub>
+
 ### With tasks of your own
 
 A scenario is a task and what a good result is:
