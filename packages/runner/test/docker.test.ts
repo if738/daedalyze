@@ -1,5 +1,13 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -205,6 +213,28 @@ describe("docker driver", () => {
     expect(seen.exit).toMatchObject({ stdout: "out", sandboxHome: "/home/dz", timedOut: false });
     // The home holds the transcript; it is gone after the outcome is read.
     expect(existsSync(seen.exit?.home ?? "")).toBe(false);
+  });
+
+  it("the session is read without the links that the agent left in its home", async () => {
+    const outside = dir();
+    writeFileSync(join(outside, "config"), "a file of this machine");
+    const seen: { exit?: HeadlessExit; homeText?: string | null } = {};
+    const { exec } = fakeDocker(async ({ args }) => {
+      const mount = args.find((a) => a.endsWith("target=/home/dz")) ?? "";
+      const home = /source=(.*),target=/.exec(mount)?.[1] ?? "";
+      rmSync(join(home, ".stub"), { recursive: true });
+      symlinkSync(outside, join(home, ".stub"), "junction");
+      return { code: 0 };
+    });
+    const driver = dockerDriver(stubCli(seen), {
+      image: "img:1",
+      exec,
+      hostEnv: { STUB_TOKEN: SECRET },
+      tempBase: dir(),
+    });
+    expect(await driver(request())).toMatchObject({ status: "completed" });
+    expect(seen.homeText).toBeNull();
+    expect(existsSync(join(outside, "config"))).toBe(true);
   });
 
   it("serves MCP mocks from a read-only mount and prepares the copy before the run", async () => {

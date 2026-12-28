@@ -13,7 +13,7 @@ import type {
 } from "@daedalyze/adapter-kit";
 import { MCP_MOCK_SCRIPT } from "./mocks.ts";
 import type { Driver } from "./run.ts";
-import { removeTemp } from "./temp.ts";
+import { plainOnly, removeTemp } from "./temp.ts";
 
 /**
  * Headless runs in Docker. One image holds every vendor CLI; each run gets:
@@ -427,6 +427,8 @@ export function dockerDriver(cli: HeadlessCli, options: DockerDriverOptions): Dr
         sandboxHome: SANDBOX_HOME,
         sandboxWorkdir: SANDBOX_WORKDIR,
       };
+      // The agent could write to its home as well, and `collect` reads the session from there.
+      await plainOnly(home);
       const collected = await cli.collect(exit, request);
       const logs = await exec(["logs", proxy]).catch(() => undefined);
       const blocked = logs ? blockedTargets(`${logs.stdout}\n${logs.stderr}`) : [];

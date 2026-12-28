@@ -308,7 +308,9 @@ async function changedText(ws: Workspace): Promise<ChangedFile[]> {
   const out: ChangedFile[] = [];
   let total = 0;
   for (const path of await ws.changedFiles()) {
-    const text = await ws.readFile(path);
+    // A link as what it is: the file it leads to is listed itself when it changed.
+    const link = await ws.linkTo(path);
+    const text = link === null ? await ws.readFile(path) : `(a link to ${link})`;
     if (text === null) continue;
     const body = text.includes("\0")
       ? "(binary)"

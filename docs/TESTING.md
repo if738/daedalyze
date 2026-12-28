@@ -32,7 +32,7 @@ left out of the score. The run score is the weighted share of graders passed; a 
 when its mean score reaches `--threshold` (default 1). `regex` and `judge` look at a `target`:
 `last_message` (default), `trace`, `files` (paths of created files, no contents), a file
 (`{ source: file, path }`), `changed_files` (the contents of every file the run created or
-changed) or `result` (the reply together with those files). A run the vendor CLI stopped at its cost limit gets no score and marks the batch partial.
+changed; a link shows only where it leads) or `result` (the reply together with those files). A run the vendor CLI stopped at its cost limit gets no score and marks the batch partial.
 
 Rule checks live in `.daedalyze/rules/<name>.yaml`: `rule` (a fragment of the rule's text, or its
 id), optional `vendors` and `applies` (the check counts only in runs where this passes) and
