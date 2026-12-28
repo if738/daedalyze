@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.6.0 (2026-12-29)
 
 - A scenario can check the result with a command: the grader `script` runs your tests, compiler or linter on a copy of what the agent left, in a container
   without network and keys. Exit code 0 passes. `files` lays hidden tests over the result that the agent never sees, and `image` names your own image for a project
