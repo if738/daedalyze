@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.5.2 (2026-12-28)
 
 - Fixed: after a scenario run, links that the agent left were followed. On Linux a link to a file of your machine could bring its text into a grader and,
   with `judge`, to the model. Only files that lie in the copy of the repository are read now, and `changed_files` shows where a link leads.
