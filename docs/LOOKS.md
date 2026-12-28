@@ -119,7 +119,8 @@ sends them, so check them on the sheet.
    Only a plain background stays with the screen (`onGround`).
 6. **Paint a picture once.** What does not change goes into `Layers.once`, or into a canvas that is kept in a field of
    the class. Never keep it in a constant of the module: the browser may empty all canvases, and then a new look is
-   made. Pixels that take long to compute may stay in one, as numbers (`gases` in `space.ts`). Take chance from `dice`, not from `Math.random`, so that every frame is the same.
+   made. Pixels that take long to compute may stay in one, as numbers (`gases` in `space.ts`). Take chance from
+   `dice`, not from `Math.random`, so that every frame is the same.
 7. **Everything is your own work, drawn by code.** No pictures, sounds, logos or characters of others, not even traced.
 
 ## Extras
