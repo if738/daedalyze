@@ -3,6 +3,7 @@
 import { plural, vendorName } from "./page.ts";
 import {
   casesText,
+  checkedText,
   costText,
   deltaText,
   meaning,
@@ -22,6 +23,7 @@ export function resultMarkdown(r: ProofResult): string {
   const { arm } = r;
   const v = arm.verdict;
   const delta = deltaText(arm);
+  const checked = checkedText(r);
   // A name with a backtick must not end the block.
   const fence = "`".repeat(Math.max(3, ...(r.command.match(/`+/g) ?? []).map((t) => t.length + 1)));
   const out = [
@@ -41,6 +43,7 @@ export function resultMarkdown(r: ProofResult): string {
     ...(delta
       ? [`- Difference: ${delta}${v.p === null ? "" : `, ${chanceText(v)} (${thresholdText})`}`]
       : []),
+    ...(checked ? [`- Checked by: ${checked}`] : []),
     `- Used: ${useText(r)}`,
     `- Runs: ${r.runs} (${casesText(r)})${r.stopped ? "; cut short before all were done" : ""}`,
     ...(r.broken ? [`- ${plural(r.broken.runs, "run")} ended in an error and did not count`] : []),

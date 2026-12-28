@@ -6,19 +6,19 @@ import {
   usesScript,
   validateDataset,
 } from "@daedalyze/runner";
-import { prepareSandbox, type RunHooks } from "@daedalyze/server";
+import {
+  missingImagesText,
+  outputLines,
+  plannedChecks,
+  prepareSandbox,
+  type RunHooks,
+} from "@daedalyze/server";
 import type { Command } from "commander";
 import { type CommonOptions, EXIT, harnessOptions, type IO, json, withCommon } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
 import { confirm } from "./model.ts";
 import { plural, program } from "./page.ts";
-import {
-  checkScripts,
-  checksText,
-  missingImagesText,
-  outputLines,
-  plannedChecks,
-} from "./script-checks.ts";
+import { checkScripts, checksText } from "./script-checks.ts";
 
 function checkJson(t: TriedScript, root: string) {
   const attempt = ({ result, verdict, detail }: TriedScript["untouched"]) => ({

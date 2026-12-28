@@ -1,4 +1,10 @@
-import { ErrorCodes, type RunParams, type RunPlan, usd } from "@daedalyze/server/protocol";
+import {
+  ErrorCodes,
+  type PlannedCheck,
+  type RunParams,
+  type RunPlan,
+  usd,
+} from "@daedalyze/server/protocol";
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
@@ -199,6 +205,17 @@ function estimateText({ estimate, runs }: RunPlan): string {
   return `about ${usd(estimate.expected)}, going by past runs${guessed.length > 0 ? ` (${guessed.join(", ")})` : ""}`;
 }
 
+function checkText(c: PlannedCheck): string {
+  const about = [
+    ...(c.image ? [`image ${c.image}`] : []),
+    ...(c.files ? [`${plural(c.files.count, "file")} of ${c.files.dir}`] : []),
+    ...(c.cwd === "." ? [] : [`in ${c.cwd}`]),
+    `at most ${c.timeoutSeconds} s`,
+    c.solution ? "tried on a solution too" : "no solution to try it on",
+  ];
+  return about.join(", ");
+}
+
 function Plan({ plan }: { plan: RunPlan }) {
   const { host } = useTransport();
   const { judge } = plan;
@@ -272,6 +289,24 @@ function Plan({ plan }: { plan: RunPlan }) {
             <dd>
               {graders} asked of {judge.model}, through the <code>{judge.command}</code> CLI on this
               machine with your login. It counts toward the limit.
+            </dd>
+          </div>
+        )}
+        {plan.checks && (
+          <div>
+            <dt>Checks</dt>
+            <dd>
+              {plural(plan.checks.length, "command")} on copies of the results, in containers
+              without network or keys. They are tried without the agent first; a broken one stops
+              the start.
+              <ul>
+                {plan.checks.map((c) => (
+                  <li key={JSON.stringify(c)}>
+                    {c.name && `${visible(c.name)}: `}
+                    <code>{visible(c.run)}</code> ({visible(checkText(c))})
+                  </li>
+                ))}
+              </ul>
             </dd>
           </div>
         )}

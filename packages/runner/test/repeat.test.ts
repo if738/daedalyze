@@ -53,6 +53,24 @@ describe("compareBatches", () => {
     expect(report).toMatchObject({ compared: 3, outside: 1, maxDelta: 0.5, tolerance: 0.25 });
   });
 
+  it("names the checks that were not the same, and says nothing where that is not known", () => {
+    const by = (...checks: (string | undefined)[]) => ({
+      results: checks.map((check) => ({
+        label: "tests",
+        verdict: "pass",
+        ...(check && { check }),
+      })),
+    });
+    const changed = (a: object, b: object) =>
+      compareBatches([run("x", 1, a)], [run("x", 1, b)], 0).rows[0]?.changedChecks;
+    expect(changed(by("1"), by("2"))).toEqual(["tests"]);
+    expect(changed(by("1", "2"), by("2", "1"))).toBeUndefined();
+    // A batch that was stored before there were digests, or without its results.
+    expect(changed(by(undefined), by("2"))).toBeUndefined();
+    expect(changed({}, by("2"))).toBeUndefined();
+    expect(changed({ results: [null, "x"] }, by("2"))).toBeUndefined();
+  });
+
   it("tells whether two batches ran a common scenario", () => {
     expect(sharesScenarios([run("a", 1)], [run("a", 0)])).toBe(true);
     expect(sharesScenarios([run("a", 1)], [run("a", 0, { vendor: "codex" })])).toBe(false);

@@ -26,6 +26,7 @@ export {
 } from "./rpc.ts";
 export * from "./sandbox.ts";
 export * from "./scenario-runs.ts";
+export * from "./script-checks.ts";
 export * from "./service.ts";
 export { HintReader, inOrder, sessionHints } from "./session-hints.ts";
 export * from "./session-name.ts";

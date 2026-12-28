@@ -227,6 +227,8 @@ describe("action.yml", () => {
       "github.event.label.name == inputs.run-label",
       "github.event.pull_request.head.repo.full_name == github.repository",
     ]);
+    // What a command wrote stays out of a log that everybody can read.
+    expect(paid[0]?.run).not.toContain("--show-output");
     for (const name of ["run-label", "max-cost", "model"])
       expect(action.inputs[name]?.default).toBe("");
   });

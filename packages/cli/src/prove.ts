@@ -177,7 +177,7 @@ function casesText(label: string, vendor: string, chosen: Chosen, written: numbe
   if (useOnly.length > 0) {
     out.push(
       `  left out, because they only ask whether it was used: ${useOnly.join(", ")}`,
-      "  a grader for the result (judge, regex, file_exists) makes them count",
+      "  a grader for the result (script, judge, regex, file_exists) makes them count",
     );
   }
   return `${out.join("\n")}\n`;
@@ -520,6 +520,7 @@ export function registerProveCommand(
             ...compared,
             range: result.range,
             usedWhere: result.use,
+            checkedBy: result.checkedBy,
             cases,
             ...(generated ? { generated } : {}),
             ...outcome,

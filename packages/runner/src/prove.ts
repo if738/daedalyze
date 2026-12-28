@@ -3,7 +3,7 @@ import type { LoadedScenario } from "./dataset.ts";
 import { type GenerateTarget, generationTargets, targetSlug } from "./generate.ts";
 import { expects } from "./grade.ts";
 import { checkMatches, type RuleCheck, ruleMatches } from "./rules.ts";
-import type { Grader } from "./scenario.ts";
+import { type Grader, usesModel, usesScript } from "./scenario.ts";
 
 /** Which scenarios can prove a component, for `dz prove`. */
 
@@ -86,6 +86,31 @@ export function proofCase(
     // A rule leaves no trace of its use: a check of it is about the result.
     comparable: n.kind === "rule" ? asked.length > 0 : asked.some((p) => p === null),
   };
+}
+
+/** What decided the cases: a command weighs more than the opinion of a model. */
+export interface CheckedBy {
+  /** Cases with a command. */
+  commands: number;
+  /** Of these, the ones whose commands are known to pass on a finished solution. */
+  shown: number;
+  /** Cases with a grader that asks a model. */
+  model: number;
+  /** Cases with neither: only patterns, files and events. */
+  other: number;
+}
+
+export function checkedBy(cases: readonly ProofCase[]): CheckedBy {
+  const out: CheckedBy = { commands: 0, shown: 0, model: 0, other: 0 };
+  for (const { scenario } of cases) {
+    const { graders, solution } = scenario.scenario;
+    const [command, model] = [graders.some(usesScript), graders.some(usesModel)];
+    if (command) out.commands += 1;
+    if (command && solution !== undefined) out.shown += 1;
+    if (model) out.model += 1;
+    if (!command && !model) out.other += 1;
+  }
+  return out;
 }
 
 /**

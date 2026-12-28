@@ -1,15 +1,10 @@
 /** The commands of `script` graders at the terminal: in the plan, tried before the runs, and their output. */
-import { homedir } from "node:os";
-import { stripVTControlCharacters } from "node:util";
 import {
   attemptOf,
   type DockerExec,
-  type LoadedScenario,
-  listCheckFiles,
   type PlannedRun,
   type PreparedScripts,
   prepareScripts,
-  redact,
   type ScriptResult,
   type ScriptStart,
   scriptKey,
@@ -17,58 +12,20 @@ import {
   type TriedScript,
   tryScripts,
 } from "@daedalyze/runner";
-import type { Sandbox } from "@daedalyze/server";
+import {
+  brokenChecksText,
+  FEW_LINES,
+  outputLines,
+  type PlannedCheck,
+  type Sandbox,
+  tellingAttempt,
+} from "@daedalyze/server";
 import { pad } from "./common.ts";
 import { UsageError } from "./harness.ts";
 import { plural } from "./page.ts";
 import { cut, plainText } from "./style.ts";
 
 // ---------- the plan ----------
-
-/** One command as the plan shows it. */
-export interface PlannedCheck {
-  /** Only where the scenario gives one. */
-  name?: string;
-  run: string;
-  cwd: string;
-  timeoutSeconds: number;
-  image?: string;
-  files?: { dir: string; count: number };
-  /** Every scenario with this command has a solution to try it on. */
-  solution: boolean;
-}
-
-export async function plannedChecks(
-  scenarios: Iterable<LoadedScenario>,
-  root: string,
-): Promise<PlannedCheck[]> {
-  const out = new Map<string, PlannedCheck>();
-  for (const { scenario } of new Set(scenarios)) {
-    const solution = scenario.solution !== undefined;
-    for (const { grader, script } of scriptUses(scenario.graders)) {
-      const known = out.get(scriptKey(script));
-      if (known) {
-        known.solution &&= solution;
-        continue;
-      }
-      const name = grader.name ?? script.name;
-      const listed =
-        script.files === undefined ? undefined : await listCheckFiles(root, script.files, "files");
-      out.set(scriptKey(script), {
-        ...(name !== undefined ? { name } : {}),
-        run: script.run,
-        cwd: script.cwd,
-        timeoutSeconds: script.timeout_seconds,
-        ...(script.image !== undefined ? { image: script.image } : {}),
-        ...(script.files !== undefined && listed && "files" in listed
-          ? { files: { dir: script.files, count: listed.files.length } }
-          : {}),
-        solution,
-      });
-    }
-  }
-  return [...out.values()];
-}
 
 /** `alone`: they are tried only, no run of an agent follows. */
 export function checksText(checks: readonly PlannedCheck[], alone = false): string {
@@ -95,24 +52,8 @@ export function checksText(checks: readonly PlannedCheck[], alone = false): stri
   return `${out.join("\n")}\n`;
 }
 
-/** What is missing for the commands, or null. */
-export const missingImagesText = ({ missingImages }: Sandbox): string | null =>
-  missingImages.length === 0
-    ? null
-    : `the checks need ${missingImages.length === 1 ? "an image" : "images"} that this machine does not have: ${missingImages.join(", ")}; build or pull ${missingImages.length === 1 ? "it" : "them"} first`;
-
 // ---------- output of a command ----------
 
-/** The last lines a command wrote, without secrets, paths of the user and control characters. */
-export function outputLines(result: ScriptResult, count: number, root: string): string[] {
-  return redact(stripVTControlCharacters(result.tail), { root, home: homedir() })
-    .text.split("\n")
-    .map((line) => cut(plainText(line), 300))
-    .filter((line) => line !== "")
-    .slice(-count);
-}
-
-const FEW = 5;
 const MANY = 20;
 
 /** `--show-output`: the end of what a failed check wrote in a run of the agent. */
@@ -149,14 +90,6 @@ function fate(t: TriedScript, arm: string | undefined): string {
   if (t.solved) return `${before}, ${VERB[t.solved.verdict]} on the solution`;
   return t.untouched.verdict === "fail" ? `${before}; not shown that it can pass` : before;
 }
-
-/** The attempt whose output explains the outcome; undefined when there is nothing to explain. */
-const telling = (t: TriedScript) =>
-  t.solved && t.solved.verdict !== "pass"
-    ? t.solved
-    : t.untouched.verdict !== "pass"
-      ? t.untouched
-      : undefined;
 
 export interface CheckRun {
   root: string;
@@ -211,10 +144,10 @@ export async function checkScripts(options: CheckRun): Promise<CheckedScripts> {
             .filter((n) => said !== `error: ${n.text}`)
             .map((n) => `      ${n.level}: ${n.text}`),
         ];
-        const shown = options.showOutput ? (telling(t) ?? t.untouched) : telling(t);
+        const shown = options.showOutput ? (tellingAttempt(t) ?? t.untouched) : tellingAttempt(t);
         // Another side is explained only where it differs.
         if (shown && (arm === undefined || t.notes.length > 0))
-          for (const line of outputLines(shown.result, options.showOutput ? MANY : FEW, root))
+          for (const line of outputLines(shown.result, options.showOutput ? MANY : FEW_LINES, root))
             out.push(`        ${line}`);
         tell(`${out.join("\n")}\n`);
       },
@@ -233,12 +166,10 @@ export async function checkScripts(options: CheckRun): Promise<CheckedScripts> {
 export async function checkBeforeRuns(options: CheckRun): Promise<PreparedScripts> {
   options.tell("trying the checks without the agent:\n");
   const { scripts, tried } = await checkScripts(options);
-  const broken = tried.filter((t) => t.level === "error").length;
-  if (broken > 0) {
+  const broken = brokenChecksText(tried);
+  if (broken) {
     await scripts.dispose();
-    throw new UsageError(
-      `${plural(broken, "check")} cannot grade the runs, so no run was started; see above`,
-    );
+    throw new UsageError(broken);
   }
   return scripts;
 }

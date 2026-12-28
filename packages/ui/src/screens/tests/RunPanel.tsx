@@ -1,5 +1,6 @@
 import {
   type RunBatch,
+  type RunCheckNote,
   type RunScenario,
   spentShort,
   spentText,
@@ -19,6 +20,7 @@ import { isActive, useRunBatch, useRuns } from "./runState.ts";
 
 const TITLE: Record<RunBatch["phase"], string> = {
   building: "Building the sandbox",
+  checking: "Trying the checks",
   running: "Running",
   stopping: "Stopping",
   ended: "Last run",
@@ -58,11 +60,13 @@ export function RunPanel() {
   const summary =
     batch.phase === "building"
       ? "The first time it takes a few minutes. No run has started yet."
-      : active
-        ? `${batch.ended} of ${plural(batch.runs, "run")} over`
-        : ran === batch.runs
-          ? `All ${plural(ran, "run")} ended`
-          : `${ran} of ${plural(batch.runs, "run")} ran`;
+      : batch.phase === "checking"
+        ? `${batch.checks?.tried ?? 0} of ${plural(batch.checks?.total ?? 0, "check")} tried without the agent, which costs nothing. No run has started yet.`
+        : active
+          ? `${batch.ended} of ${plural(batch.runs, "run")} over`
+          : ran === batch.runs
+            ? `All ${plural(ran, "run")} ended`
+            : `${ran} of ${plural(batch.runs, "run")} ran`;
   return (
     <div ref={panel}>
       <Panel className="tx-batch">
@@ -111,7 +115,7 @@ export function RunPanel() {
           className="tx-progress"
           aria-label="Runs that are over"
           max={batch.runs}
-          value={batch.phase === "building" ? undefined : batch.ended}
+          value={batch.phase === "building" || batch.phase === "checking" ? undefined : batch.ended}
         />
         <p className="tx-note" role="status">
           {!active && batch.stopped && <LevelTag level="warn" word="partial" />} {summary}
@@ -128,6 +132,14 @@ export function RunPanel() {
             this page asks again.
           </p>
         )}
+        {batch.checks && batch.checks.notes.length > 0 && (
+          <ul className="tx-runs" aria-label="Checks tried without the agent">
+            {batch.checks.notes.map((c, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the list only grows, and two checks can have one label
+              <CheckNote key={i} check={c} />
+            ))}
+          </ul>
+        )}
         <ul className="tx-runs" aria-label="Runs by scenario">
           {batch.scenarios.map((s) => (
             <Row key={`${s.dataset}/${s.scenario} ${s.vendor}`} run={s} over={!active} />
@@ -142,6 +154,26 @@ export function RunPanel() {
         )}
       </Panel>
     </div>
+  );
+}
+
+/** A check that is broken, or that says less than it seems to. */
+function CheckNote({ check }: { check: RunCheckNote }) {
+  return (
+    <li>
+      <LevelTag level={check.level} /> <span className="tx-name">{visible(check.label)}</span>{" "}
+      <span className="tx-muted">
+        {check.dataset === "default" ? check.scenario : `${check.dataset}/${check.scenario}`}
+      </span>
+      {check.notes.map((note) => (
+        <div key={note} className="tx-sub">
+          {visible(note)}
+        </div>
+      ))}
+      {check.output.length > 0 && (
+        <pre className="tx-output">{check.output.map(visible).join("\n")}</pre>
+      )}
+    </li>
   );
 }
 

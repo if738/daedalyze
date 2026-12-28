@@ -2,6 +2,8 @@ import type { HeadlessCli } from "@daedalyze/adapter-kit";
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import {
   type ArmComparison,
+  type CheckedBy,
+  checkedBy,
   componentLabel,
   modelsOf,
   type ProofCase,
@@ -30,6 +32,8 @@ export interface ProofResult {
   range: { with: Range; without: Range };
   /** Runs that used the component, apart for the cases that want it and those that do not. */
   use: { wanted: UseCount | null; unwanted: UseCount | null };
+  /** What decided the cases that were scored on both sides. */
+  checkedBy: CheckedBy;
   /** Runs that were started, on both sides. */
   runs: number;
   /** Runs that ended in an error, and the first one. */
@@ -144,6 +148,15 @@ export function repeatCommand(
   ].join(" ");
 }
 
+function scoredCases(arm: ArmComparison, cases: readonly ProofCase[]): ProofCase[] {
+  const scored = new Set(
+    arm.scenarios
+      .filter((s) => s.with !== null && s.without !== null)
+      .map((s) => `${s.dataset}/${s.scenario}`),
+  );
+  return cases.filter((c) => scored.has(`${c.scenario.dataset}/${c.scenario.scenario.name}`));
+}
+
 export function proofResult(
   node: IRNode,
   arm: ArmComparison,
@@ -161,6 +174,7 @@ export function proofResult(
     label: componentLabel(node),
     range: rangeOf(records, arm.component),
     use: useOfCases(arm, cases),
+    checkedBy: checkedBy(scoredCases(arm, cases)),
     runs: started.length,
     broken:
       broken.length > 0
@@ -284,6 +298,20 @@ export const casesText = ({ arm, written }: ProofResult): string =>
     written ? `; ${written.cases} written by a model` : ""
   }`;
 
+/** Tests and the opinion of a model do not weigh the same, so it is said which it was. */
+export function checkedText({ checkedBy: by }: Pick<ProofResult, "checkedBy">): string | undefined {
+  const parts = [
+    ...(by.commands > 0
+      ? [
+          `commands in ${plural(by.commands, "case")}${by.shown > 0 ? ` (${by.shown} shown to be passable)` : ""}`,
+        ]
+      : []),
+    ...(by.model > 0 ? [`a model in ${by.model}`] : []),
+    ...(by.other > 0 ? [`only patterns and files in ${by.other}`] : []),
+  ];
+  return parts.length > 0 ? parts.join(", ") : undefined;
+}
+
 export const costText = ({ written, ...spent }: ProofResult): string =>
   `${spentText(spent)}${written ? ` and ${usd(written.costUsd)} for writing the cases` : ""}`;
 
@@ -299,6 +327,7 @@ export function resultText(r: ProofResult): string {
   const v = arm.verdict;
   const delta = deltaText(arm);
   const row = (name: string, text: string) => `  ${name.padEnd(8)}${text}`;
+  const checked = checkedText(r);
   const notes = [tellingText(r), tooHardText(r)].filter((line) => line !== undefined);
   const out = [
     "",
@@ -316,6 +345,7 @@ export function resultText(r: ProofResult): string {
       `single runs: ${spanText(range.with)} with it, ${spanText(range.without)} without it`,
     ),
     ...(v.p === null ? [] : [row("chance", `${chanceText(v)}; ${thresholdText}`)]),
+    ...(checked ? [row("checked", `by ${checked}`)] : []),
     row("used", useText(r)),
     row("runs", `${r.runs}: ${casesText(r)}`),
     row("model", [r.models.join(", ") || "not reported", ...(r.cli ? [r.cli] : [])].join("; ")),

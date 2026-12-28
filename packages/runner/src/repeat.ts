@@ -15,6 +15,8 @@ export interface RepeatRun {
   model?: string;
   status: string;
   score: number | null;
+  /** `GraderResult[]` as it was stored; a check that is a command has its digest in it. */
+  results?: readonly unknown[];
 }
 
 export interface RepeatSide {
@@ -40,6 +42,8 @@ export interface RepeatRow {
   delta: number | null;
   /** |delta| ≤ tolerance; null when there is nothing to compare. */
   within: boolean | null;
+  /** Labels of commands that were not the same in both batches: the scores do not compare. */
+  changedChecks?: string[];
 }
 
 export interface RepeatReport {
@@ -74,6 +78,25 @@ function group(runs: readonly RepeatRun[]): Map<string, RepeatRun[]> {
   return groups;
 }
 
+/** Digests by label; runs of an older version have none. */
+function checksOf(runs: readonly RepeatRun[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const result of runs.flatMap((r) => r.results ?? [])) {
+    const { label, check } = (result ?? {}) as { label?: unknown; check?: unknown };
+    if (typeof label === "string" && typeof check === "string")
+      out.set(label, (out.get(label) ?? new Set()).add(check));
+  }
+  return out;
+}
+
+function changedChecks(a: readonly RepeatRun[], b: readonly RepeatRun[]): string[] {
+  const later = checksOf(b);
+  return [...checksOf(a)].flatMap(([label, before]) => {
+    const now = later.get(label);
+    return now && (now.size !== before.size || [...now].some((c) => !before.has(c))) ? [label] : [];
+  });
+}
+
 /**
  * Compares batch `a` (earlier) with batch `b` (later). A row is within the
  * tolerance when the mean scores differ by at most `tolerance`; rows only one
@@ -93,6 +116,7 @@ export function compareBatches(
     const first = (ga.get(key)?.[0] ?? gb.get(key)?.[0]) as RepeatRun;
     const sa = ga.has(key) ? side(ga.get(key) as RepeatRun[]) : null;
     const sb = gb.has(key) ? side(gb.get(key) as RepeatRun[]) : null;
+    const changed = changedChecks(ga.get(key) ?? [], gb.get(key) ?? []);
     const delta = sa?.score != null && sb?.score != null ? round(sb.score - sa.score) : null;
     return {
       dataset: first.dataset,
@@ -104,6 +128,7 @@ export function compareBatches(
       b: sb,
       delta,
       within: delta === null ? null : Math.abs(delta) <= tolerance,
+      ...(changed.length > 0 ? { changedChecks: changed } : {}),
     };
   });
   const compared = rows.filter((r) => r.delta !== null);

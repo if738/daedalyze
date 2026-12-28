@@ -59,6 +59,53 @@ export async function imageId(
   return found.code === 0 ? found.stdout.trim() : null;
 }
 
+/** Digest of files: their paths, whether they can be run, and their bytes. */
+async function contentDigest(dir: string, paths: readonly string[]): Promise<string> {
+  const hash = createHash("sha256");
+  for (const path of paths) {
+    const file = join(dir, path);
+    const bytes = await readFile(file);
+    const runnable = ((await stat(file)).mode & 0o100) !== 0;
+    hash.update(JSON.stringify([path, runnable, bytes.length])).update(bytes);
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * Digest of what the scenarios only point at: the files of their checks, their
+ * solutions and their own images. With the scenarios themselves it says
+ * whether the checks are the ones that a person has seen. Copies nothing.
+ */
+export async function referencesDigest(
+  scenarios: readonly LoadedScenario[],
+  { root, exec = dockerExec }: Pick<PrepareScriptsOptions, "root" | "exec">,
+): Promise<string> {
+  const found = new Map<string, string | null>();
+  const add = async (key: string, value: () => Promise<string | null>) => {
+    if (!found.has(key)) found.set(key, await value());
+  };
+  const dir = async (path: string, field: "files" | "solution") =>
+    add(`${field}:${path}`, async () => {
+      const listed = await listCheckFiles(root, path, field);
+      return "problem" in listed
+        ? listed.problem
+        : contentDigest(
+            join(root, path),
+            listed.files.map((f) => f.path),
+          );
+    });
+  for (const { scenario } of scenarios) {
+    if (scenario.solution !== undefined) await dir(scenario.solution, "solution");
+    for (const { files, image } of scriptGraders(scenario.graders)) {
+      if (files !== undefined) await dir(files, "files");
+      if (image !== undefined) await add(`image:${image}`, () => imageId(image, exec));
+    }
+  }
+  return createHash("sha256")
+    .update(JSON.stringify([...found].sort()))
+    .digest("hex");
+}
+
 /**
  * Copies the files of the checks and the solutions, so that an edit in the
  * middle of a batch does not change the conditions for the rest of its runs.
@@ -81,17 +128,14 @@ export async function prepareScripts(
       if ("problem" in listed) throw new Error(listed.problem);
       const to = join(base, String(copies.size));
       await mkdir(to);
-      const hash = createHash("sha256");
-      for (const { path } of listed.files) {
-        const [source, target] = [join(options.root, dir, path), join(to, path)];
+      const paths = listed.files.map((f) => f.path);
+      for (const path of paths) {
+        const target = join(to, path);
         await mkdir(dirname(target), { recursive: true });
-        await copyFile(source, target);
-        const bytes = await readFile(target);
-        const runnable = ((await stat(target)).mode & 0o100) !== 0;
-        hash.update(JSON.stringify([path, runnable, bytes.length])).update(bytes);
+        await copyFile(join(options.root, dir, path), target);
       }
       copies.set(key, to);
-      contents.set(key, hash.digest("hex"));
+      contents.set(key, await contentDigest(to, paths));
     };
 
     const images = new Map<string, string>();

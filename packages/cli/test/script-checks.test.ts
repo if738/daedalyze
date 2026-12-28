@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type DockerExec, type FakeAction, fakeDriver } from "@daedalyze/runner";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { actingDocker } from "../../../test/acting-docker.ts";
 import { EXIT, run } from "../src/index.ts";
 
 /**
@@ -52,57 +53,7 @@ beforeEach(() => {
   write("CLAUDE.md", "# App\n");
 });
 
-/** Commands of the tests: `has <file> <text>` over the layers, `say <n>`, `missing`. */
-function command(run: string, layers: string[]): { code: number; out: string } {
-  const [name, file = "", text = ""] = run.split(" ");
-  if (name === "missing") return { code: 127, out: "sh: 1: missing: not found" };
-  if (name === "ok") return { code: 0, out: "all fine" };
-  if (name === "bad")
-    return {
-      code: 1,
-      out: `${[1, 2, 3, 4, 5, 6, 7].map((n) => `line ${n}`).join("\n")}\n\u001b[31mtoken=abcdef123456\u001b[0m in ${repo}`,
-    };
-  const at = layers.map((l) => join(l, file)).filter((p) => existsSync(p));
-  const good = at.length > 0 && readFileSync(at.at(-1) as string, "utf8").includes(text);
-  return { code: good ? 0 : 1, out: good ? "found" : `no ${text} in ${file}` };
-}
-
-function docker({ up = true, images = true } = {}) {
-  const calls: string[][] = [];
-  const state = new Map<string, { code: number; out: string }>();
-  let layers: string[] = [];
-  const exec: DockerExec = async (args) => {
-    calls.push(args);
-    const name = args.at(-1) ?? "";
-    const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
-    if (args[0] === "version") return up ? ok("29.0\n") : { code: 1, stdout: "", stderr: "" };
-    if (args[0] === "image")
-      return images || name.startsWith("daedalyze") ? ok("sha256:1") : { ...ok(), code: 1 };
-    if (args[0] === "create") {
-      const made = args[2] as string;
-      if (made.startsWith("dz-lay")) {
-        layers = args
-          .map((a) => /^type=bind,source=(.*),target=\/opt\//.exec(a)?.[1])
-          .filter((a) => a !== undefined);
-        state.set(made, { code: 0, out: "" });
-      } else state.set(made, command(name, layers));
-      return ok();
-    }
-    if (args[0] === "start") return ok(state.get(name)?.out);
-    if (args[0] === "inspect")
-      return ok(
-        JSON.stringify({
-          Status: "exited",
-          Error: "",
-          ExitCode: state.get(name)?.code,
-          StartedAt: "2026-01-01T00:00:00Z",
-          FinishedAt: "2026-01-01T00:00:01Z",
-        }),
-      );
-    return ok();
-  };
-  return { exec, calls };
-}
+const docker = (state?: { up?: boolean; images?: boolean }) => actingDocker(() => repo, state);
 
 async function dz(argv: string[], exec: DockerExec = docker().exec) {
   let stdout = "";
@@ -192,7 +143,13 @@ describe("dz run with commands", () => {
     expect(stderr).toContain(
       "error: does not pass on the solution of its own scenario (exit 1 in 1.0 s)",
     );
-    expect(stderr).toContain("2 checks cannot grade the runs, so no run was started");
+    // All that a pull request comment shows: it has to do without the lines above, and without output.
+    const message = stderr.slice(stderr.lastIndexOf("daedalyze: "));
+    expect(message).toContain(
+      '2 checks cannot grade the runs, so no run was started. "script missing" of default/a: exit 127: command not found',
+    );
+    expect(message).toContain('; "the result is good" of default/b: does not pass on the solution');
+    expect(message).not.toContain("result.txt");
     expect(agents).toBe(0);
     expect(left()).toEqual([]);
   });
@@ -268,6 +225,45 @@ describe("dz prove with commands", () => {
       }),
     );
     expect(verdicts).toEqual(["helps", "no-difference", "harms"]);
+  });
+
+  it("says what decided: commands, and how many are known to be passable", async () => {
+    write(".claude/skills/x/SKILL.md", "---\nname: x\ndescription: X.\n---\n\nDo it.\n");
+    write(".daedalyze/solutions/a/result.txt", "good");
+    const graders = "  - skill_invoked: x\n  - not: { script: has result.txt poor }\n";
+    scenario("a", graders, "solution: .daedalyze/solutions/a\n");
+    scenario("b", graders);
+    scenario("c", "  - skill_invoked: x\n  - regex: Done\n");
+    const card = join(repo, "card.svg");
+    const args = ["prove", "x", repo, "--yes", "--runs", "1", "--card", card];
+    const text = await dz(args);
+    const by = "commands in 2 cases (1 shown to be passable), only patterns and files in 1";
+    expect(text.stdout).toContain(`  checked by ${by}\n`);
+    expect(readFileSync(card, "utf8")).toContain(`>${by}<`);
+    expect((await dz([...args, "--format", "markdown"])).stdout).toContain(`- Checked by: ${by}\n`);
+    const { stdout } = await dz([...args, "--format", "json"]);
+    expect(JSON.parse(stdout).checkedBy).toEqual({ commands: 2, shown: 1, model: 0, other: 1 });
+  });
+});
+
+describe("dz runs compare with commands", () => {
+  it("says when a check is another one than before", async () => {
+    write(".daedalyze/checks/a/t.js", "one");
+    const file = (seconds: number) =>
+      scenario(
+        "a",
+        `  - script: { run: ok, files: .daedalyze/checks/a, timeout_seconds: ${seconds} }\n    name: works\n`,
+      );
+    file(5);
+    const compare = async () => (await dz(["runs", "compare", repo])).stdout;
+    await dz(["run", repo, "--yes"]);
+    await dz(["run", repo, "--yes"]);
+    expect(await compare()).not.toContain("note:");
+    write(".daedalyze/checks/a/t.js", "two");
+    await dz(["run", repo, "--yes"]);
+    expect(await compare()).toContain(
+      'note: the check "works" of default/a is not the same in both batches (its command, files or image), so these scores do not compare\n',
+    );
   });
 });
 

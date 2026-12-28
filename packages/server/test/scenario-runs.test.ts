@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { type DockerExec, type Driver, fakeDriver } from "@daedalyze/runner";
 import { RunStore } from "@daedalyze/store";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { actingDocker } from "../../../test/acting-docker.ts";
 import { dispatch, HarnessService, serveHttp } from "../src/index.ts";
 import { ErrorCodes, type RunBatch, type RunParams } from "../src/protocol.ts";
 import type { RunHooks } from "../src/sandbox.ts";
@@ -302,16 +303,138 @@ describe("scenario runs of the server", () => {
     expect((await none.runPlan(ALL)).blocked.join()).toContain("need Docker");
   });
 
-  it("does not start scenarios with commands yet: it cannot try them first", async () => {
-    write(".daedalyze/scenarios/review.yaml", "prompt: Review\nexpect:\n  - not: { script: a }\n");
-    const service = serviceWith({
-      drivers: { "claude-code": fakeDriver("x", () => ({ actions: [] })) },
+  describe("with commands that check the results", () => {
+    const ONE = { scenarios: ["default/release"], runs: 1, maxCostUsd: 1 };
+    const withDocker = (state?: { up?: boolean; images?: boolean }) => {
+      const { exec, calls } = actingDocker(() => repo, state);
+      let agents = 0;
+      const service = serviceWith({
+        sandbox: { exec, hostEnv: {} },
+        drivers: {
+          "claude-code": fakeDriver("claude-code", () => {
+            agents += 1;
+            return { costUsd: 0.1, actions: [{ write: "result.txt", text: "good" }] };
+          }),
+        },
+      });
+      return { service, calls, agents: () => agents };
+    };
+    const checked = (graders: string, extra = "") =>
+      write(".daedalyze/scenarios/release.yaml", `prompt: Release\n${extra}expect:\n${graders}`);
+
+    it("shows them, tries them first, and grades with them", async () => {
+      write(".daedalyze/solutions/a/result.txt", "good");
+      checked(
+        "  - script: has result.txt good\n    name: works\n  - script: ok\n",
+        "solution: .daedalyze/solutions/a\n",
+      );
+      const { service, calls, agents } = withDocker();
+      const plan = await service.runPlan(ONE);
+      expect(plan.blocked).toEqual([]);
+      expect(plan.checks).toEqual([
+        { name: "works", run: "has result.txt good", cwd: ".", timeoutSeconds: 60, solution: true },
+        { run: "ok", cwd: ".", timeoutSeconds: 60, solution: true },
+      ]);
+      expect(calls.some((c) => c[0] === "create")).toBe(false);
+      expect((await start(service, ONE)).phase).toBe("checking");
+      const batch = await ended(service);
+      expect(batch.stopped).toBeUndefined();
+      expect(batch.scenarios[0]).toMatchObject({ ended: 1, score: 1 });
+      expect(batch.checks).toEqual({
+        tried: 2,
+        total: 2,
+        notes: [
+          {
+            dataset: "default",
+            scenario: "release",
+            label: "script ok",
+            level: "warn",
+            notes: ["passes before the agent did anything: it only guards against breakage"],
+            output: [],
+          },
+        ],
+      });
+      expect(agents()).toBe(1);
+      expect((await stored()).runs).toHaveLength(1);
     });
-    expect((await service.runPlan(ALL)).blocked).toEqual([
-      "scenarios with `script` checks run only with `dz run` for now",
-    ]);
-    const others = { ...ALL, scenarios: ["default/release"] };
-    expect((await service.runPlan(others)).blocked).toEqual([]);
+
+    it("starts no run when one is broken, and shows what it wrote without storing it", async () => {
+      write(".daedalyze/solutions/a/other.txt", "x");
+      checked("  - script: bad\n", "solution: .daedalyze/solutions/a\n");
+      const { service, agents } = withDocker();
+      await start(service, ONE);
+      const batch = await ended(service);
+      expect(batch.stopped).toContain("1 check cannot grade the runs, so no run was started");
+      expect(batch.checks?.notes).toMatchObject([{ label: "script bad", level: "error" }]);
+      const output = batch.checks?.notes[0]?.output ?? [];
+      expect(output).toHaveLength(5);
+      expect(output.at(-1)).toBe("token=[REDACTED:assignment] in ./");
+      expect([agents(), batch.costUsd, batch.ended]).toEqual([0, 0, 0]);
+      expect((await stored()).batch).toBeUndefined();
+      // Free for the next one. Without a solution a typo looks like work to do: the output is shown.
+      checked("  - script: has result.txt goood\n");
+      await start(service, ONE);
+      const next = await ended(service);
+      expect(next.ended).toBe(1);
+      expect(next.checks?.notes).toMatchObject([
+        { level: "info", output: ["no goood in result.txt"] },
+      ]);
+    });
+
+    it("is another plan once a file of a check or a solution is another one", async () => {
+      write(".daedalyze/checks/a/t.js", "one");
+      write(".daedalyze/solutions/a/result.txt", "good");
+      checked(
+        "  - script: { run: ok, files: .daedalyze/checks/a }\n",
+        "solution: .daedalyze/solutions/a\n",
+      );
+      const { service, agents } = withDocker();
+      const ids = [(await service.runPlan(ONE)).id];
+      expect((await service.runPlan(ONE)).id).toBe(ids[0]);
+      for (const path of [".daedalyze/checks/a/t.js", ".daedalyze/solutions/a/result.txt"]) {
+        write(path, "changed");
+        await expect(call(service, "runs/start", { ...ONE, id: ids.at(-1) })).rejects.toMatchObject(
+          { code: ErrorCodes.Stale },
+        );
+        ids.push((await service.runPlan(ONE)).id);
+      }
+      expect(new Set(ids).size).toBe(3);
+      expect(agents()).toBe(0);
+    });
+
+    it("needs docker and the images for them, whatever drives the agent", async () => {
+      checked("  - script: { run: ok, image: mine:1 }\n");
+      const blocked = async (state: object) =>
+        (await withDocker(state).service.runPlan(ONE)).blocked.join();
+      expect(await blocked({ up: false })).toContain("need Docker");
+      expect(await blocked({ images: false })).toContain("does not have: mine:1");
+      expect(await blocked({})).toBe("");
+    });
+
+    it("can be stopped while they are tried", async () => {
+      checked("  - script: ok\n");
+      const { exec } = actingDocker(() => repo);
+      let service: HarnessService;
+      let agents = 0;
+      const stopping: DockerExec = async (args, options) => {
+        const { batch } = await service.runState();
+        if (args[0] === "start" && batch?.phase === "checking")
+          await call(service, "runs/cancel", { batchId: batch.batchId });
+        return exec(args, options);
+      };
+      service = serviceWith({
+        sandbox: { exec: stopping, hostEnv: {} },
+        drivers: {
+          "claude-code": fakeDriver("claude-code", () => {
+            agents += 1;
+            return { actions: [] };
+          }),
+        },
+      });
+      await start(service, ONE);
+      expect(await ended(service)).toMatchObject({ stopped: "stopped", ended: 0 });
+      expect(agents).toBe(0);
+    });
   });
 
   it("stops the container of the agent, also when the server is closed", async () => {
