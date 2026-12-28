@@ -21,6 +21,8 @@ Daedalyze reads untrusted repositories, so the guarantees it makes are the ones 
   with a foreign `Host` or `Origin` header (DNS rebinding, cross-site requests).
 - `dz run` keeps the vendor CLI in its Docker sandbox: an internal network with a proxy that
   allows only the vendor API, an empty home directory, credentials only in the environment.
+  What the agent leaves is read without following a link out of the working copy or its home, so a link to a file
+  of your machine brings its text neither into a grader nor to the judge.
 - Nothing goes over the network without an explicit option.
 
 A way around any of these is a vulnerability.

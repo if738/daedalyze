@@ -3,6 +3,13 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- Fixed: after a scenario run, links that the agent left were followed. On Linux a link to a file of your machine could bring its text into a grader and,
+  with `judge`, to the model. Only files that lie in the copy of the repository are read now, and `changed_files` shows where a link leads.
+- Fixed: a named pipe left by the agent made `dz run` wait for ever.
+- Fixed: on Windows, copies of the repository in which an agent had made a link to a directory stayed in the temporary directory.
+
 ## 0.5.1 (2026-12-28)
 
 - **Structure** stays readable with hundreds of components. A group of more than 12 opens as a list in columns, with the names beside the nodes, and lines go

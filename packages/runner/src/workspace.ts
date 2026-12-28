@@ -73,8 +73,10 @@ export interface Workspace {
   createdFiles(): Promise<string[]>;
   /** Files created or changed during the run (size or modification time), repo-relative, sorted. */
   changedFiles(): Promise<string[]>;
-  /** Contents of a repo-relative file after the run, or null. */
+  /** Contents of a repo-relative file after the run; null without one, or behind a link out of the copy. */
   readFile(path: string): Promise<string | null>;
+  /** Where a link leads, as written in it; null when the path is no link. */
+  linkTo(path: string): Promise<string | null>;
   /** Contents of a file at the start of the run; null when it was not there or is not known. */
   startText(path: string): Promise<string | null>;
   /** What is there now is the start: only later changes count as created or changed. */
@@ -96,6 +98,21 @@ const within = (base: string, path: string): string | null => {
   const rel = relative(base, path);
   return rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) ? null : rel;
 };
+
+/**
+ * Text of a file of the copy. The agent may have left a link to any file of
+ * this machine, whose text must not get to a judge, or a pipe, which would
+ * never end: only a file that really lies in the copy is opened.
+ */
+async function textWithin(dir: string, path: string): Promise<string | null> {
+  try {
+    const real = await realpath(join(dir, path));
+    if (within(await realpath(dir), real) === null || !(await stat(real)).isFile()) return null;
+    return await readFile(real, "utf8");
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Copies a directory. A link that leads into one of the `moved` directories
@@ -166,8 +183,15 @@ export async function prepareWorkspace(
     ]);
   }
   const before = new Set<string>();
+  const linkTo = async (path: string) => {
+    const info = await lstat(join(dir, path)).catch(() => null);
+    return info?.isSymbolicLink() ? readlink(join(dir, path)).catch(() => null) : null;
+  };
+  /** Of a link itself: a change of its target is a change of another file. */
   const fingerprint = async (path: string) => {
-    const s = await stat(join(dir, path)).catch(() => null);
+    const link = await linkTo(path);
+    if (link !== null) return `link:${link}`;
+    const s = await lstat(join(dir, path)).catch(() => null);
     return s ? `${s.size}:${s.mtimeMs}` : null;
   };
   const fingerprints = new Map<string, string | null>();
@@ -182,7 +206,7 @@ export async function prepareWorkspace(
       const now = await fingerprint(path);
       fingerprints.set(path, now);
       if (copied.size > 0 && copied.get(path) !== now)
-        edited.set(path, await readFile(join(dir, path), "utf8").catch(() => null));
+        edited.set(path, await textWithin(dir, path));
     }
   };
   await settle();
@@ -215,11 +239,8 @@ export async function prepareWorkspace(
       }
       return out;
     },
-    readFile: async (path) => {
-      const full = inside(path);
-      if (!full) return null;
-      return readFile(full, "utf8").catch(() => null);
-    },
+    readFile: async (path) => (inside(path) ? textWithin(dir, path) : null),
+    linkTo: async (path) => (inside(path) ? linkTo(path) : null),
     startText: async (path) => {
       if (!before.has(path) || !inside(path)) return null;
       return edited.has(path) ? (edited.get(path) ?? null) : sourceText(path);

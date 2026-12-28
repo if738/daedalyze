@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -413,6 +414,44 @@ describe("execution", () => {
       ["pass", "1 match"],
       ["pass", "0 matches"],
     ]);
+  });
+
+  it("shows a judge where a link leads, not the text of a file outside the copy", async () => {
+    const outside = tmp("dz-out-");
+    writeFileSync(join(outside, "key.txt"), "SECRET OF THIS MACHINE");
+    const root = repo({
+      "a.txt": "a",
+      ".daedalyze/scenarios/s.yaml": [
+        "prompt: p",
+        "runs: 1",
+        "expect:",
+        "  - judge: { criteria: c, focus: changed_files }",
+        "  - regex: { pattern: SECRET, target: { source: file, path: out/key.txt } }",
+        "",
+      ].join("\n"),
+    });
+    const fake = fakeDriver("a", () => ({ actions: [] }));
+    const asked: string[] = [];
+    const batch = await executePlan(planRuns(await scenarios(root), { vendors: ["a"] }), {
+      root,
+      drivers: {
+        a: async (request) => {
+          symlinkSync(outside, join(request.workdir, "out"), "junction");
+          return fake(request);
+        },
+      },
+      judge: {
+        model: "m",
+        call: async (call) => {
+          asked.push(call.prompt);
+          return { text: '{"pass": true, "reason": "r"}', costUsd: 0 };
+        },
+      },
+      workBase: tmp("dz-work-"),
+    });
+    expect(asked.join("\n")).toContain("(a link to ");
+    expect(asked.join("\n")).not.toContain("SECRET OF THIS MACHINE");
+    expect(batch.records[0]?.results[1]?.verdict).toBe("fail");
   });
 
   it("stops on abort: the run in flight is cut off, the rest never start", async () => {

@@ -1185,7 +1185,9 @@ Generated and mined scenarios enter the dataset only after a human confirms them
   contents), `{source: file, path}` is the contents of a file after the run, `changed_files` is the
   contents of all files created or changed in the run (Daedalyze's own target: a rule check needs the
   code the agent wrote, and the paths are not known in advance). A file counts as changed when its
-  size or modification time differs; a file longer than 100,000 characters is truncated, and the
+  size or modification time differs, a link when it leads elsewhere; a link is shown as `(a link to X)`. Only regular files
+  that lie in the working copy are read: one behind a link out of it counts as absent. Before the session log is read, links,
+  pipes and sockets are removed from the home of the run; a file longer than 100,000 characters is truncated, and the
   total is at most 1,000,000. `result` is the reply together with those files; without one of the two, as in an imported
   session, it is unknown. A judge gets an edited file in it as a diff with 8 lines around each change, and a new one in
   full; a `regex` gets the whole text of both. Where the text before the run is not known, because the original changed
