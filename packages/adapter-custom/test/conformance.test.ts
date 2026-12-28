@@ -2,11 +2,11 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConfigError } from "@daedalyze/adapter-kit";
+import { ConfigError, readConfig } from "@daedalyze/adapter-kit";
 import { conformanceSuite } from "@daedalyze/adapter-kit/conformance";
 import type { IRNode } from "@daedalyze/ir";
 import { afterEach, describe, expect, it } from "vitest";
-import { adapter } from "../src/index.ts";
+import { adapter, sourceRoots } from "../src/index.ts";
 
 const fixture = join(fileURLToPath(new URL(".", import.meta.url)), "../../../fixtures/custom-spec");
 const repo = { root: join(fixture, "repo") };
@@ -444,6 +444,78 @@ describe("custom adapter on temporary repositories", () => {
     const name = async (root: string) => (await adapter.parse({ root })).nodes[0]?.name;
     expect(await name(document({}))).toBe("spec");
     expect(await name(document({ fields: { name: "name" } }))).toBe("Shop API");
+  });
+
+  it("reads files of any extension in the format the config names, one component each", async () => {
+    const root = make(
+      {
+        entities: {
+          agent: { files: ["core/*.conf"], format: "yaml", edges: { canUse: "servers" } },
+          hook: { files: ["hooks/*.json"], entries: false },
+          mcpServer: [
+            { files: ["mcp/*.conf"], format: "json", entries: false },
+            { files: ["mcp/all.cfg"], format: "toml" },
+          ],
+        },
+      },
+      {
+        "core/lead.conf": "description: Leads\nservers: [github, web, files]\n",
+        "hooks/guard.json": '{ "event": "PreToolUse", "matcher": "Bash", "command": "guard" }',
+        "mcp/github.conf": '{\n  // pinned\n  "command": "npx",\n  "args": ["gh@1.0.0"]\n}\n',
+        "mcp/other.conf": '{ "name": "web", "url": "https://example.com/mcp" }',
+        "mcp/all.cfg": '[mcpServers.files]\ncommand = "files-mcp"\n',
+      },
+    );
+    const { nodes, edges } = await adapter.parse({ root });
+    const named = (name: string) => nodes.find((node) => node.name === name);
+    expect(nodes).toHaveLength(5);
+    expect(named("github")).toMatchObject({
+      kind: "mcpServer",
+      command: "npx",
+      args: ["gh@1.0.0"],
+      source: { file: "mcp/github.conf", range: [1, 5] },
+    });
+    expect(named("web")).toMatchObject({ transport: "http" });
+    expect(named("files")).toMatchObject({ transport: "stdio", command: "files-mcp" });
+    expect(named("guard")).toMatchObject({
+      kind: "hook",
+      event: "pre-tool-use",
+      matcher: "Bash",
+      handler: { type: "command", command: "guard" },
+    });
+    expect(edges.map((edge) => edge.to).sort()).toEqual([
+      "x:mcpServer:project:files",
+      "x:mcpServer:project:github",
+      "x:mcpServer:project:web",
+    ]);
+    expect(await diagnose(root)).toEqual([]);
+  });
+
+  it("names directories with files of other extensions, for the IDEs to watch", async () => {
+    const roots = async (root: string, ...files: string[]) =>
+      sourceRoots(
+        await readConfig(make({ root, entities: { mcpServer: { files, format: "json" } } }, {})),
+      );
+    expect(await roots(".", "mcp/servers/*.conf", "all.conf", "**/x.conf")).toEqual([
+      "",
+      "mcp/servers",
+      "all.conf",
+    ]);
+    expect(await roots("mcp", "servers/*.conf")).toEqual(["mcp"]);
+  });
+
+  it("says what to set for a file it cannot read, instead of showing an empty component", async () => {
+    const files = { "mcp/a.conf": '{ "command": "a" }', "mcp/b.json": '{ "command": "b" }' };
+    const gaps = async (extra: object) => {
+      const root = make({ entities: { mcpServer: { files: ["mcp/*"], ...extra } } }, files);
+      const found = (await adapter.diagnose?.({ root })) ?? [];
+      const { nodes } = await adapter.parse({ root });
+      return [nodes.length, ...found.map((d) => `${d.source.file} ${d.recommendation}`)];
+    };
+    const format = expect.stringMatching(/^mcp\/a\.conf Set `format`/);
+    expect(await gaps({})).toEqual([0, format, expect.stringMatching(/^mcp\/b\.json .*`false`/)]);
+    expect(await gaps({ entries: false })).toEqual([1, format]);
+    expect(await gaps({ entries: false, format: "json" })).toEqual([2]);
   });
 
   it("reports data files it cannot use", async () => {

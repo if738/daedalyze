@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { asString, countLines, parseFrontmatter } from "@daedalyze/adapter-kit";
 import type { EntityKind, EntitySpec, LiftedField } from "./config.ts";
 import { type DataPath, dataOf, fieldAt, isRecord, type LineRange, yamlData } from "./data.ts";
@@ -26,6 +27,8 @@ export interface EntityProblem {
   code: "invalid-metadata" | "nothing-matched";
   reason: string;
   line: number;
+  /** What to do about it, when that is not the usual. */
+  recommendation?: string;
 }
 
 /** Where hooks and MCP servers are listed unless the config says otherwise. */
@@ -33,8 +36,9 @@ const DEFAULT_ENTRIES: Partial<Record<EntityKind, string>> = {
   hook: "hooks",
   mcpServer: "mcpServers",
 };
+/** The field that lists the entities of a file; undefined when the file is one entity. */
 export const entriesOf = (kind: EntityKind, spec: EntitySpec): string | undefined =>
-  spec.entries ?? DEFAULT_ENTRIES[kind];
+  spec.entries === false ? undefined : (spec.entries ?? DEFAULT_ENTRIES[kind]);
 
 /** The value of an IR field, under the name the config maps it to. */
 export const lifted = (entity: Pick<Entity, "entry" | "data">, field: LiftedField): unknown =>
@@ -47,11 +51,16 @@ export const lifted = (entity: Pick<Entity, "entry" | "data">, field: LiftedFiel
 function readsData({ kind, spec }: Claimed): boolean {
   if (kind !== "instruction" && kind !== "document") return true;
   return (
-    spec.entries !== undefined ||
+    spec.format !== undefined ||
+    entriesOf(kind, spec) !== undefined ||
     spec.rules !== undefined ||
     Object.keys(spec.fields).length + Object.keys(spec.edges).length > 0
   );
 }
+
+/** Hooks and MCP servers are nothing but fields, and so are the entries of a list. */
+const needsData = ({ kind, spec }: Claimed): boolean =>
+  kind === "hook" || kind === "mcpServer" || entriesOf(kind, spec) !== undefined;
 
 /** The components a claimed file holds, and what of it could not be read. */
 export function readEntities(
@@ -61,8 +70,22 @@ export function readEntities(
   // Some editors save a byte order mark, which would hide the frontmatter fence.
   const text = raw.replace(/^\uFEFF/, "");
   const whole: LineRange = [1, countLines(text)];
-  const file = readsData(entry) ? dataOf(entry.file, text) : null;
+  const file = readsData(entry) ? dataOf(entry.file, text, entry.spec.format) : null;
   const matter = file ? null : parseFrontmatter(text);
+  if (
+    matter?.bodyStartLine === 1 &&
+    needsData(entry) &&
+    !/\.(?:mdc?|markdown)$/i.test(entry.file)
+  ) {
+    const extension = posix.extname(entry.file);
+    const reason = `${extension ? `the extension ${extension}` : "a name without an extension"} does not say how to read it`;
+    const recommendation =
+      "Set `format` to `yaml`, `json` or `toml` if it is one of them, or narrow the glob.";
+    return {
+      entities: [],
+      problems: [{ code: "nothing-matched", reason, recommendation, line: 1 }],
+    };
+  }
   // The YAML text of a frontmatter starts on line 2, after the opening fence.
   const data = file ?? yamlData(matter?.yaml ?? "", 2);
   const problems: EntityProblem[] = [];
@@ -83,7 +106,13 @@ export function readEntities(
       problem("invalid-metadata", "it is not a list of `field: value` pairs", file ? 1 : 2);
     }
     const fields = isRecord(data.value) ? data.value : {};
-    return { entities: [{ ...base, data: fields, locate: data.rangeOf }], problems };
+    const entity: Entity = { ...base, data: fields, locate: data.rangeOf };
+    if (entry.kind === "hook") {
+      entity.event = asString(lifted(entity, "event")) ?? "unknown";
+      const matcher = asString(lifted(entity, "matcher"));
+      if (matcher !== undefined) entity.matcher = matcher;
+    }
+    return { entities: [entity], problems };
   }
 
   if (data.problem) return { entities: [], problems };

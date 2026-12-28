@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A harness of your own may keep its files under any extension, such as `mcp/servers/*.conf`: `format` in `.daedalyze/config.yaml` says how to read them, and
+  `entries: false` that each file is one MCP server or hook.
+
 ## 0.6.0 (2026-12-29)
 
 - A scenario can check the result with a command: the grader `script` runs your tests, compiler or linter on a copy of what the agent left, in a container

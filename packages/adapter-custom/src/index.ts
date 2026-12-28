@@ -30,10 +30,12 @@ import {
   type IRNode,
   type NodeKind,
 } from "@daedalyze/ir";
+import picomatch from "picomatch";
 import {
   type CustomEdgeType,
   type CustomSource,
   customSources,
+  ENTITY_KINDS,
   type LiftedField,
 } from "./config.ts";
 import { dataOf, fieldAt, yamlData } from "./data.ts";
@@ -99,14 +101,27 @@ export const adapter: HarnessAdapter = {
   resolveContext: defaultResolveContext,
 };
 
-/** Directories of the repository that the sources describe, `""` for all of it; not those in the home directory. */
+/**
+ * Directories of the repository that the sources describe, `""` for all of it; not those in the home directory.
+ * In all of it the IDEs watch the usual extensions only, so directories with files of another one are named too.
+ */
 export const sourceRoots = (config: DaedalyzeConfig): string[] => [
   ...new Set(
     customSources(config)
       .filter((source) => !inHome(source))
-      .map(rootOf),
+      .flatMap((source) => {
+        const root = rootOf(source);
+        return root === "" ? [root, ...formatted(source)] : [root];
+      }),
   ),
 ];
+
+/** The directories, or files, that hold what `format` says how to read. */
+const formatted = ({ entities }: CustomSource): string[] =>
+  ENTITY_KINDS.flatMap((kind) => entities[kind] ?? [])
+    .filter((spec) => spec.format !== undefined)
+    .flatMap((spec) => spec.files.map((glob) => posix.normalize(picomatch.scan(glob).base || ".")))
+    .filter((base) => base !== ".");
 
 async function detect(repo: RepoRef, layers: LayerSet = ["project"]): Promise<Detection | null> {
   if ((await readText(repo.root, CONFIG_FILE)) === null) return null;

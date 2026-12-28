@@ -1,0 +1,16 @@
+sources:
+  - adapter: custom
+    id: team
+    root: . # the directory that holds all of them
+    entities:
+      agent:
+        files: ["core/agents/*.md"]
+        edges: { canInvoke: skills, canUse: servers }
+      skill:
+        files: ["core/skills/*/SKILL.md"]
+      instruction:
+        files: ["core/rules/*.md"]
+      mcpServer:
+        files: ["mcp/servers/*.conf"]
+        format: json # the extension does not say it
+        entries: false # one server in each file, named as the file

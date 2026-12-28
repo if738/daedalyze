@@ -32,16 +32,23 @@ export const LiftedField = z.enum([
 ]);
 export type LiftedField = z.infer<typeof LiftedField>;
 
+/** How the text of a file is read when its extension does not say it. */
+export const DataFormat = z.enum(["yaml", "json", "toml"]);
+export type DataFormat = z.infer<typeof DataFormat>;
+
 export const EntitySpec = z.strictObject({
   /** Globs relative to the source root. */
   files: z.array(Glob).min(1),
   exclude: z.array(Glob).default([]),
+  /** Format of the files, whatever their extension: `servers/*.conf` may hold JSON. */
+  format: DataFormat.optional(),
   /**
    * Where a file lists several entities: a field with a list or a map
    * `name -> fields`, or `.` for the top level. Without it a file is one entity;
-   * hooks are read from `hooks` and MCP servers from `mcpServers`.
+   * hooks are read from `hooks` and MCP servers from `mcpServers`, unless it is
+   * `false`: then such a file is one entity too.
    */
-  entries: Field.optional(),
+  entries: z.union([Field, z.literal(false)]).optional(),
   /**
    * IR field -> field of the file; `meta.role` reaches into `meta`. Unmapped IR fields read the field of the same name.
    */

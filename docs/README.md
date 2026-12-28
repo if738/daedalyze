@@ -12,7 +12,7 @@
 | [`progress/`](progress/README.md)                          | Implementation log: what was done, checked and decided, one file per entry             |
 | [`BACKLOG.md`](BACKLOG.md)                                 | Proposed features by priority, each with scope, requirements and a done criterion      |
 | [`custom-harness.md`](custom-harness.md)                   | How to describe a harness of your own in the config                                    |
-| [`custom-harness-examples.md`](custom-harness-examples.md) | Ready configs for eight layouts of such a harness                                      |
+| [`custom-harness-examples.md`](custom-harness-examples.md) | Ready configs for nine layouts of such a harness                                       |
 | [`RELEASE.md`](RELEASE.md)                                 | How to build and publish the npm packages, the IDE shells and the GitHub Action        |
 | [`design/calm.md`](design/calm.md)                         | The calm UI look, default in editors (themes `ide`, `light`, `dark`)                   |
 | [`design/daedalyze.md`](design/daedalyze.md)               | The brand theme, default in the browser: palette, contrast, what makes it recognisable |
