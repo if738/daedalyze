@@ -25,8 +25,8 @@ import type {
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -60,10 +60,18 @@ import { PlaceLink } from "../../ui/PlaceLink.tsx";
 import { LevelTag } from "../../ui/primitives.tsx";
 import { useViewChoice, useViewSet } from "../../view.ts";
 import { handsFrom, linkStart, refusal } from "./connect.ts";
-import { type DrawNode, GraphCanvas, type Halo, type Landing, strandText } from "./GraphCanvas.tsx";
+import {
+  type Aim,
+  type DrawNode,
+  GraphCanvas,
+  type Halo,
+  type Landing,
+  strandText,
+} from "./GraphCanvas.tsx";
 import {
   ancestors,
   buildTree,
+  CROWD,
   endKey,
   frontier,
   type GKey,
@@ -194,9 +202,14 @@ export function GraphScreen() {
   const [view, setView] = useViewChoice<View>("view", "graph", ["graph", "table"]);
   const [layers, setLayers] = useViewSet("layers");
   const [hidden, setHidden] = useViewSet<StructureLinkType>("hide");
-  const [expanded, setExpanded] = useState<Set<GroupKey>>();
-  const [selected, setSelected] = useState<GKey>();
+  const expanded = useLayout((s) => s.expanded);
+  const selected = useLayout((s) => s.selected);
+  const setExpanded = (expanded: ReadonlySet<GroupKey> | undefined) =>
+    useLayout.setState({ expanded });
+  const setSelected = (selected: GKey | undefined) => useLayout.setState({ selected });
   const [fit, setFit] = useState(0);
+  /** What was just opened, closed or picked beside the graph: the view shows it. */
+  const [aim, setAim] = useState<Aim>();
   /** A component just created: shown as soon as the graph has it. */
   const [made, setMade] = useState<{ id: string; at?: Place }>();
   /** Why the last link that was drawn led nowhere. */
@@ -260,6 +273,15 @@ export function GraphScreen() {
       ? selected
       : undefined;
 
+  /** Brings what is shown of a node or group into view, once `expanded` are open. */
+  const show = (key: GKey, expanded: ReadonlySet<GroupKey>) => {
+    if (!tree) return;
+    setAim({
+      keys: frontier(tree, expanded).filter(
+        (k) => k === key || (isGroup(key) && ancestors(tree, k).includes(key)),
+      ),
+    });
+  };
   const setOpen = (key: GroupKey, on: boolean) => {
     if (!tree) return;
     const next = new Set(open);
@@ -270,6 +292,7 @@ export function GraphScreen() {
       if (current && ancestors(tree, current).includes(key)) setSelected(key);
     }
     setExpanded(next);
+    show(key, next);
   };
   const reveal = (key: GKey) => {
     if (!tree) return;
@@ -277,6 +300,7 @@ export function GraphScreen() {
     for (const a of ancestors(tree, key)) next.add(a);
     setExpanded(next);
     setSelected(key);
+    show(key, next);
   };
   const isThere = made && tree ? leafOf(tree, made.id) : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once the graph has it
@@ -349,11 +373,27 @@ export function GraphScreen() {
       },
     });
   };
+  const outline = useRef<HTMLElement>(null);
+  /** Lets go of the selection. The focus, which may be in the details, goes to its row. */
+  const letGo = () => {
+    const row = outline.current?.querySelector<HTMLElement>("[data-selected] .dz-goname");
+    setSelected(undefined);
+    if (!outline.current?.contains(document.activeElement)) row?.focus({ preventScroll: true });
+  };
   // On the window: a click on the graph leaves the focus nowhere.
+  const onEscape = useRef<() => void>(undefined);
+  const drawer = useUi((s) => s.queueOpen || s.railOpen);
+  onEscape.current = view === "graph" && current && !landing && !drawer ? letGo : undefined;
   const onDeleteKey = useRef<() => void>(undefined);
   onDeleteKey.current = view === "graph" && canDelete(current) ? () => remove(current) : undefined;
   useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (!onEscape.current || e.defaultPrevented || isTyping(e.target) || dialogOpen()) return;
+        e.preventDefault();
+        onEscape.current();
+        return;
+      }
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.defaultPrevented)
         return;
@@ -454,13 +494,6 @@ export function GraphScreen() {
     );
   }
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape" && current) {
-      e.preventDefault();
-      setSelected(undefined);
-    }
-  };
-
   return (
     <Page>
       {header}
@@ -509,7 +542,9 @@ export function GraphScreen() {
               size="sm"
               onClick={() => {
                 setExpanded(new Set(tree.roots.length === 1 ? tree.roots : []));
-                if (current && !isGroup(current)) setSelected(undefined);
+                // Only the vendors are left: anything else would dim them all.
+                if (current && !tree.roots.some((r) => r === current)) setSelected(undefined);
+                setFit((f) => f + 1);
               }}
             >
               Collapse all
@@ -562,16 +597,19 @@ export function GraphScreen() {
           }
         />
       ) : view === "graph" ? (
-        // biome-ignore lint/a11y/noStaticElementInteractions: Escape lets go of the selection made in its parts
-        <div className="dz-gbody" data-open={current ? "" : undefined} onKeyDown={onKeyDown}>
+        <div className="dz-gbody" data-open={current ? "" : undefined}>
           <div className="dz-gside">
             {shelf}
             <Outline
+              nav={outline}
               tree={tree}
               open={open}
               selected={current}
               onToggle={(key) => setOpen(key, !open.has(key))}
-              onSelect={(key) => setSelected((s) => (s === key ? undefined : key))}
+              onSelect={(key) => {
+                setSelected(key === current ? undefined : key);
+                if (key !== current) show(key, open);
+              }}
             />
           </div>
           <GraphCanvas
@@ -600,6 +638,7 @@ export function GraphScreen() {
             deletes={canDelete}
             onDelete={remove}
             fit={fit}
+            aim={aim}
             landing={landing}
             source={query.data}
           />
@@ -619,7 +658,7 @@ export function GraphScreen() {
               onAdd={add}
               onPage={openPage}
               onDelete={() => remove(current)}
-              onClose={() => setSelected(undefined)}
+              onClose={letGo}
             />
           )}
         </div>
@@ -693,6 +732,12 @@ function drawNodes(tree: Tree, shown: readonly GKey[]): DrawNode[] {
   for (const l of tree.links) {
     for (const end of [endKey(l.from), endKey(l.to)]) degree.set(end, (degree.get(end) ?? 0) + 1);
   }
+  const beside = new Map<GroupKey | undefined, number>();
+  for (const key of shown) {
+    if (isGroup(key)) continue;
+    const group = ancestors(tree, key).at(-1);
+    beside.set(group, (beside.get(group) ?? 0) + 1);
+  }
   return shown.map((key): DrawNode => {
     const around = ancestors(tree, key).reverse();
     const cluster = around.length
@@ -712,7 +757,9 @@ function drawNodes(tree: Tree, shown: readonly GKey[]): DrawNode[] {
     }
     const l = tree.leaves.get(key) as Leaf;
     const main = !!l.agent && l.agent.agent === null && !l.agent.ghost;
-    const r = 11 + Math.min(Math.sqrt(degree.get(key) ?? 0) * 2, 9);
+    const row = around[0] && (beside.get(around[0]) ?? 0) > CROWD;
+    // The lines of a list are narrow.
+    const r = (11 + Math.min(Math.sqrt(degree.get(key) ?? 0) * 2, 9)) * (row ? 0.65 : 1);
     return {
       key,
       label: l.name,
@@ -721,6 +768,7 @@ function drawNodes(tree: Tree, shown: readonly GKey[]): DrawNode[] {
       group: false,
       ...cluster,
       ...(main ? { main: true } : {}),
+      ...(row ? { row } : {}),
     };
   });
 }
@@ -748,18 +796,30 @@ function haloList(tree: Tree, shown: readonly GKey[]): Halo[] {
 // ---------- outline ----------
 
 function Outline({
+  nav,
   tree,
   open,
   selected,
   onToggle,
   onSelect,
 }: {
+  nav: RefObject<HTMLElement | null>;
   tree: Tree;
   open: ReadonlySet<GroupKey>;
   selected: GKey | undefined;
   onToggle: (key: GroupKey) => void;
   onSelect: (key: GKey) => void;
 }) {
+  // The row of what was picked on the graph comes into view; only the list scrolls, not the page.
+  useEffect(() => {
+    const list = nav.current;
+    const row = selected && list?.querySelector("[data-selected]");
+    if (!list || !row) return;
+    const [box, at] = [list.getBoundingClientRect(), row.getBoundingClientRect()];
+    const room = Math.min(at.height, box.height / 4);
+    if (at.top < box.top + room) list.scrollTop -= box.top + room - at.top;
+    else if (at.bottom > box.bottom - room) list.scrollTop += at.bottom - box.bottom + room;
+  }, [selected, nav]);
   const row = (key: GKey, depth: number): ReactNode => {
     const pad = { paddingLeft: 4 + depth * 14 };
     if (isGroup(key)) {
@@ -814,7 +874,7 @@ function Outline({
     );
   };
   return (
-    <nav className="dz-goutline" aria-label="Outline">
+    <nav className="dz-goutline" aria-label="Outline" ref={nav}>
       <ul>{tree.roots.map((r) => row(r, 0))}</ul>
     </nav>
   );

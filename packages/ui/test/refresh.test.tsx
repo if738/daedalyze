@@ -204,5 +204,13 @@ describe("a refresh keeps the place", () => {
     await refresh(transport);
     await rest();
     expect(zoom()).toBe(zoomed);
+
+    // The way back from another screen leads to the same view.
+    act(() => useUi.getState().showScreen("sessions"));
+    await waitFor(() => expect(document.querySelector("main canvas")).toBeNull());
+    act(() => useUi.getState().back());
+    await waitFor(() => expect(document.querySelector("main canvas")).toBeTruthy());
+    await rest();
+    expect(zoom()).toBe(zoomed);
   });
 });

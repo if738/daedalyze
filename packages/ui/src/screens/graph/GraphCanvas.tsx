@@ -8,11 +8,14 @@
  * possible. Hover lights a node with its links and dims the rest; over a
  * link a tip says what it is. A click selects; a double click opens a group
  * (or a component's page); a double click inside the area of an open group
- * closes it. Colours come from the --dz-* tokens and follow the theme. The
+ * closes it. Many links into one open group are drawn as one line until a
+ * node at their end is in focus, and its nodes stand in a list with their
+ * names beside them. A node that is dragged moves only what it lies on. The view moves only to show what was just
+ * opened or picked, and never on its own. Colours come from the --dz-* tokens and follow the theme. The
  * canvas is decorative for assistive technology: the outline and the table
  * carry the same facts.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { plural } from "../../format.ts";
 import { Icon } from "../../ui/icons.tsx";
 import { useWheel } from "../../ui/useWheel.ts";
@@ -29,13 +32,14 @@ import {
   MIN_ZOOM,
   type Point,
   readColors,
+  squeeze,
   transparent,
 } from "./draw.ts";
 import type { GKey, GroupKey, ShownLink, Strand } from "./hierarchy.ts";
-import { neighbours } from "./hierarchy.ts";
+import { bundled, CROWD, neighbours } from "./hierarchy.ts";
 import { useLayout } from "./layoutState.ts";
 import { LINK_META, LINK_ORDER, RELATIONS, type Relation } from "./links.ts";
-import { LABEL_H, type SimNode, Simulation, seed } from "./sim.ts";
+import { LABEL_H, ROW_H, type SimNode, Simulation, seed, sunflower } from "./sim.ts";
 
 export interface DrawNode {
   key: GKey;
@@ -51,6 +55,8 @@ export interface DrawNode {
   outer?: GroupKey[];
   /** The main agent: filled. */
   main?: boolean;
+  /** One of the many in its group: a row of a list, with the name beside it. */
+  row?: boolean;
 }
 
 export interface Halo {
@@ -94,6 +100,8 @@ interface Props {
   onDelete: (key: GKey) => void;
   /** Changes when the view should fit everything again. */
   fit: number;
+  /** The nodes that were just opened or picked: the view moves as little as shows them. */
+  aim?: Aim | undefined;
   landing?: Landing | undefined;
   /**
    * What the nodes are made from. When it is another one, the data were refreshed and
@@ -101,6 +109,14 @@ interface Props {
    */
   source?: unknown;
 }
+
+/** A new object for every request, also for the same nodes. */
+export interface Aim {
+  keys: readonly GKey[];
+}
+
+/** More nodes than this are looked at from afar. */
+const FAR = 80;
 
 /** The radius of the arrow that a link is drawn from, in pixels of the screen. */
 const HANDLE = 8;
@@ -111,12 +127,36 @@ export function GraphCanvas(props: Props) {
   const tip = useRef<HTMLDivElement>(null);
   const bin = useRef<HTMLDivElement>(null);
   // Everything the loop reads lives in refs: renders only hand over new props.
+  const crowds = useMemo(() => {
+    const members = new Map<GroupKey, number>();
+    for (const { cluster } of props.nodes)
+      if (cluster) members.set(cluster, (members.get(cluster) ?? 0) + 1);
+    const areas = new Set(props.halos.map((h) => h.key));
+    const home = new Map(props.nodes.map((n) => [n.key, n.cluster]));
+    return bundled(props.links, (key) => {
+      const g = home.get(key);
+      return g && areas.has(g) && (members.get(g) ?? 0) > CROWD ? g : undefined;
+    });
+  }, [props.nodes, props.links, props.halos]);
+  // How far a row reaches: room for the longest name of its list, also from a little afar.
+  const reaches = useMemo(() => {
+    const out = new Map<GroupKey, number>();
+    for (const n of props.nodes)
+      if (n.row && n.cluster)
+        out.set(n.cluster, Math.max(out.get(n.cluster) ?? 0, NAME_X + labelWidth(n) * 1.7));
+    return out;
+  }, [props.nodes]);
+  // The graph as it was left, when there is one.
+  const [kept] = useState(() => useLayout.getState().kept);
   const state = useRef({
-    sim: new Simulation(),
-    positions: new Map<string, { x: number; y: number }>(),
-    view: { x: 0, y: 0, k: 1 },
-    size: { w: 800, h: 520 },
+    sim: kept?.sim ?? new Simulation(),
+    positions: kept?.positions ?? new Map<string, { x: number; y: number }>(),
+    view: kept?.view ?? { x: 0, y: 0, k: 1 },
+    size: kept?.size ?? { w: 800, h: 520 },
     hover: undefined as GKey | undefined,
+    /** The row whose name is under the pointer, and where the names of the rows are. */
+    read: undefined as GKey | undefined,
+    names: [] as (Box & { key: GKey })[],
     /** The strand under the pointer. */
     link: undefined as string | undefined,
     /** The lit nodes, kept while they fade, and how far the rest is dimmed: 0..1. */
@@ -124,25 +164,34 @@ export function GraphCanvas(props: Props) {
     dim: 0,
     drag: undefined as
       | { kind: "node"; key: string; moved: number; from: Point; bin?: boolean }
-      | { kind: "pan"; x: number; y: number; moved: number }
+      /** From the name of a row: without a move it is a click on that. */
+      | { kind: "pan"; x: number; y: number; moved: number; key?: GKey | undefined }
       /** A new link: its loose end, the node there, and the nodes that would take it. */
       | { kind: "link"; key: GKey; x: number; y: number; to?: GKey; takes: Set<GKey> }
       | undefined,
     colors: undefined as Colors | undefined,
     frame: 0,
-    fitted: false,
-    measured: false,
+    fitted: kept !== undefined,
+    measured: kept !== undefined,
     pendingFit: false,
-    /** After a group opens or closes, the view follows the layout until the user moves it. */
-    follow: false,
-    /** The user panned, zoomed or dragged since the last fit: a resize keeps their view. */
-    moved: false,
+    /** What the view keeps in sight while the layout moves, until the user moves the view. */
+    follow: undefined as "all" | { keys: readonly GKey[]; at?: Point } | undefined,
+    /** The view is no longer the whole graph: it stays as it is until asked to fit. */
+    moved: kept?.moved ?? false,
+    /** The areas of the open groups in the last frame. */
+    areas: [] as Area[],
+    /** The aim that is done with. */
+    aim: props.aim,
+    /** The request to fit that is done with. */
+    fit: props.fit,
     /** Of the last layout: the data, and which nodes and links it had. */
-    source: props.source,
-    shape: "",
+    source: kept ? kept.source : props.source,
+    shape: kept?.shape ?? "",
     props,
+    crowds,
   });
   state.current.props = props;
+  state.current.crowds = crowds;
 
   // Hand the shown nodes and links to the layout, keeping known positions.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the shown set decides
@@ -150,6 +199,15 @@ export function GraphCanvas(props: Props) {
     const s = state.current;
     const { nodes, links, origin } = props;
     const shownBefore = new Map(s.sim.nodes.map((n) => [n.key, n]));
+    /** How many appear beside each other in one group, and how many of them have a place by now. */
+    const fresh = new Map<string, { all: number; placed: number }>();
+    for (const n of nodes) {
+      if (!n.cluster || props.places.has(n.key) || shownBefore.has(n.key)) continue;
+      const f = fresh.get(n.cluster);
+      if (f) f.all++;
+      else fresh.set(n.cluster, { all: 1, placed: 0 });
+    }
+    const far = nodes.length > FAR;
     const next: SimNode[] = nodes.map((n) => {
       const put = props.places.get(n.key);
       const known = put ?? shownBefore.get(n.key) ?? s.positions.get(n.key);
@@ -168,15 +226,23 @@ export function GraphCanvas(props: Props) {
               y: from.reduce((a, p) => a + p.y, 0) / from.length,
             }
           : { x: 0, y: 0 };
-        at = seed(n.key, centre, from.length ? 40 + n.r * 2 : 220);
+        const f = n.cluster ? fresh.get(n.cluster) : undefined;
+        at =
+          f && f.all > CROWD && from.length
+            ? sunflower(f.placed++, centre, 46)
+            : seed(n.key, centre, from.length ? 40 + n.r * 2 : 220);
       }
       const old = shownBefore.get(n.key);
+      const row = n.row && n.cluster && reaches.get(n.cluster);
       return {
         key: n.key,
         ...(n.cluster ? { cluster: n.cluster } : {}),
         ...(n.outer?.length ? { outer: n.outer } : {}),
         r: n.r,
-        hw: labelWidth(n) / 2,
+        // A big graph is seen from afar, where the names keep their size: more room for them.
+        ...(row ? { row } : { hw: (labelWidth(n) / 2) * (n.group && far ? 1.5 : 1) }),
+        ...(known ? {} : { fresh: true }),
+        ...(n.group && far ? { lh: LABEL_H * 2 } : {}),
         x: at.x,
         y: at.y,
         vx: old?.vx ?? 0,
@@ -211,46 +277,60 @@ export function GraphCanvas(props: Props) {
     const same = s.shape === shape;
     s.source = props.source;
     s.shape = shape;
-    if (refreshed && same) {
+    // Nothing new to lay out: a refresh, or the way back to the graph.
+    if (same) {
       wake();
       return;
     }
-    // A group opened or closed: the view follows the new layout.
-    if (!refreshed || !s.moved) {
-      s.follow = true;
-      s.moved = false;
-    }
+    // The view stays. Only the whole graph stays whole when the data change, and a
+    // filter that leaves nothing in sight shows what there is.
+    if (!same && (refreshed ? !s.moved : !inSight(s))) s.follow = "all";
     s.sim.reheat(0.5);
     wake();
   }, [props.nodes, props.links]);
 
-  // A node was put somewhere, or let go: the others make room.
+  // A node was put somewhere, or let go.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the places decide
   useEffect(() => {
     const s = state.current;
-    let changed = false;
+    const changed: SimNode[] = [];
     for (const n of s.sim.nodes) {
       if (s.drag?.kind === "node" && s.drag.key === n.key) continue;
       const put = props.places.get(n.key);
       if (!!put === !!n.fixed && (!put || (put.x === n.x && put.y === n.y))) continue;
-      changed = true;
+      changed.push(n);
       n.fixed = put !== undefined;
       if (put) Object.assign(n, put);
     }
-    if (!changed) return;
-    s.sim.reheat(0.25);
+    const [one] = changed;
+    if (!one) return;
+    // Only what the node lies on gives way; one that is let go finds its place among all.
+    if (changed.length === 1 && one.fixed) s.sim.makeRoom(one.key, calm());
+    else s.sim.reheat(0.25);
     wake();
   }, [props.places]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new fit request
   useEffect(() => {
     const s = state.current;
-    if (props.fit > 0) {
+    if (props.fit !== s.fit) {
+      s.fit = props.fit;
       s.moved = false;
-      fitView(s);
+      s.follow = "all";
+      if (!s.sim.running) fitView(s);
       wake();
     }
   }, [props.fit]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new aim
+  useEffect(() => {
+    const s = state.current;
+    if (!props.aim || props.aim === s.aim) return;
+    s.aim = props.aim;
+    s.follow = { keys: props.aim.keys };
+    s.moved = true;
+    wake();
+  }, [props.aim]);
 
   // Selection and halos only need a new frame.
   // biome-ignore lint/correctness/useExhaustiveDependencies: redraw on these
@@ -280,6 +360,7 @@ export function GraphCanvas(props: Props) {
     const measure = () => {
       const w = Math.max(el.clientWidth, 200);
       const h = Math.max(el.clientHeight, 200);
+      const was = s.size;
       s.size = { w, h };
       s.sim.aspect = aspectOf(s.size);
       const dpr = window.devicePixelRatio || 1;
@@ -294,9 +375,16 @@ export function GraphCanvas(props: Props) {
         s.sim.alpha = 1;
         s.sim.settle(220);
       }
-      if (s.pendingFit || (!first && !s.moved)) {
+      const { selected } = s.props;
+      if (s.pendingFit || (!first && !s.moved && !selected)) {
         fitView(s);
         s.pendingFit = false;
+      } else if (!first) {
+        // The details open beside the graph: what is drawn stays where it is on the
+        // screen, and what they are about stays in sight.
+        s.view.x += (was.w - w) / 2;
+        s.view.y += (was.h - h) / 2;
+        if (selected && s.sim.get(selected) && !s.follow) s.follow = { keys: [selected] };
       }
       wake();
     };
@@ -318,7 +406,13 @@ export function GraphCanvas(props: Props) {
       mo?.disconnect();
       cancelAnimationFrame(s.frame);
       s.frame = 0;
-      useLayout.setState({ whereIs: undefined, groundAt: undefined });
+      const { sim, positions, view, size, moved, source, shape } = s;
+      sim.drop();
+      useLayout.setState({
+        whereIs: undefined,
+        groundAt: undefined,
+        kept: { sim, positions, view, size, moved, source, shape },
+      });
     };
   }, []);
 
@@ -334,15 +428,8 @@ export function GraphCanvas(props: Props) {
     if (s.sim.running) {
       s.sim.tick();
       s.sim.tick();
-      if (s.follow) {
-        const to = fitted(s);
-        if (to) {
-          s.view.x += (to.x - s.view.x) * 0.12;
-          s.view.y += (to.y - s.view.y) * 0.12;
-          s.view.k += (to.k - s.view.k) * 0.12;
-        }
-      }
-    } else s.follow = false;
+    }
+    if (s.follow && !steer(s) && !s.sim.running) s.follow = undefined;
     for (const n of s.sim.nodes) s.positions.set(n.key, { x: n.x, y: n.y });
     // The rest dims and comes back softly.
     const pulled = s.drag?.kind === "link" ? s.drag : undefined;
@@ -358,7 +445,8 @@ export function GraphCanvas(props: Props) {
     s.dim = calm() || Math.abs(to - s.dim) < 0.02 ? to : s.dim + (to - s.dim) * 0.22;
     if (s.dim === 0) s.lit = undefined;
     const flowing = draw(focus, heart);
-    if (s.sim.running || s.drag || s.dim !== to || flowing) s.frame = requestAnimationFrame(loop);
+    if (s.sim.running || s.follow || s.drag || s.dim !== to || flowing)
+      s.frame = requestAnimationFrame(loop);
   }
 
   /** Draws a frame; true while something in it moves by itself. */
@@ -400,6 +488,7 @@ export function GraphCanvas(props: Props) {
 
     // Areas of the open groups, outermost first.
     const areas = areasOf(s, halos);
+    s.areas = areas;
     for (const area of areas) {
       const color = area.kind ? c.kind(area.kind) : c.muted;
       ctx.beginPath();
@@ -438,12 +527,13 @@ export function GraphCanvas(props: Props) {
     }
 
     // Links: the least certain first, the used ones on top.
-    const strands = strandsOf(s);
+    const strands = strandsOf(s, drawnLinks(focus));
     // A crowd of links thins out, so that the nodes and the used links stand out.
     const many = Math.min(1, Math.max(0.3, (70 / strands.length) ** 0.8));
     let flowing = false;
     for (const st of strands) {
-      const on = !!heart && (heart.has(st.link.from) || heart.has(st.link.to));
+      const on =
+        !!heart && [st.link.from, st.link.to].some((end) => end === focus || heart.has(end));
       const over = st.key === s.link;
       const color = c.link[st.relation];
       const base = (st.relation === "used" ? 0.95 : 0.7 * many) * (st.strand.assumed ? 0.65 : 1);
@@ -577,53 +667,166 @@ export function GraphCanvas(props: Props) {
         ctx.textBaseline = "alphabetic";
       }
     }
-    const taken: { x0: number; x1: number; y0: number; y1: number }[] = [];
-    // Labels after every node, so that none is covered. Few nodes: all of
-    // them; many: labels come with the zoom, the hover and the selection.
-    for (const n of nodes) {
-      const p = s.sim.get(n.key);
-      if (!p) continue;
-      const off = !!lit && !lit.has(n.key);
-      const labelled =
-        n.group ||
-        k >= (nodes.length <= 30 ? 0.45 : 0.8) ||
-        (!!focus && !off) ||
-        n.key === selected;
-      if (!labelled) continue;
-      ctx.globalAlpha = off ? fade(1, 0.2) : 1;
-      ctx.fillStyle = n.group || n.main || n.key === focus ? c.fg : c.fg2;
-      ctx.font = labelFont(n, px, c.font);
-      ctx.textAlign = "center";
-      const y = p.y + n.r + (n.group ? 18 : 15) * px;
-      const half = ctx.measureText(clip(n.label)).width / 2;
-      taken.push({ x0: p.x - half, x1: p.x + half, y0: y - 11 * px, y1: y + 3 * px });
-      label(ctx, clip(n.label), p.x, y, c.bg, px);
-    }
-    // Names of the areas, above them, or below where a label already stands.
-    for (const area of areas) {
-      ctx.font = `600 ${11.5 * px}px ${c.font}`;
-      ctx.textAlign = "center";
-      const half = ctx.measureText(area.label).width / 2;
-      const box = (top: number, x: number) => ({
-        x0: x - half,
-        x1: x + half,
-        y0: top - 11 * px,
-        y1: top + 3 * px,
-      });
-      const clash = (b: ReturnType<typeof box>) =>
-        taken.some((t) => b.x0 < t.x1 && t.x0 < b.x1 && b.y0 < t.y1 && t.y0 < b.y1);
-      const above = area.top - 6 * px;
-      const below = area.bottom + 15 * px;
-      const under = clash(box(above, area.x)) && !clash(box(below, area.below));
-      const [at, x] = under ? [below, area.below] : [above, area.x];
-      taken.push(box(at, x));
-      ctx.globalAlpha = fade(1, 0.35);
-      ctx.fillStyle = area.kind ? c.fg2 : c.fg;
-      label(ctx, area.label, x, at, c.bg, px);
-    }
+    drawRows(ctx, c, focus, drawLabels(ctx, c, areas, focus));
     ctx.globalAlpha = 1;
     drawHandles(ctx, c, px);
     return flowing;
+  }
+
+  /**
+   * The names, after every node, so that none is covered. Where they do not
+   * all fit, as on a map: the one in focus, then the groups, the areas, and
+   * the single nodes; the rest comes with the zoom and the hover.
+   */
+  function drawLabels(
+    ctx: CanvasRenderingContext2D,
+    c: Colors,
+    areas: readonly Area[],
+    focus: GKey | undefined,
+  ): Box[] {
+    const s = state.current;
+    const { nodes, selected, landing } = s.props;
+    const { w, h } = s.size;
+    const { x: vx, y: vy, k } = s.view;
+    const px = 1 / k;
+    const { lit } = s;
+    const taken: Box[] = [];
+    const seen: Box = {
+      x0: (-w / 2 - vx) / k,
+      x1: (w / 2 - vx) / k,
+      y0: (-h / 2 - vy) / k,
+      y1: (h / 2 - vy) / k,
+    };
+    const free = (b: Box) => !taken.some((t) => cross(b, t));
+    const boxAt = (x: number, y: number, half: number): Box => ({
+      x0: x - half,
+      x1: x + half,
+      y0: y - 11 * px,
+      y1: y + 3 * px,
+    });
+    ctx.textAlign = "center";
+    const off = (n: DrawNode) => !!lit && !lit.has(n.key);
+    const rank = (n: DrawNode) =>
+      n.key === focus || n.key === selected ? 0 : n.group || n.main ? 1 : 3;
+    const name = (n: DrawNode) => {
+      const p = s.sim.get(n.key);
+      if (!p) return;
+      const text = clip(n.label);
+      ctx.font = labelFont(n, px, c.font);
+      const half = ctx.measureText(text).width / 2;
+      let y = p.y + n.r + (n.group ? 18 : 15) * px;
+      let box = boxAt(p.x, y, half);
+      if (!cross(box, seen)) return;
+      if (rank(n) > 0 && !free(box)) {
+        // A group is named above it before it stays without a name.
+        y = p.y - n.r - 10 * px;
+        box = boxAt(p.x, y, half);
+        if (!n.group || !free(box)) return;
+      }
+      taken.push(box);
+      ctx.globalAlpha = off(n) ? 1 - 0.8 * s.dim : 1;
+      ctx.fillStyle = n.group || n.main || n.key === focus ? c.fg : c.fg2;
+      label(ctx, text, p.x, y, c.bg, px);
+    };
+    const named = (at: number) => nodes.filter((n) => !n.row && rank(n) === at);
+    for (const n of named(0)) name(n);
+    for (const n of named(1).sort((a, b) => (b.count ?? 0) - (a.count ?? 0))) name(n);
+    // Names of the areas, above them, or below where a label already stands.
+    for (const area of areas) {
+      ctx.font = `600 ${11.5 * px}px ${c.font}`;
+      const half = ctx.measureText(area.label).width / 2;
+      const spots = [
+        { x: area.x, y: area.top - 6 * px },
+        { x: area.below, y: area.bottom + 15 * px },
+      ];
+      const spot =
+        spots.find(({ x, y }) => free(boxAt(x, y, half))) ??
+        (area.key === selected || landing ? spots[0] : undefined);
+      if (!spot) continue;
+      taken.push(boxAt(spot.x, spot.y, half));
+      ctx.globalAlpha = 1 - 0.65 * s.dim;
+      ctx.fillStyle = area.kind ? c.fg2 : c.fg;
+      label(ctx, area.label, spot.x, spot.y, c.bg, px);
+    }
+    const labels = [...taken];
+    // A name of a single node does not lie on another node either.
+    if (k < 0.45 && !focus) return labels;
+    for (const n of nodes) {
+      const p = s.sim.get(n.key);
+      if (!p) continue;
+      const box = { x0: p.x - n.r, x1: p.x + n.r, y0: p.y - n.r, y1: p.y + n.r };
+      if (cross(box, seen)) taken.push(box);
+    }
+    const single = named(3);
+    if (focus) for (const n of single) if (!off(n)) name(n);
+    if (k >= 0.45) for (const n of single) if (!focus || off(n)) name(n);
+    return labels;
+  }
+
+  /**
+   * The names of the rows, beside them. From afar they are cut in the
+   * middle, then stand at every second line, every third, and so on. Whole
+   * is the one in focus or under the pointer.
+   */
+  function drawRows(
+    ctx: CanvasRenderingContext2D,
+    c: Colors,
+    focus: GKey | undefined,
+    labels: readonly Box[],
+  ) {
+    const s = state.current;
+    const { nodes, selected } = s.props;
+    const { w, h } = s.size;
+    const { x: vx, y: vy, k } = s.view;
+    const px = 1 / k;
+    const every = Math.ceil(13 / (ROW_H * k));
+    s.names = [];
+    ctx.textAlign = "left";
+    const whole = (n: DrawNode) => n.key === focus || n.key === selected || n.key === s.read;
+    const name = (n: DrawNode) => {
+      const p = s.sim.get(n.key);
+      if (!p?.row) return;
+      const own = whole(n);
+      if (!own && (p.line ?? 0) % every > 0) return;
+      const x = p.x + n.r + 6 * px;
+      const room = p.x + p.row - x;
+      if (!own && room * k < 24) return;
+      const [sx, sy] = [x * k + vx + w / 2, p.y * k + vy + h / 2];
+      if (sx > w || sx + room * k < 0 || sy < -10 || sy > h + 10) return;
+      ctx.font = labelFont(n, px, c.font);
+      let text = n.label;
+      let wide = ctx.measureText(text).width;
+      if (!own && wide > room) {
+        text = squeeze(text, Math.max(3, Math.floor((text.length * room) / wide)));
+        wide = Math.min(ctx.measureText(text).width, room);
+      }
+      const box = { key: n.key, x0: x - 6 * px, x1: x + wide, y0: p.y - 8 * px, y1: p.y + 8 * px };
+      if (own) {
+        // Over what stands beside it.
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = c.bg;
+        ctx.fillRect(x - 2 * px, box.y0, wide + 4 * px, 16 * px);
+      } else if (labels.some((t) => cross(t, box))) return;
+      s.names.push(box);
+      ctx.globalAlpha = s.lit && !s.lit.has(n.key) ? 1 - 0.8 * s.dim : 1;
+      ctx.fillStyle = own ? c.fg : c.fg2;
+      label(ctx, text, x, p.y + 4 * px, c.bg, px);
+    };
+    const rows = nodes.filter((n) => n.row);
+    for (const n of rows) if (!whole(n)) name(n);
+    for (const n of rows) if (whole(n)) name(n);
+  }
+
+  /** The links as they are drawn: in crowds, but one by one at the node in focus. */
+  function drawnLinks(focus: GKey | undefined): readonly ShownLink[] {
+    const { rest, folded } = state.current.crowds;
+    if (!focus || folded.length === 0) return rest;
+    const at = (l: ShownLink) => l.from === focus || l.to === focus;
+    const own = folded.filter(at);
+    if (own.length === 0) return rest;
+    // The line to an area gives way to what it stands for.
+    const area = (key: GKey) => key.startsWith("g:") && !state.current.sim.get(key);
+    return [...rest.filter((l) => !at(l) || !(area(l.from) || area(l.to))), ...own];
   }
 
   /** The arrows that links are drawn from, and the link that is being drawn. */
@@ -717,18 +920,19 @@ export function GraphCanvas(props: Props) {
     }
     return best?.key;
   };
+  /** The row whose name is at a point. */
+  const nameAt = (wx: number, wy: number): GKey | undefined =>
+    state.current.names.findLast((b) => wx >= b.x0 && wx <= b.x1 && wy >= b.y0 && wy <= b.y1)?.key;
   const haloAt = (wx: number, wy: number): GroupKey | undefined => {
     const s = state.current;
     // The innermost area comes last.
-    return areasOf(s, s.props.halos)
-      .filter((area) => within(area.outline, wx, wy))
-      .at(-1)?.key;
+    return s.areas.filter((area) => within(area.outline, wx, wy)).at(-1)?.key;
   };
   /** The strand within a few pixels of a point. */
   const strandAt = (wx: number, wy: number): DrawnStrand | undefined => {
     const s = state.current;
     let best: { st: DrawnStrand; d: number } | undefined;
-    for (const st of strandsOf(s)) {
+    for (const st of strandsOf(s, drawnLinks(s.props.selected))) {
       let from = st.a;
       for (let i = 1; i <= 12; i++) {
         const to = along(st, i / 12);
@@ -758,7 +962,9 @@ export function GraphCanvas(props: Props) {
     sy: number,
   ) => {
     const s = state.current;
-    const name = (key: GKey) => s.props.nodes.find((n) => n.key === key)?.label ?? "";
+    const name = (key: GKey) =>
+      (s.props.nodes.find((n) => n.key === key) ?? s.props.halos.find((hl) => hl.key === key))
+        ?.label ?? "";
     const [ends, what] = el.children;
     el.hidden = false;
     if (ends) ends.textContent = `${name(from)} → ${name(to)}`;
@@ -789,7 +995,7 @@ export function GraphCanvas(props: Props) {
   useWheel(canvas, (e) => {
     const s = state.current;
     const at = toWorld(e);
-    s.follow = false;
+    s.follow = undefined;
     s.moved = true;
     const k = Math.min(Math.max(s.view.k * Math.exp(-e.deltaY * 0.0015), MIN_ZOOM), MAX_ZOOM);
     // Zoom around the pointer: the world point under it stays there.
@@ -824,8 +1030,12 @@ export function GraphCanvas(props: Props) {
           } else if (key) {
             const n = s.sim.get(key);
             if (n) n.fixed = true;
+            s.sim.hold(key);
             s.drag = { kind: "node", key, moved: 0, from: { x: n?.x ?? at.x, y: n?.y ?? at.y } };
-          } else s.drag = { kind: "pan", x: e.clientX, y: e.clientY, moved: 0 };
+          } else {
+            const name = nameAt(at.x, at.y);
+            s.drag = { kind: "pan", x: e.clientX, y: e.clientY, moved: 0, key: name };
+          }
           wake();
         }}
         onPointerMove={(e) => {
@@ -838,7 +1048,7 @@ export function GraphCanvas(props: Props) {
               n.x = at.x;
               n.y = at.y;
               if (s.drag.moved > 3) {
-                s.sim.reheat(0.25);
+                s.sim.makeRoom(s.drag.key, calm());
                 if (s.props.deletes(s.drag.key as GKey)) s.drag.bin = showBin(e);
               }
             }
@@ -870,7 +1080,7 @@ export function GraphCanvas(props: Props) {
             s.view.y += e.clientY - s.drag.y;
             s.drag.moved += Math.abs(e.clientX - s.drag.x) + Math.abs(e.clientY - s.drag.y);
             if (s.drag.moved > 3) {
-              s.follow = false;
+              s.follow = undefined;
               s.moved = true;
             }
             s.drag.x = e.clientX;
@@ -880,13 +1090,15 @@ export function GraphCanvas(props: Props) {
           }
           const handle = handleAt(at.x, at.y);
           const key = handle ?? hit(at.x, at.y);
+          const read = key ? undefined : nameAt(at.x, at.y);
           if (canvas.current)
-            canvas.current.style.cursor = handle ? "crosshair" : key ? "pointer" : "grab";
-          if (key !== s.hover) {
+            canvas.current.style.cursor = handle ? "crosshair" : key || read ? "pointer" : "grab";
+          if (key !== s.hover || read !== s.read) {
             s.hover = key;
+            s.read = read;
             wake();
           }
-          const st = key ? undefined : strandAt(at.x, at.y);
+          const st = key || read ? undefined : strandAt(at.x, at.y);
           showTip(st, at.sx, at.sy);
           if (st?.key !== s.link) {
             s.link = st?.key;
@@ -897,6 +1109,7 @@ export function GraphCanvas(props: Props) {
           const s = state.current;
           const drag = s.drag;
           s.drag = undefined;
+          s.sim.drop(drag?.kind === "node" && drag.bin === true);
           if (drag?.kind === "node") {
             const n = s.sim.get(drag.key);
             showBin(undefined);
@@ -906,7 +1119,7 @@ export function GraphCanvas(props: Props) {
               s.props.onDelete(drag.key as GKey);
             } else if (drag.moved > 3) {
               s.moved = true;
-              s.follow = false;
+              s.follow = undefined;
               if (n) s.props.onMove(drag.key as GKey, { x: Math.round(n.x), y: Math.round(n.y) });
             } else {
               if (n) n.fixed = s.props.places.has(drag.key);
@@ -915,7 +1128,7 @@ export function GraphCanvas(props: Props) {
           } else if (drag?.kind === "link") {
             showTip(undefined);
             if (drag.to) s.props.onConnect(drag.key, drag.to);
-          } else if (drag?.kind === "pan" && drag.moved <= 3) s.props.onSelect(undefined);
+          } else if (drag?.kind === "pan" && drag.moved <= 3) s.props.onSelect(drag.key);
           wake();
         }}
         onPointerCancel={() => {
@@ -923,6 +1136,7 @@ export function GraphCanvas(props: Props) {
           const n = s.drag?.kind === "node" ? s.sim.get(s.drag.key) : undefined;
           if (n) n.fixed = s.props.places.has(n.key);
           s.drag = undefined;
+          s.sim.drop(true);
           showTip(undefined);
           showBin(undefined);
           wake();
@@ -930,8 +1144,9 @@ export function GraphCanvas(props: Props) {
         onPointerLeave={() => {
           const s = state.current;
           showTip(undefined);
-          if ((s.hover || s.link) && !s.drag) {
+          if ((s.hover || s.read || s.link) && !s.drag) {
             s.hover = undefined;
+            s.read = undefined;
             s.link = undefined;
             wake();
           }
@@ -939,7 +1154,7 @@ export function GraphCanvas(props: Props) {
         onDoubleClick={(e) => {
           const s = state.current;
           const at = toWorld(e);
-          const key = hit(at.x, at.y);
+          const key = hit(at.x, at.y) ?? nameAt(at.x, at.y);
           if (key) s.props.onOpen(key);
           else {
             const halo = haloAt(at.x, at.y);
@@ -958,7 +1173,20 @@ export function GraphCanvas(props: Props) {
   );
 }
 
-type Shown = { sim: Simulation; view: { x: number; y: number; k: number }; props: Props };
+interface Box {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+const cross = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+type Shown = {
+  sim: Simulation;
+  view: { x: number; y: number; k: number };
+  areas: readonly Area[];
+  props: Props;
+};
 // ---------- links ----------
 
 interface DrawnStrand {
@@ -972,15 +1200,25 @@ interface DrawnStrand {
   b: Point;
 }
 
+/** An end of a link: a node, or the area of an open group. */
+type End = Point & { r: number; hw?: number; outline?: readonly Point[] };
+
 /** Every strand as a curve; the strands of one pair bend apart. */
-function strandsOf(s: Shown): DrawnStrand[] {
+function strandsOf(s: Shown, links: readonly ShownLink[]): DrawnStrand[] {
   const gap = 4 / s.view.k;
-  const few = s.props.links.length <= 120;
+  const few = links.length * s.sim.nodes.length <= 8000;
+  const areas = new Map(
+    s.areas.map((a): [GKey, End] => [
+      a.key,
+      { x: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2, r: 0, outline: a.outline },
+    ]),
+  );
+  const endOf = (key: GKey): End | undefined => s.sim.get(key) ?? areas.get(key);
   return RELATIONS.flatMap((relation) =>
-    s.props.links.flatMap((link): DrawnStrand[] => {
+    links.flatMap((link): DrawnStrand[] => {
       const strand = link.strands[relation];
-      const from = s.sim.get(link.from);
-      const to = s.sim.get(link.to);
+      const from = endOf(link.from);
+      const to = endOf(link.to);
       if (!strand || !from || !to) return [];
       const rank = RELATIONS.filter((r) => link.strands[r]).indexOf(relation);
       const dx = to.x - from.x;
@@ -992,7 +1230,7 @@ function strandsOf(s: Shown): DrawnStrand[] {
         y: (from.y + to.y) / 2 + (dx / d) * bend,
       });
       let c = bent(arc + rank * Math.min(d * 0.2, 44));
-      if (few && rank === 0) {
+      if (few && rank === 0 && !from.outline && !to.outline) {
         // Around the nodes in between: a line behind one reads as its own.
         const clear = [arc, -arc, arc * 3, -arc * 3].map(bent).find((via) =>
           s.sim.nodes.every(
@@ -1007,7 +1245,8 @@ function strandsOf(s: Shown): DrawnStrand[] {
         );
         if (clear) c = clear;
       }
-      const rim = (n: SimNode, space: number, end: boolean) => {
+      const rim = (n: End, space: number, end: boolean) => {
+        if (n.outline) return edgeOf(n.outline, n, c);
         const l = Math.hypot(c.x - n.x, c.y - n.y) || 1;
         const ux = (c.x - n.x) / l;
         const uy = (c.y - n.y) / l;
@@ -1032,6 +1271,23 @@ function strandsOf(s: Shown): DrawnStrand[] {
       ];
     }),
   );
+}
+
+/** Where the way from a point inside a convex outline to one outside crosses it. */
+export function edgeOf(outline: readonly Point[], from: Point, to: Point): Point {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  for (const [i, a] of outline.entries()) {
+    const b = outline[(i + 1) % outline.length] as Point;
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const det = dx * ey - dy * ex;
+    if (Math.abs(det) < 1e-9) continue;
+    const t = ((a.x - from.x) * ey - (a.y - from.y) * ex) / det;
+    const u = ((a.x - from.x) * dy - (a.y - from.y) * dx) / det;
+    if (t >= 0 && u >= 0 && u <= 1) return { x: from.x + dx * t, y: from.y + dy * t };
+  }
+  return from;
 }
 
 function segmentDistance(x: number, y: number, a: Point, b: Point): number {
@@ -1133,6 +1389,11 @@ function areasOf(s: { sim: Simulation; props: Props }, halos: readonly Halo[]): 
     const members = halo.members.map((m) => s.sim.get(m)).filter(Boolean) as SimNode[];
     if (members.length < 2) continue;
     const circles = members.flatMap((n) => {
+      if (n.row !== undefined)
+        return [
+          { x: n.x, y: n.y, r: n.r + 4 },
+          { x: n.x + n.row - 10, y: n.y, r: 10 },
+        ];
       const half = Math.max((n.hw ?? 0) - 8, 0);
       const y = n.y + n.r + 8;
       return [
@@ -1179,6 +1440,68 @@ export function within(outline: readonly Point[], x: number, y: number): boolean
 
 // ---------- view ----------
 
+/** Whether some node is on the screen. */
+function inSight(s: Shown & { size: { w: number; h: number } }): boolean {
+  const { x, y, k } = s.view;
+  return s.sim.nodes.some(
+    (n) => Math.abs(n.x * k + x) < s.size.w / 2 && Math.abs(n.y * k + y) < s.size.h / 2,
+  );
+}
+
+/** Room around the nodes in view, in pixels of the screen: their rims, labels and the area's name. */
+const ROOM = 48;
+
+/**
+ * Moves the view a step towards what it follows; false when it is there.
+ * What was opened stays where it was on the screen, as far as all of it can
+ * be seen there; the zoom changes only when it does not fit, and never in.
+ */
+function steer(
+  s: Shown & {
+    size: { w: number; h: number };
+    follow: "all" | { keys: readonly GKey[]; at?: Point } | undefined;
+  },
+): boolean {
+  const { view, size, follow } = s;
+  if (!follow) return false;
+  const pace = calm() ? 1 : 0.16;
+  if (follow === "all") {
+    const to = fitted(s);
+    if (!to) return false;
+    const far =
+      Math.hypot(to.x - view.x, to.y - view.y) > 0.5 || Math.abs(to.k / view.k - 1) > 1e-3;
+    view.x += (to.x - view.x) * pace;
+    view.y += (to.y - view.y) * pace;
+    view.k += (to.k - view.k) * pace;
+    return far && pace < 1;
+  }
+  const nodes = follow.keys.map((key) => s.sim.get(key)).filter(Boolean) as SimNode[];
+  if (nodes.length === 0) return false;
+  const x0 = Math.min(...nodes.map((n) => n.x - n.r));
+  const x1 = Math.max(...nodes.map((n) => n.x + (n.row ?? n.r)));
+  const y0 = Math.min(...nodes.map((n) => n.y - n.r));
+  const y1 = Math.max(...nodes.map((n) => n.y + n.r));
+  const c = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+  const now = { x: view.x + c.x * view.k, y: view.y + c.y * view.k };
+  follow.at ??= now;
+  const fit = Math.min(
+    (size.w - ROOM * 2) / Math.max(x1 - x0, 1),
+    (size.h - ROOM * 2) / Math.max(y1 - y0, 1),
+  );
+  const k = Math.min(view.k, Math.max(fit, MIN_ZOOM));
+  const inside = (at: number, half: number, room: number) =>
+    Math.min(Math.max(at, -Math.max(room - half, 0)), Math.max(room - half, 0));
+  const to = {
+    x: inside(follow.at.x, ((x1 - x0) / 2) * k, size.w / 2 - ROOM),
+    y: inside(follow.at.y, ((y1 - y0) / 2) * k, size.h / 2 - ROOM),
+  };
+  const far = Math.hypot(to.x - now.x, to.y - now.y) > 0.5 || Math.abs(k / view.k - 1) > 1e-3;
+  view.k += (k - view.k) * pace;
+  view.x = now.x + (to.x - now.x) * pace - c.x * view.k;
+  view.y = now.y + (to.y - now.y) * pace - c.y * view.k;
+  return far && pace < 1;
+}
+
 /** Pan and zoom so every node is in view. */
 function fitView(s: Shown & { size: { w: number; h: number } }) {
   const to = fitted(s);
@@ -1190,7 +1513,7 @@ function fitted(s: Shown & { size: { w: number; h: number } }) {
   const boxes = [
     ...s.sim.nodes.map((n) => {
       const half = Math.max(n.r, n.hw ?? 0);
-      return { x0: n.x - half, x1: n.x + half, y0: n.y - n.r, y1: n.y + n.r + LABEL_H };
+      return { x0: n.x - half, x1: n.x + (n.row ?? half), y0: n.y - n.r, y1: n.y + n.r + LABEL_H };
     }),
     ...areasOf(s, s.props.halos).map((a) => ({
       x0: a.left,
@@ -1218,6 +1541,9 @@ function fitted(s: Shown & { size: { w: number; h: number } }) {
 
 const labelFont = (n: DrawNode, px: number, family: string) =>
   `${n.group || n.main ? "600 " : ""}${(n.group ? 13 : 12) * px}px ${family}`;
+
+/** Where the name of a row starts, from the middle of its circle. */
+const NAME_X = 22;
 
 /** About how wide the label of a node is at zoom 1. */
 const labelWidth = (n: DrawNode) => clip(n.label).length * (n.group || n.main ? 7 : 6.1);

@@ -7,12 +7,14 @@ import type {
   StructureResult,
 } from "@daedalyze/server/protocol";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { linkStart, refusal } from "../src/screens/graph/connect.ts";
-import { blob, within as inside, strandText } from "../src/screens/graph/GraphCanvas.tsx";
+import { squeeze } from "../src/screens/graph/draw.ts";
+import { blob, edgeOf, within as inside, strandText } from "../src/screens/graph/GraphCanvas.tsx";
 import {
   ancestors,
   buildTree,
+  bundled,
   frontier,
   type GKey,
   type GroupKey,
@@ -21,7 +23,7 @@ import {
 } from "../src/screens/graph/hierarchy.ts";
 import { GraphScreen } from "../src/screens/graph/index.tsx";
 import { useLayout } from "../src/screens/graph/layoutState.ts";
-import { LABEL_H, Simulation, seed } from "../src/screens/graph/sim.ts";
+import { LABEL_H, ROW_H, Simulation, seed, sunflower } from "../src/screens/graph/sim.ts";
 import { useNew } from "../src/shell/newState.ts";
 import { useUi } from "../src/store.ts";
 import { fakeTransport, recorded, renderWith, resetUi } from "./fake.tsx";
@@ -198,6 +200,49 @@ describe("graph hierarchy", () => {
     );
   });
 
+  it("folds the links into a crowded group to one line, and keeps the few", () => {
+    const tree = treeOf(big(60));
+    const every = new Set(tree.groups.keys());
+    const links = shownLinks(tree, frontier(tree, every));
+    const skills = [...tree.groups.keys()].find((k) => k.endsWith("/skill")) as GroupKey;
+    const crowd = (key: GKey) =>
+      ancestors(tree, key).includes(skills) ? skills : (undefined as GroupKey | undefined);
+    const { rest, folded } = bundled(links, crowd);
+    expect(folded).toHaveLength(10);
+    expect(rest.filter((l) => l.to === skills)).toEqual([
+      {
+        from: "a:x:main",
+        to: skills,
+        strands: { can: { types: { canInvoke: 10 }, count: 10, uses: 0, assumed: false } },
+        count: 10,
+      },
+    ]);
+    // Nothing is lost: every link is drawn or stands in such a line.
+    expect(rest.length - 1 + folded.length).toBe(links.length);
+    expect(bundled(links, () => undefined)).toEqual({ rest: links, folded: [] });
+  });
+
+  it("draws many links within one crowded group only at the node in focus", () => {
+    const link = (i: number) => ({
+      from: `n:a${i}` as GKey,
+      to: `n:a${i + 1}` as GKey,
+      strands: { set: { types: { references: 1 }, count: 1, uses: 0, assumed: false } },
+      count: 1,
+    });
+    const within = (n: number) =>
+      bundled(
+        Array.from({ length: n }, (_, i) => link(i)),
+        () => "g:x/document" as GroupKey,
+      );
+    expect(within(3)).toMatchObject({ rest: { length: 3 }, folded: { length: 0 } });
+    expect(within(20)).toMatchObject({ rest: { length: 0 }, folded: { length: 20 } });
+  });
+
+  it("shortens a name in the middle", () => {
+    expect(squeeze("strategies-note-12", 9)).toBe("stra…e-12");
+    expect(squeeze("short", 9)).toBe("short");
+  });
+
   it("says what a line is", () => {
     const strand = { types: { canInvoke: 3, used: 1 }, count: 4, uses: 5, assumed: false };
     expect(strandText("used", strand)).toBe("Used 5 times · can invoke (3)");
@@ -293,6 +338,152 @@ describe("graph layout", () => {
     );
     expect(sim.nodes.filter((n) => inside(a ?? [], n.x, n.y))).toHaveLength(12);
     expect(sim.nodes.filter((n) => inside(b ?? [], n.x, n.y))).toHaveLength(12);
+  });
+
+  it("leaves the other groups as they are when a big one opens beside them", () => {
+    const sim = new Simulation();
+    const node = (key: string, cluster: string, at: { x: number; y: number }) => ({
+      ...{ key, r: 14, hw: 40, cluster, outer: [cluster.split("/")[0] ?? ""] },
+      ...{ x: at.x, y: at.y, vx: 0, vy: 0 },
+    });
+    const others = Array.from({ length: 10 }, (_, i) =>
+      node(`o${i}`, i < 5 ? "a/k" : "b/k", seed(`o${i}`, { x: i < 5 ? 300 : -300, y: 0 }, 80)),
+    );
+    const size = (cluster: string) => {
+      const of = sim.nodes.filter((n) => n.cluster === cluster);
+      return Math.max(...of.flatMap((n) => of.map((m) => Math.hypot(n.x - m.x, n.y - m.y))));
+    };
+    const show = (docs: number) => {
+      const nodes = [
+        ...others,
+        ...Array.from({ length: docs }, (_, i) =>
+          node(`d${i}`, "c/docs", sunflower(i, { x: 0, y: 300 }, 46)),
+        ),
+      ];
+      // One file of each other group points at every document: two hubs.
+      const links = nodes.slice(10).flatMap((n) => [
+        { source: "o0", target: n.key, strength: 0.5 },
+        { source: "o5", target: n.key, strength: 0.5 },
+      ]);
+      sim.set(nodes, links);
+      sim.reheat(0.5);
+      sim.settle(999);
+    };
+    show(3);
+    const before = [size("a/k"), size("b/k")];
+    show(250);
+    for (const [i, cluster] of ["a/k", "b/k"].entries())
+      expect(size(cluster)).toBeLessThan((before[i] ?? 0) * 1.3);
+    // About as big as what is in it.
+    expect(size("c/docs")).toBeLessThan(2600);
+  });
+
+  it("opens a group around a node that somebody put somewhere", () => {
+    const sim = new Simulation();
+    const nodes = Array.from({ length: 12 }, (_, i) => ({
+      ...{ key: `n${i}`, r: 12, cluster: "g", outer: ["v"], vx: 0, vy: 0 },
+      ...(i === 0
+        ? { x: 2000, y: 900, fixed: true }
+        : { ...seed(`n${i}`, { x: 0, y: 0 }, 60), fresh: true }),
+    }));
+    sim.set(nodes, []);
+    sim.settle(999);
+    expect(sim.get("n0")).toMatchObject({ x: 2000, y: 900 });
+    for (const n of sim.nodes) expect(Math.hypot(n.x - 2000, n.y - 900)).toBeLessThan(500);
+  });
+
+  /** Two groups: a list of rows, and a few nodes. */
+  const lists = (rows: number, few = 6) => {
+    const sim = new Simulation();
+    const node = (key: string, cluster: string, more: object, i: number) => ({
+      ...{ key, r: 10, cluster, outer: ["v"], x: i, y: 0, vx: 0, vy: 0, fresh: true, ...more },
+    });
+    sim.set(
+      [
+        ...Array.from({ length: rows }, (_, i) => node(`r${i}`, "v/list", { row: 200 }, i)),
+        ...Array.from({ length: few }, (_, i) => node(`n${i}`, "v/few", { hw: 40 }, 900 + i)),
+      ],
+      [],
+    );
+    sim.settle(999);
+    return sim;
+  };
+  const spots = (sim: Simulation) =>
+    new Map(sim.nodes.map((n) => [n.key, `${Math.round(n.x)} ${Math.round(n.y)}`]));
+  const movedSince = (sim: Simulation, was: Map<string, string>) =>
+    [...spots(sim)].filter(([key, at]) => was.get(key) !== at).map(([key]) => key);
+  /** Drags a node over these points and lets it go at the last one, as the canvas does. */
+  const drag = (sim: Simulation, key: string, ...way: { x: number; y: number }[]) => {
+    const n = sim.get(key);
+    if (!n) throw new Error(key);
+    n.fixed = true;
+    sim.hold(key);
+    for (const at of way) {
+      Object.assign(n, { x: at.x, y: at.y });
+      sim.makeRoom(key);
+      sim.settle(200);
+    }
+    sim.drop();
+    sim.settle(200);
+  };
+
+  it("stands the nodes of a big group in columns, in their order", () => {
+    const sim = lists(60);
+    const rows = sim.nodes.filter((n) => n.row);
+    const columns = [...new Set(rows.map((n) => Math.round(n.x)))];
+    expect(columns.length).toBeGreaterThan(1);
+    // Down a column every row is a line further, and in the next it starts at the top again.
+    for (const [i, n] of rows.slice(1).entries()) {
+      const up = rows[i];
+      if (!up) continue;
+      if (Math.abs(n.x - up.x) < 1) expect(n.y - up.y).toBeCloseTo(ROW_H, 0);
+      else expect(n.x - up.x).toBeGreaterThan(200);
+    }
+    // Nothing else stands among them.
+    const [x0, x1] = [Math.min(...columns), Math.max(...columns) + 200];
+    const ys = rows.map((n) => n.y);
+    for (const n of sim.nodes.filter((n) => !n.row))
+      expect(n.x > x0 && n.x < x1 && n.y > Math.min(...ys) && n.y < Math.max(...ys)).toBe(false);
+  });
+
+  it("moves only the dragged node and what it lies on", () => {
+    const sim = lists(0, 8);
+    const was = spots(sim);
+    const target = sim.get("n5");
+    if (!target) throw new Error("n5");
+    // Past everything into the empty.
+    drag(sim, "n0", { x: target.x, y: target.y }, { x: target.x + 3000, y: target.y });
+    expect(movedSince(sim, was)).toEqual(["n0"]);
+    // Onto another one.
+    drag(sim, "n0", { x: target.x + 2, y: target.y });
+    expect(movedSince(sim, was)).toContain("n5");
+    for (const n of sim.nodes) {
+      if (n.key === "n0") continue;
+      const held = sim.get("n0");
+      if (held) expect(Math.hypot(n.x - held.x, n.y - held.y)).toBeGreaterThan(20);
+    }
+  });
+
+  it("swaps the row under a dragged one into the cell it left", () => {
+    const sim = lists(40);
+    const was = spots(sim);
+    const at = sim.get("r30");
+    if (!at) throw new Error("r30");
+    drag(sim, "r3", { x: at.x, y: at.y });
+    expect(movedSince(sim, was)).toEqual(["r3", "r30"]);
+    expect(spots(sim).get("r30")).toBe(was.get("r3"));
+    // The list stays also when the layout runs again.
+    sim.reheat(0.5);
+    sim.settle(999);
+    const rows = movedSince(sim, was).filter((key) => key.startsWith("r"));
+    expect(rows).toEqual(["r3", "r30"]);
+  });
+
+  it("ends a line to an open group at its rim", () => {
+    const outline = blob([{ x: 0, y: 0, r: 50 }], 0);
+    const edge = edgeOf(outline, { x: 0, y: 0 }, { x: 300, y: 0 });
+    expect(edge.x).toBeCloseTo(50, 0);
+    expect(edge.y).toBeCloseTo(0, 0);
   });
 
   it("starts from the same positions every time", () => {
@@ -568,9 +759,51 @@ describe("graph screen", () => {
     expect(within(details).getByRole("heading", { name: /^Loads at start/ })).toBeTruthy();
     fireEvent.click(within(details).getByRole("button", { name: "CLAUDE.md" }));
     expect(screen.getByRole("complementary", { name: "Details of CLAUDE.md" })).toBeTruthy();
-    // Esc lets go.
-    fireEvent.keyDown(screen.getByRole("complementary"), { key: "Escape" });
+    // Esc lets go, also when the focus is nowhere, as after a click on the graph.
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByRole("complementary")).toBeNull();
+    const row = within(tree).getByRole("button", { name: /^CLAUDE\.md/ });
+    expect(document.activeElement).toBe(row);
+    // So does Close, and the focus does not fall out of the page.
+    fireEvent.click(row);
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    fireEvent.click(close);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.activeElement).toBe(row);
+  });
+
+  it("is as it was left after a visit to another screen", async () => {
+    useUi.getState().showScreen("structure");
+    const first = renderWith(<GraphScreen />);
+    const tree = await outline();
+    fireEvent.click(within(tree).getByRole("button", { name: "Close Codex" }));
+    fireEvent.click(within(tree).getByRole("button", { name: /^code-reviewer/ }));
+    const left = count();
+    first.unmount();
+    renderWith(<GraphScreen />);
+    await outline();
+    expect(count()).toBe(left);
+    expect(screen.getByRole("complementary", { name: "Details of code-reviewer" })).toBeTruthy();
+  });
+
+  it("scrolls the outline to what is picked, and not the page", async () => {
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />);
+    const tree = await outline();
+    const box = (top: number, height: number) => ({ top, height, bottom: top + height }) as DOMRect;
+    const rects = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return this === tree ? box(100, 200) : box(700 - tree.scrollTop, 26);
+    });
+    onTestFinished(() => rects.mockRestore());
+    fireEvent.click(within(tree).getByRole("button", { name: /^code-reviewer/ }));
+    const at = 700 - tree.scrollTop;
+    expect(at).toBeGreaterThan(100);
+    expect(at + 26).toBeLessThanOrEqual(300);
+    expect(document.scrollingElement?.scrollTop ?? 0).toBe(0);
   });
 
   it("filters the links with the legend of their strokes", async () => {

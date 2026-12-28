@@ -470,6 +470,69 @@ export function shownLinks(
   return [...out.values()];
 }
 
+/** With more nodes than this side by side an open group is a crowd: a list, with the links into it folded. */
+export const CROWD = 12;
+
+/** More links than this between a node and one open group become one line. */
+const BUNDLE_FROM = 5;
+
+/**
+ * Folds the crowds of links: the links of one relation that go from one
+ * place into one open group, or come out of it, become a line to the group.
+ * `crowd` names the open group of a node that has many beside it. Returns
+ * what is drawn at rest, and the links that are folded into such lines.
+ */
+export function bundled(
+  links: readonly ShownLink[],
+  crowd: (key: GKey) => GroupKey | undefined,
+): { rest: ShownLink[]; folded: ShownLink[] } {
+  const rest: ShownLink[] = [];
+  const within = new Map<GroupKey, ShownLink[]>();
+  const crowds = new Map<string, { from: GKey; to: GKey; relation: Relation; of: ShownLink[] }>();
+  for (const link of links) {
+    const [a, b] = [crowd(link.from), crowd(link.to)];
+    if (a === b) {
+      const list = a && within.get(a);
+      if (list) list.push(link);
+      else if (a) within.set(a, [link]);
+      else rest.push(link);
+      continue;
+    }
+    const [from, to] = [a ?? link.from, b ?? link.to];
+    for (const relation of Object.keys(link.strands) as Relation[]) {
+      const k = `${from}\u0000${to}\u0000${relation}`;
+      const c = crowds.get(k);
+      if (c) c.of.push(link);
+      else crowds.set(k, { from, to, relation, of: [link] });
+    }
+  }
+  const folded: ShownLink[] = [];
+  // Many lines across one list would cross out its names: no line stands for them.
+  for (const links of within.values()) (links.length < BUNDLE_FROM ? rest : folded).push(...links);
+  for (const { from, to, relation, of } of crowds.values()) {
+    const parts = of.map((l): ShownLink => {
+      const strand = l.strands[relation] as Strand;
+      return { from: l.from, to: l.to, strands: { [relation]: strand }, count: strand.count };
+    });
+    if (parts.length < BUNDLE_FROM) {
+      rest.push(...parts);
+      continue;
+    }
+    folded.push(...parts);
+    const sum: Strand = { types: {}, count: 0, uses: 0, assumed: true };
+    for (const { strands } of parts) {
+      const strand = strands[relation] as Strand;
+      for (const [type, n] of Object.entries(strand.types) as [StructureLinkType, number][])
+        sum.types[type] = (sum.types[type] ?? 0) + n;
+      sum.count += strand.count;
+      sum.uses += strand.uses;
+      sum.assumed &&= strand.assumed;
+    }
+    rest.push({ from, to, strands: { [relation]: sum }, count: sum.count });
+  }
+  return { rest, folded };
+}
+
 /** The nodes `of` and the shown nodes linked to one of them. */
 export function neighbours(links: readonly ShownLink[], of: ReadonlySet<GKey>): Set<GKey> {
   const out = new Set<GKey>(of);
