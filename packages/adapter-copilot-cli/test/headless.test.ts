@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { HeadlessExit, RunRequest } from "@daedalyze/adapter-kit";
@@ -129,6 +129,25 @@ describe("Copilot CLI headless run", () => {
     const read = (path: string) => readFileSync(join(workdir, path), "utf8");
     expect(read(file)).toBe(agent("").replaceAll("\r\n", "\n"));
     expect(read(other)).toBe(agent(""));
+  });
+
+  it("never writes through a link that leads out of the working copy", async () => {
+    const own =
+      "---\ndescription: Reviews\nmcp-servers:\n  tracker:\n    command: node\n---\nReview.\n";
+    const outside = dirWith({ "rev.agent.md": own });
+    const workdir = dirWith({ "shared/in.agent.md": own, ".github/x": "" });
+    symlinkSync(outside, join(workdir, ".github/agents"), "junction");
+    await headless.prepare?.(workdir);
+    expect(readFileSync(join(outside, "rev.agent.md"), "utf8")).toBe(own);
+    rmSync(join(workdir, ".github/agents"));
+    symlinkSync(join(workdir, "shared"), join(workdir, ".github/agents"), "junction");
+    await headless.prepare?.(workdir);
+    expect(readFileSync(join(workdir, "shared/in.agent.md"), "utf8")).not.toContain("tracker");
+    if (process.platform !== "win32") {
+      symlinkSync(join(outside, "rev.agent.md"), join(workdir, "shared/rev.agent.md"));
+      await headless.prepare?.(workdir);
+      expect(readFileSync(join(outside, "rev.agent.md"), "utf8")).toBe(own);
+    }
   });
 
   it("reads the outcome, the reply of the main agent and tool inputs", async () => {
