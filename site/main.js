@@ -128,18 +128,37 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 
+/** A click on the picture puts a frame in its place, if `fits`; else the link opens as usual. */
+function playInPlace(stage, fits, attributes) {
+  const link = stage.querySelector("a");
+  link.addEventListener("click", (event) => {
+    const newTab = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (newTab || !fits()) return;
+    event.preventDefault();
+    const frame = document.createElement("iframe");
+    for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, value);
+    stage.replaceChildren(frame);
+    frame.focus();
+  });
+}
+
 // The demo starts in place where there is room for it; elsewhere the link opens it.
 const stage = document.querySelector("[data-stage]");
-const link = stage.querySelector("a");
-link.addEventListener("click", (event) => {
-  const newTab = event.ctrlKey || event.metaKey || event.shiftKey;
-  if (newTab || stage.clientWidth < 900) return;
-  event.preventDefault();
-  const frame = document.createElement("iframe");
-  frame.src = link.href;
-  frame.title = "The Live screen of Daedalyze on a demo session";
-  stage.replaceChildren(frame);
-  frame.focus();
+playInPlace(stage, () => stage.clientWidth >= 900, {
+  src: stage.querySelector("a").href,
+  title: "The Live screen of Daedalyze on a demo session",
+});
+
+// Nothing is asked of YouTube before the click, and its player without cookies is used.
+const film = document.querySelector("[data-film]");
+const id = new URL(film.querySelector("a").href).searchParams.get("v");
+playInPlace(film, () => true, {
+  src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,
+  title: "Video: do your AI agent skills actually help?",
+  allow: "autoplay; encrypted-media; fullscreen; picture-in-picture",
+  allowfullscreen: "",
+  // The player refuses to start when it cannot see which site it is on.
+  referrerpolicy: "strict-origin-when-cross-origin",
 });
 
 // The commands: one output at a time. Without this script all of them are shown.
