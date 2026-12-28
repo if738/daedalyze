@@ -25,5 +25,5 @@ The third part of the UX audit of the screen; the second is in `2026-12-28-struc
 
 ## Left
 
-- The outline as a tree with arrow keys (15), the table with a thousand rows (25), the smaller findings 16, 22, 27, 28, 32.
+- The other findings (15, 16, 22, 25, 27, 28, 32): done in `2026-12-28-structure-in-place.md`.
 - Not seen: the panel inside a real IDE, a touch screen, links that sessions used.

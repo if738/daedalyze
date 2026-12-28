@@ -56,6 +56,9 @@ export const ROW_H = 32;
 /** Below this the layout is at rest. */
 const REST = 0.004;
 
+/** How hard at most what gave way is drawn back to its place. */
+const BACK = 12;
+
 interface At {
   x: number;
   y: number;
@@ -107,6 +110,9 @@ interface Body {
   pinned: boolean;
   /** Where its parts gather. */
   home: At;
+  /** While only some nodes look for their place: all of it does, or a part of it does. */
+  free: boolean;
+  grows: boolean;
 }
 
 interface List {
@@ -131,6 +137,8 @@ const bodyOf = (key = "", parent?: Body, node?: SimNode): Body => ({
   r: 0,
   pinned: false,
   home: { x: 0, y: 0 },
+  free: true,
+  grows: false,
 });
 
 /** A list wider than high, as the canvas is, down the first column and on in the next. */
@@ -193,6 +201,14 @@ export class Simulation {
   private aside = new Map<SimNode, At>();
   private byKey = new Map<string, SimNode>();
   private root = bodyOf();
+  /** The nodes that look for their place; the others only give way. Without it, all of them. */
+  private loose: ReadonlySet<string> | undefined;
+  /** Where the others were: they go no farther than they have to. */
+  private anchors = new Map<string, At>();
+  /** Where the circles of the groups stood that are opening: they gather around that. */
+  private seats = new Map<string, At>();
+  /** What is in them. */
+  private seated = new Set<SimNode>();
   /** Every group, the outer ones before the ones inside. */
   private groups: Body[] = [];
   /** Links between two nodes of one group. */
@@ -259,6 +275,7 @@ export class Simulation {
       });
       Object.assign(g, centreOf(loose.length > 0 ? loose : g.nodes));
     }
+    this.mark();
     for (const kept of [this.homes, this.middles])
       for (const key of kept.keys()) if (!groups.has(key)) kept.delete(key);
     const upFrom = (b: Body): Body[] => (b.parent ? [b, ...upFrom(b.parent)] : [b]);
@@ -324,8 +341,40 @@ export class Simulation {
     return this.byKey.get(key);
   }
 
-  /** Wakes the layout up after a change; `alpha` 1 is a full restart. */
-  reheat(alpha = 0.6) {
+  private mark(b = this.root) {
+    for (const c of b.children) this.mark(c);
+    const { loose } = this;
+    const { node, children } = b;
+    b.free = !loose || (node ? loose.has(node.key) : children.every((c) => c.free));
+    b.grows = !!loose && (node ? loose.has(node.key) : children.some((c) => c.grows));
+  }
+
+  /**
+   * Wakes the layout up after a change; `alpha` 1 is a full restart. With `loose` only these
+   * nodes look for their place. The others stay, or move off what grows over them.
+   */
+  reheat(alpha = 0.6, loose?: ReadonlySet<string>) {
+    // One that is still on its way as a whole goes on.
+    const busy = this.alpha > REST;
+    if (busy && !this.loose) loose = undefined;
+    this.loose = busy && loose ? new Set([...(this.loose ?? []), ...loose]) : loose;
+    this.mark();
+    if (!busy || !this.loose) {
+      this.anchors.clear();
+      this.seats.clear();
+    }
+    for (const g of this.groups)
+      if (this.loose && g.free && !g.parent?.free && !this.seats.has(g.key))
+        this.seats.set(g.key, { x: g.x, y: g.y });
+    this.seated = new Set(
+      this.groups.flatMap((g) =>
+        this.seats.has(g.key) ? g.nodes.filter((n) => this.moves(n)) : [],
+      ),
+    );
+    if (this.loose)
+      for (const n of this.nodes)
+        if (!this.loose.has(n.key) && !this.anchors.has(n.key))
+          this.anchors.set(n.key, { x: n.x, y: n.y });
     this.alpha = Math.max(this.alpha, alpha);
     this.aside.clear();
     this.rest = undefined;
@@ -339,6 +388,20 @@ export class Simulation {
   hold(key: string) {
     this.held = key;
     this.rest = undefined;
+  }
+
+  /** Brings nodes back to where they were. */
+  goBack(to: ReadonlyMap<string, At>, atOnce = false) {
+    this.alpha = 0;
+    this.send(
+      new Map(
+        [...to].flatMap(([key, at]) => {
+          const n = this.byKey.get(key);
+          return n ? [[n, at] as const] : [];
+        }),
+      ),
+      atOnce,
+    );
   }
 
   /** Lets it go; with `back` what made room for it returns. */
@@ -480,7 +543,7 @@ export class Simulation {
       }
       const pins = g.nodes.filter((n) => n.fixed && n.key !== this.held);
       g.pinned = pins.length > 0;
-      g.home = { x: g.x, y: g.y };
+      g.home = this.seats.get(g.key) ?? { x: g.x, y: g.y };
       if (g.pinned) {
         // A group that was there stays where it was; one that opens goes to what was put.
         const known = this.homes.get(g.key);
@@ -494,8 +557,9 @@ export class Simulation {
     }
   }
 
-  /** One step. */
+  /** One step. A layout at rest stays as it is. */
   tick() {
+    if (!this.running) return;
     if (this.alpha <= REST && this.aside.size > 0) {
       this.stepAside();
       return;
@@ -504,7 +568,8 @@ export class Simulation {
     const alpha = this.alpha;
     this.measure();
     const push = (b: Body, x: number, y: number) => {
-      if (b.pinned) return;
+      // A group that has just opened stays where it was closed.
+      if (b.pinned || !b.free || !(b.node || !b.parent || b.parent.free)) return;
       for (const n of b.nodes) {
         n.vx += x;
         n.vy += y;
@@ -545,10 +610,14 @@ export class Simulation {
       const dy = b.y - a.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
       const f = ((d - (70 + a.r + b.r)) / d) * strength * alpha;
-      a.vx += dx * f * share;
-      a.vy += dy * f * share;
-      b.vx -= dx * f * (1 - share);
-      b.vy -= dy * f * (1 - share);
+      if (this.moves(a)) {
+        a.vx += dx * f * share;
+        a.vy += dy * f * share;
+      }
+      if (this.moves(b)) {
+        b.vx -= dx * f * (1 - share);
+        b.vy -= dy * f * (1 - share);
+      }
     }
     for (const { a, b, strength } of this.far) {
       const dx = b.x - a.x;
@@ -561,6 +630,7 @@ export class Simulation {
     }
     // A node leans to the side its links leave the group on, however many there are.
     for (const [n, others] of this.abroad) {
+      if (!this.moves(n)) continue;
       let x = 0;
       let y = 0;
       for (const o of others) {
@@ -586,6 +656,14 @@ export class Simulation {
     for (const c of root.children) {
       push(c, (-c.x * 0.05 * alpha) / this.aspect, -c.y * 0.05 * alpha * this.aspect);
     }
+    for (const node of nodes) {
+      const to = !this.moves(node) && this.anchors.get(node.key);
+      if (!to) continue;
+      const [dx, dy] = [to.x - node.x, to.y - node.y];
+      const f = Math.min(BACK * alpha, Math.hypot(dx, dy) * 0.1) / (Math.hypot(dx, dy) || 1);
+      node.vx += dx * f;
+      node.vy += dy * f;
+    }
     for (const g of root.lists) this.stepList(g);
     for (const node of nodes) {
       if (node.fixed) {
@@ -604,6 +682,8 @@ export class Simulation {
     for (const g of root.lists) this.middles.set(g.key, { x: g.x, y: g.y });
     this.alpha *= 0.985;
   }
+
+  private moves = (n: SimNode) => !this.loose || this.loose.has(n.key);
 
   private stepAside() {
     for (const [n, to] of this.aside) {
@@ -640,14 +720,16 @@ export class Simulation {
   private part() {
     const { nodes } = this;
     const move = (a: SimNode, b: SimNode, x: number, y: number) => {
-      const share = a.fixed || b.fixed ? 0.7 : 0.35;
+      // A group that opens stays, and what it grows over gives way.
+      const [p, q] = [this.seated.has(a), this.seated.has(b)];
+      const share = a.fixed ? 0 : b.fixed ? 1 : p === q ? 0.5 : p ? 0 : 1;
       if (!a.fixed) {
-        a.x -= x * share;
-        a.y -= y * share;
+        a.x -= x * share * 0.7;
+        a.y -= y * share * 0.7;
       }
       if (!b.fixed) {
-        b.x += x * share;
-        b.y += y * share;
+        b.x += x * (1 - share) * 0.7;
+        b.y += y * (1 - share) * 0.7;
       }
     };
     for (let i = 0; i < nodes.length; i++) {
@@ -707,7 +789,17 @@ export class Simulation {
           if (over <= 0) continue;
           // What somebody put there stays; else the smaller one gives way more. The
           // bigger one does too, or a node between two of them would be stuck.
-          const share = a.pinned ? 0 : b.pinned ? 1 : b.r / (a.r + b.r);
+          // While a group opens it stays, and what it grows over moves.
+          const stays = (g: Body) => g.pinned || (g.grows && !g.node);
+          const share = a.pinned
+            ? 0
+            : b.pinned
+              ? 1
+              : stays(a) !== stays(b)
+                ? stays(a)
+                  ? 0
+                  : 1
+                : b.r / (a.r + b.r);
           const f = (over * 0.3) / d;
           shift(a, -dx * f * share, -dy * f * share);
           shift(b, dx * f * (1 - share), dy * f * (1 - share));

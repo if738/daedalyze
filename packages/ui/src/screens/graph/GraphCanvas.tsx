@@ -127,7 +127,10 @@ export interface Aim {
 const FAR = 80;
 
 /** The radius of the arrow that a link is drawn from, in pixels of the screen. */
-const HANDLE = 8;
+const HANDLE = 10;
+
+/** How long the dots run along the used links of a node in focus: motion that goes on by itself ends within 5 s. */
+const FLOW_MS = 4800;
 
 export function GraphCanvas(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -167,6 +170,8 @@ export function GraphCanvas(props: Props) {
     names: [] as (Box & { key: GKey })[],
     /** The tags at the edge of the screen, in its pixels. */
     tags: [] as Tag[],
+    /** The node whose used links the dots run along, and since when. */
+    flow: undefined as { key: GKey; at: number } | undefined,
     /** The strand under the pointer. */
     link: undefined as string | undefined,
     /** The lit nodes, kept while they fade, and how far the rest is dimmed: 0..1. */
@@ -203,6 +208,12 @@ export function GraphCanvas(props: Props) {
     moved: kept?.moved ?? false,
     /** The areas of the open groups in the last frame. */
     areas: [] as Area[],
+    /** The groups that were opened, to be undone from the last one on when they close. */
+    opened: [] as Opened[],
+    /** Moves of the view by the user: after one the view does not go back by itself. */
+    hands: 0,
+    /** The group that just closed took the view back. */
+    back: false,
     /** The aim that is done with. */
     aim: props.aim,
     /** The request to fit that is done with. */
@@ -230,15 +241,39 @@ export function GraphCanvas(props: Props) {
       if (f) f.all++;
       else fresh.set(n.cluster, { all: 1, placed: 0 });
     }
+    // One group opened or closed; anything else that changes is not to be undone.
+    const now = new Set(nodes.map((n) => n.key));
+    const gone = [...shownBefore.keys()].filter((key) => !now.has(key as GKey));
+    const came = nodes.filter((n) => !shownBefore.has(n.key));
+    const closed = came.filter((n) => origin(n.key).inside.some((k) => shownBefore.has(k)));
+    const [opening] = gone.length === 1 && s.source === props.source ? gone : [];
+    const opens =
+      opening !== undefined &&
+      came.length > 0 &&
+      came.every((n) => origin(n.key).near.includes(opening as GKey));
+    const undo = closed.length === 1 && came.length === 1 ? undone(s.opened, came[0]?.key) : -1;
+    const before = s.opened[undo];
+    if (opens)
+      s.opened.push({
+        key: opening as GKey,
+        at: new Map(s.sim.nodes.map((n) => [n.key, { x: n.x, y: n.y }])),
+        view: { ...s.view, x: s.view.x + s.size.w / 2 },
+        moved: s.moved,
+        hands: s.hands,
+      });
+    else if (undo >= 0) s.opened.length = undo;
+    else if (came.length + gone.length > 0) s.opened = [];
     const far = nodes.length > FAR;
     const next: SimNode[] = nodes.map((n) => {
       const put = props.places.get(n.key);
-      const known = put ?? shownBefore.get(n.key) ?? s.positions.get(n.key);
-      let at = known;
+      const shut = closed.includes(n);
+      const known = put ?? shownBefore.get(n.key) ?? (shut ? undefined : s.positions.get(n.key));
+      let at: Point | undefined = known;
       if (!at) {
         const posOf = (k: string) => shownBefore.get(k) ?? s.positions.get(k);
         const where = origin(n.key);
-        let from = where.inside.map(posOf).filter(Boolean) as { x: number; y: number }[];
+        const inside = shut ? where.inside.map((k) => shownBefore.get(k)) : where.inside.map(posOf);
+        let from = inside.filter(Boolean) as { x: number; y: number }[];
         if (from.length === 0) {
           const near = where.near.map(posOf).find(Boolean);
           from = near ? [near] : [];
@@ -250,8 +285,9 @@ export function GraphCanvas(props: Props) {
             }
           : { x: 0, y: 0 };
         const f = n.cluster ? fresh.get(n.cluster) : undefined;
-        at =
-          f && f.all > CROWD && from.length
+        at = shut
+          ? centre
+          : f && f.all > CROWD && from.length
             ? sunflower(f.placed++, centre, 46)
             : seed(n.key, centre, from.length ? 40 + n.r * 2 : 220);
       }
@@ -273,6 +309,17 @@ export function GraphCanvas(props: Props) {
         ...(put ? { fixed: true } : {}),
       };
     });
+    // An opened group stands around the place of its circle, also when it was elsewhere before.
+    const circle = opens ? shownBefore.get(opening as string) : undefined;
+    const inside = next.filter((n) => !n.fixed && !shownBefore.has(n.key));
+    if (circle && inside.length > 0) {
+      const mean = (axis: "x" | "y") => inside.reduce((sum, n) => sum + n[axis], 0) / inside.length;
+      const [dx, dy] = [circle.x - mean("x"), circle.y - mean("y")];
+      for (const n of inside) {
+        n.x += dx;
+        n.y += dy;
+      }
+    }
     const degree = new Map<string, number>();
     for (const l of links) {
       degree.set(l.from, (degree.get(l.from) ?? 0) + 1);
@@ -308,7 +355,19 @@ export function GraphCanvas(props: Props) {
     // The view stays. Only the whole graph stays whole when the data change, and a
     // filter that leaves nothing in sight shows what there is.
     if (!same && (refreshed ? !s.moved : !inSight(s))) s.follow = "all";
-    s.sim.reheat(0.5);
+    // What was there stays, as far as nothing grows over it.
+    const old = nodes.some((n) => shownBefore.has(n.key));
+    const looking = new Set<string>(came.filter((n) => !closed.includes(n)).map((n) => n.key));
+    if (before) {
+      s.sim.goBack(before.at, calm());
+      if (s.hands === before.hands) {
+        s.back = true;
+        s.follow = { view: { ...before.view, x: before.view.x - s.size.w / 2 } };
+        s.moved = before.moved;
+      }
+    } else if (!old) s.sim.reheat(0.5);
+    // Other links, or fewer nodes, take no room.
+    else if (came.length > 0) s.sim.reheat(looking.size > 0 ? 0.5 : 0.1, looking);
     wake();
   }, [props.nodes, props.links]);
 
@@ -328,7 +387,9 @@ export function GraphCanvas(props: Props) {
     const [one] = changed;
     if (!one) return;
     // Only what the node lies on gives way; one that is let go finds its place among all.
+    s.opened = [];
     if (changed.length === 1 && one.fixed) s.sim.makeRoom(one.key, calm());
+    else if (changed.length === 1) s.sim.reheat(0.25, new Set([one.key]));
     else s.sim.reheat(0.25);
     wake();
   }, [props.places]);
@@ -338,6 +399,7 @@ export function GraphCanvas(props: Props) {
     const s = state.current;
     if (props.fit !== s.fit) {
       s.fit = props.fit;
+      s.hands++;
       s.moved = false;
       s.follow = "all";
       if (!s.sim.running) fitView(s);
@@ -350,6 +412,10 @@ export function GraphCanvas(props: Props) {
     const s = state.current;
     if (!props.aim || props.aim === s.aim) return;
     s.aim = props.aim;
+    if (s.back) {
+      s.back = false;
+      return;
+    }
     s.follow = { keys: props.aim.keys };
     s.moved = true;
     wake();
@@ -365,6 +431,7 @@ export function GraphCanvas(props: Props) {
     const by = k / from.k;
     const middle = -s.cover / 2;
     s.follow = { view: { x: middle + (from.x - middle) * by, y: from.y * by, k } };
+    s.hands++;
     s.moved = true;
     wake();
   }, [props.zoom]);
@@ -578,6 +645,8 @@ export function GraphCanvas(props: Props) {
     // A crowd of links thins out, so that the nodes and the used links stand out.
     const many = Math.min(1, Math.max(0.45, (70 / strands.length) ** 0.8));
     let flowing = false;
+    if (s.flow?.key !== focus) s.flow = focus && { key: focus, at: performance.now() };
+    const ran = s.flow ? performance.now() - s.flow.at : 0;
     for (const st of strands) {
       const on =
         !!heart && [st.link.from, st.link.to].some((end) => end === focus || heart.has(end));
@@ -645,9 +714,10 @@ export function GraphCanvas(props: Props) {
         ctx.fill();
       }
       // Calls run along the used links of the node in focus.
-      if (on && st.relation === "used" && !calm()) {
+      if (on && st.relation === "used" && !calm() && ran < FLOW_MS) {
         flowing = true;
-        const t0 = (performance.now() / 1600) % 1;
+        const t0 = (ran / 1600) % 1;
+        ctx.globalAlpha = Math.min(1, (FLOW_MS - ran) / 400);
         ctx.fillStyle = c.bg;
         for (const t of [t0, (t0 + 0.5) % 1]) {
           const p = along(st, t);
@@ -1135,12 +1205,15 @@ export function GraphCanvas(props: Props) {
     sx: number,
     sy: number,
   ) => {
-    const s = state.current;
-    const [ends, what] = el.children;
-    el.hidden = false;
-    if (ends) ends.textContent = `${nameOf(from)} → ${nameOf(to)}`;
-    if (what) what.textContent = text;
     el.dataset.relation = relation;
+    sayTip(el, `${nameOf(from)} → ${nameOf(to)}`, text, sx, sy);
+  };
+  const sayTip = (el: HTMLDivElement, head: string, text: string, sx: number, sy: number) => {
+    const s = state.current;
+    const [first, second] = el.children;
+    el.hidden = false;
+    if (first) first.textContent = head;
+    if (second) second.textContent = text;
     const left = Math.min(sx + 14, s.size.w - el.offsetWidth - 8);
     const top = sy + 16 + el.offsetHeight > s.size.h ? sy - el.offsetHeight - 10 : sy + 16;
     el.style.transform = `translate(${Math.max(left, 8)}px, ${top}px)`;
@@ -1169,6 +1242,7 @@ export function GraphCanvas(props: Props) {
     const at = toWorld(from);
     const { sx, sy } = toWorld(to);
     s.follow = undefined;
+    s.hands++;
     s.moved = true;
     const k = Math.min(Math.max(s.view.k * by, MIN_ZOOM), MAX_ZOOM);
     s.view = { x: sx - s.size.w / 2 - at.x * k, y: sy - s.size.h / 2 - at.y * k, k };
@@ -1310,6 +1384,7 @@ export function GraphCanvas(props: Props) {
             s.drag.moved += Math.abs(e.clientX - s.drag.x) + Math.abs(e.clientY - s.drag.y);
             if (s.drag.moved > 3) {
               s.follow = undefined;
+              s.hands++;
               s.moved = true;
             }
             s.drag.x = e.clientX;
@@ -1334,6 +1409,14 @@ export function GraphCanvas(props: Props) {
           }
           const st = key || read || go ? undefined : strandAt(at.x, at.y);
           showTip(st, at.sx, at.sy);
+          if (handle && tip.current)
+            sayTip(
+              tip.current,
+              "Drag to an agent",
+              "It is asked to take work from here",
+              at.sx,
+              at.sy,
+            );
           if (st?.key !== s.link) {
             s.link = st?.key;
             wake();
@@ -1404,6 +1487,22 @@ export function GraphCanvas(props: Props) {
       </div>
     </div>
   );
+}
+
+/** What the graph looked like before a group was opened. */
+interface Opened {
+  key: GKey;
+  at: Map<string, Point>;
+  /** Its `x` is from the left edge: the details may open or close meanwhile. */
+  view: { x: number; y: number; k: number };
+  moved: boolean;
+  hands: number;
+}
+
+/** Which opening a closing group undoes: its own, when only groups inside it were opened since. */
+function undone(opened: readonly Opened[], key: GKey | undefined): number {
+  const at = opened.findLastIndex((o) => o.key === key);
+  return opened.slice(at + 1).every((o) => o.key.startsWith(`${key}/`)) ? at : -1;
 }
 
 interface Box {

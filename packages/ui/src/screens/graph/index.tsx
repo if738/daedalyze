@@ -25,6 +25,7 @@ import type {
 import { visible } from "@daedalyze/server/visible";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  type KeyboardEvent as KeyPress,
   type ReactNode,
   type RefObject,
   useCallback,
@@ -60,7 +61,7 @@ import { MiddleCut } from "../../ui/MiddleCut.tsx";
 import { LinkButton, PlaceLink } from "../../ui/PlaceLink.tsx";
 import { LevelTag } from "../../ui/primitives.tsx";
 import { useViewChoice, useViewSet } from "../../view.ts";
-import { handsFrom, linkStart, refusal } from "./connect.ts";
+import { handsFrom, linkStart, refusal, whyNoHandOff } from "./connect.ts";
 import {
   type Aim,
   type DrawNode,
@@ -122,11 +123,11 @@ const STATUS_TEXT: Record<UseStatus, (leaf: Leaf) => string> = {
   nosessions: () => "no session of its vendor imported",
 };
 
-const LEVEL_TEXT: Record<Group["level"], string> = {
-  vendor: "Vendor",
-  kind: "Kind",
-  folder: "Folder",
-};
+/** What a group is: many vendors have one called Documents. */
+const levelText = (g: Group): string =>
+  g.level === "vendor"
+    ? "Vendor"
+    : `${g.level === "kind" ? "Group" : "Folder"} of ${vendorLabel(g.vendor)}`;
 
 /** The page of a component or an agent; an agent that the config lacks is known from the sessions. */
 function pageOf({ agent, item }: Leaf): AppPlace {
@@ -397,7 +398,7 @@ export function GraphScreen() {
   const outline = useRef<HTMLElement>(null);
   /** Lets go of the selection. The focus, which may be in the details, goes to its row. */
   const letGo = () => {
-    const row = outline.current?.querySelector<HTMLElement>("[data-selected] .dz-goname");
+    const row = outline.current?.querySelector<HTMLElement>('[aria-selected="true"]');
     setSelected(undefined);
     if (!outline.current?.contains(document.activeElement)) row?.focus({ preventScroll: true });
   };
@@ -620,8 +621,9 @@ export function GraphScreen() {
           </span>
         )}
         <span className="dz-mcount" role="status">
-          {plural(shown.length, "node")} of {plural(tree.leaves.size, "item")} ·{" "}
-          {plural(links.length, "link")}
+          {view === "graph"
+            ? `${plural(tree.leaves.size, "item")} as ${plural(shown.length, "node")} · ${plural(links.length, "link")}`
+            : `${plural(tree.leaves.size, "item")}${found ? `, ${formatNumber(found.length)} found` : ""}`}
         </span>
       </div>
       {tree.leaves.size === 0 ? (
@@ -714,7 +716,7 @@ export function GraphScreen() {
       ) : (
         <>
           {shelf}
-          <GraphTable tree={tree} hidden={hidden} />
+          <GraphTable tree={tree} hidden={hidden} filter={filter} found={found} />
         </>
       )}
       <Legend
@@ -935,105 +937,154 @@ function Outline({
   };
   // What the filter lists may be in a closed group.
   const pick = (key: GKey) => (inside && key !== selected ? onFind(key) : onSelect(key));
-  const setFilter = (filter: string) => useLayout.setState({ filter });
+  // One stop of the Tab key: the row that had the focus last, else the selected one, else the first.
+  const [last, setLast] = useState<GKey>();
+  const listed = (key: GKey | undefined): key is GKey =>
+    key !== undefined &&
+    (isGroup(key) ? tree.groups.has(key) : tree.leaves.has(key)) &&
+    (inside ? inside.has(key) : ancestors(tree, key).every((g) => open.has(g)));
+  const first = tree.roots.find((r) => !inside || inside.has(r));
+  const stop = listed(last) ? last : listed(selected) ? selected : first;
+  const itemOf = (el: EventTarget) => (el as Element).closest<HTMLElement>('[role="treeitem"]');
+  const onKey = (e: KeyPress<HTMLUListElement>) => {
+    const item = itemOf(e.target);
+    const key = item?.dataset.key as GKey | undefined;
+    if (!item || !key || e.ctrlKey || e.metaKey || e.altKey) return;
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+    const at = all.indexOf(item);
+    const isOpen = item.getAttribute("aria-expanded");
+    let to: HTMLElement | null | undefined;
+    if (e.key === "ArrowDown") to = all[at + 1];
+    else if (e.key === "ArrowUp") to = all[at - 1];
+    else if (e.key === "Home") to = all[0];
+    else if (e.key === "End") to = all.at(-1);
+    else if (e.key === "ArrowRight") {
+      if (isOpen === "true") to = all[at + 1];
+      else if (isOpen && isGroup(key)) onToggle(key);
+    } else if (e.key === "ArrowLeft") {
+      // What the filter lists is open whatever is said here.
+      if (isOpen === "true" && !inside && isGroup(key)) onToggle(key);
+      else to = item.parentElement && itemOf(item.parentElement);
+    } else if (e.key === "Enter" || e.key === " ") pick(key);
+    else return;
+    e.preventDefault();
+    to?.focus();
+  };
   const row = (key: GKey, depth: number): ReactNode => {
     if (inside && !inside.has(key)) return null;
-    const pad = { paddingLeft: 4 + depth * 14 };
-    if (isGroup(key)) {
-      const g = tree.groups.get(key) as Group;
-      const label = groupLabel(g);
-      const isOpen = inside !== undefined || open.has(key);
-      return (
-        <li key={key}>
-          <div className="dz-gorow" style={pad} data-selected={selected === key ? "" : undefined}>
-            {inside ? (
-              <span className="dz-gotoggle" aria-hidden="true" />
-            ) : (
-              <button
-                type="button"
-                className="dz-gotoggle"
-                aria-expanded={isOpen}
-                aria-label={`${isOpen ? "Close" : "Open"} ${label}`}
-                onClick={() => onToggle(key)}
-              >
-                <Icon name="forward" size={12} />
-              </button>
-            )}
-            <button
-              type="button"
-              className="dz-goname"
-              // The label is in two pieces, to be cut between them.
-              aria-label={`${label} ${formatNumber(inside?.get(key) ?? g.leaves)}`}
-              aria-pressed={selected === key}
-              onClick={() => pick(key)}
-            >
-              <KindIcon kind={g.kind ?? "vendors"} size={15} />
-              <span className="dz-golabel" title={label}>
-                <MiddleCut end={6} text={label} />
-              </span>
-              <span className="dz-gocount">{formatNumber(inside?.get(key) ?? g.leaves)}</span>
-            </button>
-          </div>
-          {isOpen && <ul>{g.children.map((c) => row(c, depth + 1))}</ul>}
-        </li>
-      );
-    }
-    const l = tree.leaves.get(key) as Leaf;
+    const g = isGroup(key) ? (tree.groups.get(key) as Group) : undefined;
+    const l = isGroup(key) ? undefined : (tree.leaves.get(key) as Leaf);
+    const label = g ? groupLabel(g) : (l as Leaf).name;
+    const isOpen = !!g && (inside !== undefined || open.has(key as GroupKey));
+    const count = g && (inside?.get(key) ?? g.leaves);
     return (
-      <li key={key}>
-        <div className="dz-gorow" style={pad} data-selected={selected === key ? "" : undefined}>
-          <span className="dz-gotoggle" aria-hidden="true" />
-          <button
-            type="button"
-            className="dz-goname"
-            aria-label={l.name}
-            aria-pressed={selected === key}
-            data-dead={l.status === "dead" ? "" : undefined}
-            data-ghost={l.agent?.ghost ? "" : undefined}
-            onClick={() => pick(key)}
-          >
-            <KindIcon kind={l.kind} size={15} />
-            <span className="dz-golabel" title={l.file ? `${l.name}\n${l.file}` : l.name}>
-              <MiddleCut end={6} text={l.name} />
+      <li
+        key={key}
+        role="treeitem"
+        data-key={key}
+        tabIndex={key === stop ? 0 : -1}
+        // The label is in two pieces, to be cut between them.
+        aria-label={count === undefined ? label : `${label}, ${plural(count, "item")}`}
+        aria-level={depth + 1}
+        aria-selected={selected === key}
+        aria-expanded={g ? isOpen : undefined}
+      >
+        <div
+          className="dz-gorow"
+          style={{ paddingLeft: 4 + depth * 14 }}
+          data-selected={selected === key ? "" : undefined}
+          data-dead={l?.status === "dead" ? "" : undefined}
+          data-ghost={l?.agent?.ghost ? "" : undefined}
+        >
+          <span className="dz-gotoggle" data-toggle={g && !inside ? "" : undefined}>
+            {g && !inside && <Icon name="forward" size={12} />}
+          </span>
+          <span className="dz-goname">
+            <KindIcon kind={g ? (g.kind ?? "vendors") : (l as Leaf).kind} size={15} />
+            <span className="dz-golabel" title={l?.file ? `${label}\n${l.file}` : label}>
+              <MiddleCut end={6} text={label} />
             </span>
-          </button>
+            {count !== undefined && <span className="dz-gocount">{formatNumber(count)}</span>}
+          </span>
         </div>
+        {/* biome-ignore lint/a11y/useSemanticElements: the group of a tree, not of a form */}
+        {isOpen && <ul role="group">{g?.children.map((c) => row(c, depth + 1))}</ul>}
       </li>
     );
   };
   return (
     <nav className="dz-goutline" aria-label="Outline" ref={nav}>
-      <div className="dz-gofind">
-        <Icon name="search" size={14} />
-        <input
-          type="search"
-          aria-label="Filter by name or path"
-          placeholder="Filter by name or path"
-          title="Enter: the next one. Shift+Enter: the one before"
-          spellCheck={false}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") step(e.shiftKey ? -1 : 1);
-            else if (e.key !== "Escape") return;
-            else if (filter) setFilter("");
-            else if (selected) onLetGo();
-            else return;
-            e.preventDefault();
-          }}
-        />
-        <output>
-          {found && (at >= 0 ? `${at + 1} of ${found.length}` : formatNumber(found.length))}
-        </output>
-      </div>
+      <FilterField
+        title="Enter: the next one. Shift+Enter: the one before"
+        count={found && (at >= 0 ? `${at + 1} of ${found.length}` : formatNumber(found.length))}
+        filter={filter}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") step(e.shiftKey ? -1 : 1);
+          else if (e.key === "ArrowDown")
+            nav.current?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]')?.focus();
+          else if (e.key === "Escape" && selected) onLetGo();
+          else return;
+          e.preventDefault();
+        }}
+      />
       <div className="dz-golist" ref={scroll}>
         {found?.length === 0 ? (
           <p>No component with this in its name or path</p>
         ) : (
-          <ul>{tree.roots.map((r) => row(r, 0))}</ul>
+          <ul
+            // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a tree in the way of the ARIA patterns
+            role="tree"
+            aria-label="Groups and components"
+            onKeyDown={onKey}
+            onFocus={(e) => setLast(itemOf(e.target)?.dataset.key as GKey | undefined)}
+            onClick={(e) => {
+              const key = itemOf(e.target)?.dataset.key as GKey | undefined;
+              if (!key) return;
+              if (isGroup(key) && (e.target as Element).closest("[data-toggle]")) onToggle(key);
+              else pick(key);
+            }}
+          >
+            {tree.roots.map((r) => row(r, 0))}
+          </ul>
         )}
       </div>
     </nav>
+  );
+}
+
+/** Filters the outline and the table by name or path. Escape clears it. */
+function FilterField({
+  filter,
+  count,
+  title,
+  onKeyDown,
+}: {
+  filter: string;
+  count: string | undefined;
+  title?: string;
+  onKeyDown?: (e: KeyPress<HTMLInputElement>) => void;
+}) {
+  const setFilter = (filter: string) => useLayout.setState({ filter });
+  return (
+    <div className="dz-gofind">
+      <Icon name="search" size={14} />
+      <input
+        type="search"
+        aria-label="Filter by name or path"
+        placeholder="Filter by name or path"
+        title={title}
+        spellCheck={false}
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && filter) {
+            setFilter("");
+            e.preventDefault();
+          } else onKeyDown?.(e);
+        }}
+      />
+      <output>{count}</output>
+    </div>
   );
 }
 
@@ -1095,7 +1146,7 @@ function Details({
     const listed = allOf === nodeKey ? g.children.length : Math.min(g.children.length, 40);
     return (
       <aside className="dz-sdetails" aria-label={`Details of ${name}`}>
-        {head(g.kind ?? "vendors", LEVEL_TEXT[g.level])}
+        {head(g.kind ?? "vendors", levelText(g))}
         <dl className="dz-sd-facts">
           <dt>Inside</dt>
           <dd>{plural(g.leaves, "item")}</dd>
@@ -1349,6 +1400,7 @@ function Details({
         )}
       </div>
       {kept && <p className="dz-sd-none">{kept}</p>}
+      {whyNoHandOff(leaf) && <p className="dz-sd-none">{whyNoHandOff(leaf)}</p>}
       {item && <RunHold item={item} />}
       {own.length === 0 && <p className="dz-sd-none">No link to show.</p>}
       {sections.map((s) => (
@@ -1595,15 +1647,50 @@ function LinkFacts({ link }: { link: StructureLink }) {
 
 // ---------- table ----------
 
-function GraphTable({ tree, hidden }: { tree: Tree; hidden: ReadonlySet<StructureLinkType> }) {
+/** Rows of the table that are drawn at once: a thousand take seconds. */
+const PAGE = 100;
+
+interface Row {
+  leaf: Leaf;
+  path: string;
+}
+const SORTS = {
+  name: ({ leaf }: Row) => leaf.name,
+  vendor: ({ leaf }: Row) => vendorLabel(leaf.vendor),
+  group: ({ path }: Row) => path || undefined,
+  layer: ({ leaf }: Row) => leaf.item?.layer,
+  tokens: ({ leaf }: Row) =>
+    leaf.agent
+      ? leaf.agent.ghost
+        ? undefined
+        : leaf.agent.total
+      : (leaf.item?.tokens ?? undefined),
+  use: ({ leaf }: Row) =>
+    leaf.status || leaf.agent?.sessions !== undefined ? leaf.uses : undefined,
+};
+type SortBy = keyof typeof SORTS;
+
+function GraphTable({
+  tree,
+  hidden,
+  filter,
+  found,
+}: {
+  tree: Tree;
+  hidden: ReadonlySet<StructureLinkType>;
+  filter: string;
+  found: readonly GKey[] | undefined;
+}) {
   // Leaves in the order of the outline, each with the path of its groups.
-  const rows: { leaf: Leaf; path: string }[] = [];
+  const rows: Row[] = [];
+  const wanted = found && new Set(found);
   const walk = (key: GKey, path: string[]) => {
     if (isGroup(key)) {
       const g = tree.groups.get(key) as Group;
       const next = g.level === "vendor" ? path : [...path, groupLabel(g)];
       for (const c of g.children) walk(c, next);
-    } else rows.push({ leaf: tree.leaves.get(key) as Leaf, path: path.join(" / ") });
+    } else if (!wanted || wanted.has(key))
+      rows.push({ leaf: tree.leaves.get(key) as Leaf, path: path.join(" / ") });
   };
   for (const r of tree.roots) walk(r, []);
   const MAX_NAMES = 6;
@@ -1619,67 +1706,108 @@ function GraphTable({ tree, hidden }: { tree: Tree; hidden: ReadonlySet<Structur
       return [`${LINK_META[t][side]}: ${names.slice(0, MAX_NAMES).join(", ")}${more}`];
     });
   };
+  const [sort, setSort] = useState<{ by: SortBy; down: boolean }>();
+  const [upTo, setUpTo] = useState(PAGE);
+  const sorted = sort
+    ? rows.toSorted((a, b) => {
+        const [x, y] = [SORTS[sort.by](a), SORTS[sort.by](b)];
+        // What has no value comes last either way.
+        if (x === undefined || y === undefined)
+          return Number(x === undefined) - Number(y === undefined);
+        const way =
+          typeof x === "number" && typeof y === "number"
+            ? x - y
+            : String(x).localeCompare(String(y));
+        return sort.down ? -way : way;
+      })
+    : rows;
+  const head = (by: SortBy, label: string, tag?: ReactNode) => (
+    <th scope="col" aria-sort={sort?.by !== by ? "none" : sort.down ? "descending" : "ascending"}>
+      <button
+        type="button"
+        className="dz-gsort"
+        data-down={sort?.by === by && sort.down ? "" : undefined}
+        // Numbers the biggest first; the third click brings the order of the outline back.
+        onClick={() => {
+          const first = by === "tokens" || by === "use";
+          if (sort?.by !== by) setSort({ by, down: first });
+          else setSort(sort.down === first ? { by, down: !first } : undefined);
+        }}
+      >
+        {label}
+        {sort?.by === by && <Icon name="forward" size={11} />}
+      </button>
+      {tag && <> {tag}</>}
+    </th>
+  );
   return (
-    <div className="dz-wtable-wrap">
-      <table className="dz-wtable">
-        <caption className="sr-only">
-          Agents and components of the harness by group, with their links
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Component</th>
-            <th scope="col">Vendor</th>
-            <th scope="col">Group</th>
-            <th scope="col">Layer</th>
-            <th scope="col">
-              Tokens <OriginTag origin="est" />
-            </th>
-            <th scope="col">Links out</th>
-            <th scope="col">Links in</th>
-            <th scope="col">
-              Use <OriginTag origin="logs" />
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ leaf, path }) => (
-            <tr key={leaf.key}>
-              <th scope="row">
-                <PlaceLink place={pageOf(leaf)}>{leaf.name}</PlaceLink>
-              </th>
-              <td>{vendorLabel(leaf.vendor)}</td>
-              <td>{path}</td>
-              <td>{leaf.item?.layer ?? "—"}</td>
-              <td>
-                {leaf.agent
-                  ? leaf.agent.ghost
-                    ? "—"
-                    : `${formatNumber(leaf.agent.total)} at start`
-                  : leaf.item?.tokens == null
-                    ? "—"
-                    : formatNumber(leaf.item.tokens)}
-              </td>
-              <td>
-                {describe(leaf.key, "out").map((t) => (
-                  <div key={t}>{t}</div>
-                ))}
-              </td>
-              <td>
-                {describe(leaf.key, "in").map((t) => (
-                  <div key={t}>{t}</div>
-                ))}
-              </td>
-              <td data-status={leaf.status} className="dz-wtable-st">
-                {leaf.status
-                  ? STATUS_TEXT[leaf.status](leaf)
-                  : leaf.agent?.sessions !== undefined
-                    ? `ran in ${plural(leaf.agent.sessions, "session")}`
-                    : ""}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="dz-gtable">
+      <FilterField filter={filter} count={found && formatNumber(found.length)} />
+      {rows.length === 0 && <p>No component with this in its name or path</p>}
+      {rows.length > 0 && (
+        <div className="dz-wtable-wrap">
+          <table className="dz-wtable">
+            <caption className="sr-only">
+              Agents and components of the harness by group, with their links
+            </caption>
+            <thead>
+              <tr>
+                {head("name", "Component")}
+                {head("vendor", "Vendor")}
+                {head("group", "Group")}
+                {head("layer", "Layer")}
+                {head("tokens", "Tokens", <OriginTag origin="est" />)}
+                <th scope="col">Links out</th>
+                <th scope="col">Links in</th>
+                {head("use", "Use", <OriginTag origin="logs" />)}
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.slice(0, upTo).map(({ leaf, path }) => (
+                <tr key={leaf.key}>
+                  <th scope="row">
+                    <PlaceLink place={pageOf(leaf)}>{leaf.name}</PlaceLink>
+                  </th>
+                  <td>{vendorLabel(leaf.vendor)}</td>
+                  <td>{path}</td>
+                  <td>{leaf.item?.layer ?? "—"}</td>
+                  <td>
+                    {leaf.agent
+                      ? leaf.agent.ghost
+                        ? "—"
+                        : `${formatNumber(leaf.agent.total)} at start`
+                      : leaf.item?.tokens == null
+                        ? "—"
+                        : formatNumber(leaf.item.tokens)}
+                  </td>
+                  <td>
+                    {describe(leaf.key, "out").map((t) => (
+                      <div key={t}>{t}</div>
+                    ))}
+                  </td>
+                  <td>
+                    {describe(leaf.key, "in").map((t) => (
+                      <div key={t}>{t}</div>
+                    ))}
+                  </td>
+                  <td data-status={leaf.status} className="dz-wtable-st">
+                    {leaf.status
+                      ? STATUS_TEXT[leaf.status](leaf)
+                      : leaf.agent?.sessions !== undefined
+                        ? `ran in ${plural(leaf.agent.sessions, "session")}`
+                        : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows.length > upTo && (
+        <Button kind="secondary" size="sm" onClick={() => setUpTo((n) => n + PAGE)}>
+          Show {Math.min(PAGE, rows.length - upTo)} more of {formatNumber(rows.length)}
+        </Button>
+      )}
     </div>
   );
 }
@@ -1706,7 +1834,7 @@ function Legend({
         </span>
       ))}
       <span>number in a circle = items inside, a double-click opens the group</span>
-      <span>arrow at a node = drag it to an agent to hand work on</span>
+      <span>round arrow at a skill, command or subagent = drag it to an agent to hand work on</span>
       {asked && <span>long dashes = only a text asks for it, the model can leave it out</span>}
       {assumed && <span>dotted line = the vendor docs do not say for sure</span>}
       {!sessions && <span>import the logs to see which links the sessions used</span>}

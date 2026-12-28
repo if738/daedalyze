@@ -44,6 +44,11 @@ afterEach(() => {
 });
 
 const data = () => recorded<StructureResult>("structure/get");
+/** The arrow that opens and closes a group in the outline. */
+const arrowOf = (tree: HTMLElement, name: string) =>
+  within(tree)
+    .getByRole("treeitem", { name: new RegExp(`^${name}, `) })
+    .querySelector("[data-toggle]") as HTMLElement;
 const treeOf = (s: StructureResult, ghosts = false) =>
   buildTree(
     ghosts ? s : { ...s, agents: s.agents.filter((a) => !a.ghost) },
@@ -593,6 +598,63 @@ describe("graph layout", () => {
     expect(rows).toEqual(["r3", "r30"]);
   });
 
+  it("grows an opened group in its place, and moves only what it grows over", () => {
+    const node = (key: string, x: number, y: number, cluster?: string) => ({
+      key,
+      r: 12,
+      hw: 20,
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      ...(cluster ? { cluster } : {}),
+    });
+    const sim = new Simulation();
+    const others = [node("near", 60, 0), node("far", 900, 0), node("off", 0, -900)];
+    sim.set([node("g", 0, 0), ...others], [{ source: "far", target: "near", strength: 1 }]);
+    sim.alpha = 0;
+    const was = spots(sim);
+    const inside = Array.from({ length: 8 }, (_, i) => {
+      const angle = (i / 8) * Math.PI * 2;
+      return node(`i${i}`, Math.cos(angle) * 20, Math.sin(angle) * 20, "g");
+    });
+    sim.set([...inside, ...sim.nodes.filter((n) => n.key !== "g")], []);
+    sim.reheat(0.5, new Set(inside.map((n) => n.key)));
+    sim.settle(999);
+    expect(movedSince(sim, was).filter((key) => was.has(key))).toEqual(["near"]);
+    const middle = (axis: "x" | "y") =>
+      inside.reduce((sum, n) => sum + (sim.get(n.key)?.[axis] ?? 0), 0) / inside.length;
+    expect(Math.hypot(middle("x"), middle("y"))).toBeLessThan(25);
+    for (const n of inside) {
+      const [a, b] = [sim.get(n.key), sim.get("near")];
+      expect(Math.hypot((a?.x ?? 0) - (b?.x ?? 0), (a?.y ?? 0) - (b?.y ?? 0))).toBeGreaterThan(24);
+    }
+    // Closed again: everything goes back to its place.
+    sim.set([node("g", 0, 0), ...sim.nodes.filter((n) => !n.cluster)], []);
+    sim.goBack(new Map([["near", { x: 60, y: 0 }]]));
+    sim.settle(999);
+    expect(movedSince(sim, was)).toEqual([]);
+  });
+
+  it("does not move anything when only the links change", () => {
+    const sim = new Simulation();
+    const nodes = ["a", "b", "c"].map((key, i) => ({
+      key,
+      r: 12,
+      x: i * 200,
+      y: 0,
+      vx: 0,
+      vy: 0,
+    }));
+    sim.set(nodes, []);
+    sim.alpha = 0;
+    const was = spots(sim);
+    sim.set(nodes, [{ source: "a", target: "c", strength: 1 }]);
+    sim.reheat(0.1, new Set());
+    sim.settle(999);
+    expect(movedSince(sim, was)).toEqual([]);
+  });
+
   it("ends a line to an open group at its rim", () => {
     const outline = blob([{ x: 0, y: 0, r: 50 }], 0);
     const edge = edgeOf(outline, { x: 0, y: 0 }, { x: 300, y: 0 });
@@ -628,7 +690,7 @@ describe("places of the nodes", () => {
   };
   const pick = async () => {
     const tree = await screen.findByRole("navigation", { name: "Outline" });
-    fireEvent.click(within(tree).getByRole("button", { name: /^Claude Code/ }));
+    fireEvent.click(within(tree).getByRole("treeitem", { name: /^Claude Code/ }));
     // An open group is an area, not a node.
     expect(screen.queryByText("Place in the graph")).toBeNull();
     click("Close group");
@@ -847,26 +909,26 @@ describe("graph screen", () => {
     renderWith(<GraphScreen />);
     const tree = await outline();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Structure");
-    expect(count()).toBe("16 nodes of 16 items · 17 links");
-    const toggle = within(tree).getByRole("button", { name: "Close Claude Code" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(toggle);
-    expect(count()).toBe("8 nodes of 16 items · 7 links");
-    expect(within(tree).getByRole("button", { name: "Open Claude Code" })).toBeTruthy();
-    expect(within(tree).queryByRole("button", { name: /^code-reviewer/ })).toBeNull();
+    expect(count()).toBe("16 items as 16 nodes · 17 links");
+    const group = within(tree).getByRole("treeitem", { name: "Claude Code, 9 items" });
+    expect(group.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(arrowOf(tree, "Claude Code"));
+    expect(count()).toBe("16 items as 8 nodes · 7 links");
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+    expect(within(tree).queryByRole("treeitem", { name: /^code-reviewer/ })).toBeNull();
     // Selecting a group shows what is inside it and opens it from there.
-    fireEvent.click(within(tree).getByRole("button", { name: /^Claude Code/ }));
+    fireEvent.click(within(tree).getByRole("treeitem", { name: /^Claude Code/ }));
     const details = screen.getByRole("complementary", { name: "Details of Claude Code" });
     expect(within(details).getByText("9 items")).toBeTruthy();
     fireEvent.click(within(details).getByRole("button", { name: "Open group" }));
-    expect(count()).toBe("16 nodes of 16 items · 17 links");
+    expect(count()).toBe("16 items as 16 nodes · 17 links");
   });
 
   it("shows the links of a component and walks to the other end", async () => {
     useUi.getState().showScreen("structure");
     renderWith(<GraphScreen />);
     const tree = await outline();
-    fireEvent.click(within(tree).getByRole("button", { name: /^code-reviewer/ }));
+    fireEvent.click(within(tree).getByRole("treeitem", { name: /^code-reviewer/ }));
     const details = screen.getByRole("complementary", { name: "Details of code-reviewer" });
     expect(within(details).getByText("Subagent")).toBeTruthy();
     expect(within(details).getByRole("heading", { name: /^Takes work from/ })).toBeTruthy();
@@ -877,7 +939,7 @@ describe("graph screen", () => {
     (document.activeElement as HTMLElement | null)?.blur();
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByRole("complementary")).toBeNull();
-    const row = within(tree).getByRole("button", { name: /^CLAUDE\.md/ });
+    const row = within(tree).getByRole("treeitem", { name: /^CLAUDE\.md/ });
     expect(document.activeElement).toBe(row);
     // So does Close, and the focus does not fall out of the page.
     fireEvent.click(row);
@@ -892,8 +954,8 @@ describe("graph screen", () => {
     useUi.getState().showScreen("structure");
     const first = renderWith(<GraphScreen />);
     const tree = await outline();
-    fireEvent.click(within(tree).getByRole("button", { name: "Close Codex" }));
-    fireEvent.click(within(tree).getByRole("button", { name: /^code-reviewer/ }));
+    fireEvent.click(arrowOf(tree, "Codex"));
+    fireEvent.click(within(tree).getByRole("treeitem", { name: /^code-reviewer/ }));
     const left = count();
     first.unmount();
     renderWith(<GraphScreen />);
@@ -907,24 +969,96 @@ describe("graph screen", () => {
     renderWith(<GraphScreen />);
     const tree = await outline();
     // What is in a closed group is found too.
-    fireEvent.click(within(tree).getByRole("button", { name: "Close Claude Code" }));
+    fireEvent.click(arrowOf(tree, "Claude Code"));
     const field = within(tree).getByRole("searchbox", { name: "Filter by name or path" });
     fireEvent.change(field, { target: { value: "code-rev" } });
-    expect(within(tree).getByRole("button", { name: /^code-reviewer/ })).toBeTruthy();
-    expect(within(tree).queryByRole("button", { name: /^Codex/ })).toBeNull();
-    expect(within(tree).queryByRole("button", { name: /^(Open|Close) / })).toBeNull();
+    expect(within(tree).getByRole("treeitem", { name: /^code-reviewer/ })).toBeTruthy();
+    expect(within(tree).queryByRole("treeitem", { name: /^Codex/ })).toBeNull();
+    // All of it is open: there is nothing to fold.
+    expect(tree.querySelector("[data-toggle]")).toBeNull();
     // Enter opens its groups and picks it; Escape clears the field and keeps what is picked.
     fireEvent.keyDown(field, { key: "Enter" });
     expect(screen.getByRole("complementary", { name: "Details of code-reviewer" })).toBeTruthy();
-    expect(count()).toBe("16 nodes of 16 items · 17 links");
+    expect(count()).toBe("16 items as 16 nodes · 17 links");
     expect(within(tree).getByText("1 of 1")).toBeTruthy();
     fireEvent.keyDown(field, { key: "Escape" });
-    expect(within(tree).getByRole("button", { name: /^Codex/ })).toBeTruthy();
+    expect(within(tree).getByRole("treeitem", { name: /^Codex/ })).toBeTruthy();
     expect(screen.getByRole("complementary")).toBeTruthy();
     fireEvent.keyDown(field, { key: "Escape" });
     expect(screen.queryByRole("complementary")).toBeNull();
     fireEvent.change(field, { target: { value: "nothing like this" } });
     expect(within(tree).getByText(/^No component/)).toBeTruthy();
+  });
+
+  it("is one stop of the Tab key, and the arrows walk through the outline", async () => {
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />);
+    const tree = await outline();
+    const rows = () => within(tree).getAllByRole("treeitem");
+    const stops = () => rows().filter((r) => r.tabIndex === 0);
+    expect(stops()).toHaveLength(1);
+    const [vendor] = stops();
+    vendor?.focus();
+    const press = (key: string) =>
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key });
+    const at = () => document.activeElement?.getAttribute("aria-label");
+    const name = at();
+    press("ArrowRight");
+    expect(document.activeElement?.getAttribute("aria-level")).toBe("2");
+    expect(stops()).toEqual([document.activeElement]);
+    // Left: closes the group, then goes to the one around it.
+    press("ArrowLeft");
+    expect(document.activeElement?.getAttribute("aria-expanded")).toBe("false");
+    press("ArrowLeft");
+    expect(at()).toBe(name);
+    press("End");
+    expect(document.activeElement).toBe(rows().at(-1));
+    press("Home");
+    expect(at()).toBe(name);
+    press("Enter");
+    expect(document.activeElement?.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("complementary")).toBeTruthy();
+    // From the filter down into the list.
+    const field = within(tree).getByRole("searchbox");
+    field.focus();
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    expect(at()).toBe(name);
+  });
+
+  it("says why no link can be drawn from the main agent", async () => {
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />);
+    const tree = await outline();
+    fireEvent.click(within(tree).getAllByRole("treeitem", { name: "Main agent" })[0] as Element);
+    expect(screen.getByText(/^The main agent has no file of its own/)).toBeTruthy();
+    fireEvent.click(within(tree).getByRole("treeitem", { name: /^code-reviewer/ }));
+    expect(screen.queryByText(/^The main agent has no file of its own/)).toBeNull();
+  });
+
+  it("filters and sorts a long table, and draws a part of it at first", async () => {
+    useUi.getState().showScreen("structure");
+    renderWith(<GraphScreen />, fakeTransport({ "structure/get": () => big(250) }));
+    await outline();
+    fireEvent.click(screen.getByRole("radio", { name: "Table" }));
+    const names = () => screen.getAllByRole("rowheader").map((r) => r.textContent);
+    expect(names()).toHaveLength(100);
+    fireEvent.click(screen.getByRole("button", { name: /^Show 100 more of 2\d\d$/ }));
+    expect(names()).toHaveLength(200);
+    const field = screen.getByRole("searchbox", { name: "Filter by name or path" });
+    fireEvent.change(field, { target: { value: "doc-24" } });
+    expect(names()).toHaveLength(11);
+    const by = () => screen.getByRole("columnheader", { name: "Component" });
+    const sort = () => fireEvent.click(within(by()).getByRole("button"));
+    sort();
+    expect(by().getAttribute("aria-sort")).toBe("ascending");
+    expect(names()[0]).toBe("doc-24");
+    sort();
+    expect(by().getAttribute("aria-sort")).toBe("descending");
+    expect(names()[0]).toBe("doc-249");
+    sort();
+    expect(by().getAttribute("aria-sort")).toBe("none");
+    fireEvent.change(field, { target: { value: "nothing like this" } });
+    expect(screen.getByText(/^No component/)).toBeTruthy();
   });
 
   it("shows a component that another screen asks for", async () => {
@@ -941,7 +1075,7 @@ describe("graph screen", () => {
     useUi.getState().showScreen("structure");
     renderWith(<GraphScreen />, fakeTransport({ "structure/get": () => big(4, 60) }));
     const tree = await outline();
-    fireEvent.click(within(tree).getByRole("button", { name: /^Skills/ }));
+    fireEvent.click(within(tree).getByRole("treeitem", { name: /^Skills/ }));
     const details = screen.getByRole("complementary");
     expect(within(details).queryByRole("button", { name: "s59" })).toBeNull();
     fireEvent.click(within(details).getByRole("button", { name: "Show 20 more" }));
@@ -953,7 +1087,7 @@ describe("graph screen", () => {
     useUi.getState().showScreen("structure");
     renderWith(<GraphScreen />);
     const tree = await outline();
-    fireEvent.click(within(tree).getByRole("button", { name: "Close Claude Code" }));
+    fireEvent.click(arrowOf(tree, "Claude Code"));
     const left = count();
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(count()).not.toBe(left);
@@ -988,7 +1122,7 @@ describe("graph screen", () => {
       return this === list ? box(100, 200) : box(700 - list.scrollTop, 26);
     });
     onTestFinished(() => rects.mockRestore());
-    fireEvent.click(within(tree).getByRole("button", { name: /^code-reviewer/ }));
+    fireEvent.click(within(tree).getByRole("treeitem", { name: /^code-reviewer/ }));
     const at = 700 - list.scrollTop;
     expect(at).toBeGreaterThan(100);
     expect(at + 26).toBeLessThanOrEqual(300);
@@ -1009,7 +1143,7 @@ describe("graph screen", () => {
     fireEvent.click(used);
     expect(used.getAttribute("aria-pressed")).toBe("false");
     // The three links that only the logs know are gone.
-    expect(count()).toBe("16 nodes of 16 items · 14 links");
+    expect(count()).toBe("16 items as 16 nodes · 14 links");
   });
 
   it("lists the components of the config in a table, without the agents of the logs", async () => {

@@ -373,6 +373,43 @@
     transform: none;
   }
 }
+/* Above the table: its filter, and what there is besides the rows shown. */
+.dz-gtable .dz-gofind {
+  max-width: 420px;
+  margin-bottom: 10px;
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+}
+.dz-gtable .dz-gofind:focus-within {
+  border-radius: var(--dz-radius-lg);
+}
+.dz-gtable > p {
+  margin: 12px 0;
+  color: var(--dz-muted);
+}
+.dz-gtable > .dz-btn {
+  margin-top: 12px;
+}
+.dz-gsort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dz-gsort:hover {
+  color: var(--dz-fg);
+}
+.dz-gsort svg {
+  transform: rotate(-90deg);
+}
+.dz-gsort[data-down] svg {
+  transform: rotate(90deg);
+}
 /* Above the table the shelf is one row. */
 .dz-stage > .dz-gshelf {
   margin-bottom: 14px;
@@ -446,6 +483,7 @@
   min-width: 0;
   padding-right: 6px;
   border-radius: var(--dz-radius);
+  cursor: pointer;
 }
 .dz-gorow:hover {
   background: var(--dz-hover);
@@ -461,15 +499,12 @@
   width: 24px;
   height: 26px;
   padding: 0;
-  border: 0;
-  background: none;
   color: var(--dz-muted);
-  cursor: pointer;
 }
 .dz-gotoggle svg {
   transition: transform 0.12s;
 }
-.dz-gotoggle[aria-expanded="true"] svg {
+[aria-expanded="true"] > .dz-gorow > .dz-gotoggle svg {
   transform: rotate(90deg);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -477,8 +512,12 @@
     transition: none;
   }
 }
-span.dz-gotoggle {
-  cursor: default;
+.dz-golist [role="treeitem"]:focus-visible {
+  outline: none;
+}
+.dz-golist [role="treeitem"]:focus-visible > .dz-gorow {
+  outline: 2px solid var(--dz-focus-ring);
+  outline-offset: -2px;
 }
 .dz-goname {
   display: flex;
@@ -506,10 +545,10 @@ span.dz-gotoggle {
   font-size: var(--dz-text-2xs);
   color: var(--dz-muted);
 }
-.dz-goname[data-dead] .dz-golabel {
+.dz-gorow[data-dead] .dz-golabel {
   color: var(--dz-accent-text);
 }
-.dz-goname[data-ghost] .dz-golabel {
+.dz-gorow[data-ghost] .dz-golabel {
   font-style: italic;
 }
 
