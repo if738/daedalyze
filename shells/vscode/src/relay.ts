@@ -42,6 +42,8 @@ export const METHODS = [
   "runs/state",
   "runs/cancel",
   "create/plan",
+  "describe/directories",
+  "describe/plan",
   "transfer/plan",
   "handoff/plan",
   "init/plan",

@@ -1267,6 +1267,8 @@ export interface Methods {
   "runs/state": [Record<string, never> | undefined, { batch: RunBatch | null }];
   "runs/cancel": [{ batchId: string }, RunBatch];
   "create/plan": [NewComponent, CreatePlan];
+  "describe/directories": [Record<string, never> | undefined, HarnessDirectories];
+  "describe/plan": [{ dirs: string[] }, DescribeResult];
   "transfer/plan": [TransferParams, TransferPlan];
   "handoff/plan": [HandOffParams, HandOffPlan];
   "init/plan": [InitParams, InitPlanResult];
@@ -1561,6 +1563,38 @@ export interface CreateRefusal {
   vendor?: string;
   reason: string;
 }
+
+/** Where the parts of a harness of one's own may be, by the names of the directories. */
+export interface HarnessDirectories {
+  /** Those that look like it and that no source reads yet; `holds` are the names that say so. */
+  likely: { dir: string; holds: string[] }[];
+  /** The others at the top of the repository. */
+  others: string[];
+}
+
+/** Files of one's own harness that are read in one way; the kind can be corrected in the `describe` of a patch. */
+export interface DescribedRow {
+  /** Names the line in `kinds` of the operation. */
+  id: string;
+  /** Pattern, relative to `root`. */
+  files: string;
+  kind: NodeKind;
+  /** Kinds it can be; only its own where the fields of the files say it. */
+  choices: readonly NodeKind[];
+  /** Files. */
+  count: number;
+  example: string;
+}
+
+export type DescribeResult =
+  | {
+      /** The directory that holds all of them, `.` for the repository. */
+      root: string;
+      rows: DescribedRow[];
+      /** What is not read, and why. */
+      leftOut: { reason: string; count: number; example: string }[];
+    }
+  | { refused: { reason: string }[] };
 
 export type CreatePlan =
   | {

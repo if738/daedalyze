@@ -56,6 +56,8 @@ const referenceName = z
   .regex(/^\S(?:[^\r\n]*\S)?$/);
 /** What the settings of a hook or a server hold; the kit checks what it may be. */
 const runText = z.string().min(1).max(10_000);
+/** Directories of a harness of one's own. */
+const harnessDirs = z.array(z.string().min(1).max(1000)).min(1).max(50);
 const editOps = z
   .array(
     z.discriminatedUnion("op", [
@@ -77,7 +79,8 @@ const editOps = z
       // The entry itself is worked out by the server.
       z.strictObject({
         op: z.literal("describe"),
-        dirs: z.array(z.string().min(1).max(1000)).min(1).max(50),
+        dirs: harnessDirs,
+        kinds: z.record(z.string().max(2000), z.string().max(50)).optional(),
       }),
       z.discriminatedUnion("kind", [
         z.strictObject({
@@ -290,6 +293,8 @@ const PARAMS: Record<Method, z.ZodType> = {
       ...newFor,
     }),
   ]),
+  "describe/directories": none,
+  "describe/plan": z.strictObject({ dirs: harnessDirs }),
   "transfer/plan": z.strictObject({
     id: nodeId,
     to: vendor,
@@ -351,6 +356,8 @@ const HANDLERS: Record<Method, Handler> = {
   "runs/state": (s) => s.runState(),
   "runs/cancel": (s, p) => s.runCancel(p),
   "create/plan": (s, p) => s.createPlan(p),
+  "describe/directories": (s) => s.harnessDirectories(),
+  "describe/plan": (s, p) => s.describePlan(p),
   "transfer/plan": (s, p) => s.transferPlan(p),
   "handoff/plan": (s, p) => s.handOffPlan(p),
   "init/plan": (s, p) => s.initPlan(p),

@@ -109,6 +109,8 @@ const WRITES = new Set([
   "workspace/reload",
   "workspace/layers",
   "create/plan",
+  "describe/directories",
+  "describe/plan",
   "transfer/plan",
   "handoff/plan",
   "init/plan",

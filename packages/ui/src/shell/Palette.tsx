@@ -275,6 +275,14 @@ function useEntries(open: boolean): PaletteEntry[] {
         run: () => useNew.getState().open({ kind: "workflow" }),
         focuses: true,
       },
+      {
+        id: "action:describe",
+        title: "Configure custom harness",
+        sub: "a layout of your own, such as core/ and mcp/",
+        right: "dz describe",
+        run: () => useNew.getState().open({ kind: "source" }),
+        focuses: true,
+      },
       ...(traces
         ? [
             {

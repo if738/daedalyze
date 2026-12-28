@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { HarnessIR } from "@daedalyze/ir";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { describeDirectories } from "../src/describe.ts";
-import { adapter, analyseDirectories } from "../src/index.ts";
+import { adapter, analyseDirectories, harnessDirectories } from "../src/index.ts";
 
 const CONFIG = ".daedalyze/config.yaml";
 let root = "";
@@ -216,6 +216,153 @@ describe("the fields of a file", () => {
       "own/skills/ship/SKILL.md": "x",
     });
     expect((await analysed("own")).groups[0]?.edges).toEqual({ canInvoke: "skills" });
+  });
+});
+
+describe("the lines, and their corrections", () => {
+  beforeEach(() =>
+    put({
+      "core/README.md": "x",
+      "core/agents/lead.md": "---\nskills: [ship]\n---\nx",
+      "core/skills/ship/SKILL.md": "x",
+      "core/skills/ship/references/steps.md": "x",
+      "core/personas/ann.md": "x",
+      "core/personas/README.md": "x",
+      "core/playbooks/deep/go.md": "x",
+      "core/notes.md": "x",
+      "mcp/a.conf": '{ "url": "https://a.example" }',
+    }),
+  );
+  const dirs = ["core", "mcp"];
+  /** Describes the directories with these corrections, and what is read then. */
+  const corrected = async (kinds: Record<string, string>) => {
+    const text = await describeDirectories({ root }, null, dirs, [], kinds);
+    if (typeof text !== "string") throw new Error(text.cannot);
+    put({ [CONFIG]: text });
+    const { nodes, edges } = summary(await adapter.parse({ root }));
+    const gaps = await adapter.diagnose?.({ root });
+    rmSync(join(root, ".daedalyze"), { recursive: true });
+    return {
+      text,
+      nodes: nodes.map((n) => n.replace("project:", "").split(" ")[0]).sort(),
+      edges,
+      gaps,
+    };
+  };
+  const ALL = [
+    "agent:lead",
+    "document:ann",
+    "document:go",
+    "document:notes",
+    "mcpServer:a",
+    "skill:ship",
+  ];
+
+  it("shows documents by directory, while the config has one pattern for them", async () => {
+    const { rows } = await analysed(...dirs);
+    expect(rows.map(({ id, count, choices }) => [id, count, choices.length])).toEqual([
+      ["agent:core/agents/*.md", 1, 5],
+      ["skill:core/skills/**/SKILL.md", 1, 5],
+      ["document:core/*.md", 1, 5],
+      ["document:core/personas/**/*.md", 1, 5],
+      ["document:core/playbooks/**/*.md", 1, 5],
+      ["mcpServer:mcp/*.conf", 1, 1],
+    ]);
+    const { text, nodes } = await corrected({});
+    expect(text).toContain('files: ["core/**/*.md"]');
+    expect(nodes).toEqual(ALL);
+  });
+
+  it("gives a directory another kind, and everything else stays", async () => {
+    const { nodes, edges, gaps } = await corrected({
+      "document:core/personas/**/*.md": "agent",
+      "document:core/playbooks/**/*.md": "command",
+    });
+    expect(nodes).toEqual([
+      "agent:ann",
+      "agent:lead",
+      "command:go",
+      "document:notes",
+      "mcpServer:a",
+      "skill:ship",
+    ]);
+    expect(edges).toEqual(["canInvoke agent:project:lead skill:project:ship"]);
+    expect(gaps).toEqual([]);
+  });
+
+  it.each([
+    ["agent:core/agents/*.md", "agent:lead"],
+    ["skill:core/skills/**/SKILL.md", "skill:ship"],
+    ["document:core/*.md", "document:notes"],
+    ["document:core/personas/**/*.md", "document:ann"],
+    ["mcpServer:mcp/*.conf", "mcpServer:a"],
+  ])("leaves %s out, and no other line takes its files", async (id, gone) => {
+    const { nodes, gaps } = await corrected({ [id]: "none" });
+    expect(nodes).toEqual(ALL.filter((name) => name !== gone));
+    expect(gaps).toEqual([]);
+  });
+
+  it("holds when every line is another one", async () => {
+    const { nodes } = await corrected({
+      "agent:core/agents/*.md": "document",
+      "skill:core/skills/**/SKILL.md": "command",
+      "document:core/*.md": "agent",
+      "document:core/personas/**/*.md": "skill",
+      "document:core/playbooks/**/*.md": "instruction",
+    });
+    expect(nodes).toEqual([
+      "agent:notes",
+      "command:SKILL",
+      "document:lead",
+      "instruction:go",
+      "mcpServer:a",
+      "skill:ann",
+    ]);
+  });
+
+  it("refuses what cannot be", async () => {
+    const cannot = (kinds: Record<string, string>) =>
+      describeDirectories({ root }, null, dirs, [], kinds);
+    expect(await cannot({ "agent:gone/*.md": "skill" })).toEqual({
+      cannot: "the files have changed: there is no line agent:gone/*.md any more",
+    });
+    expect(await cannot({ "mcpServer:mcp/*.conf": "agent" })).toEqual({
+      cannot: "mcp/*.conf cannot be read as agent",
+    });
+    const { rows } = await analysed(...dirs);
+    expect(await cannot(Object.fromEntries(rows.map(({ id }) => [id, "none"])))).toEqual({
+      cannot: "nothing is left to describe",
+    });
+  });
+});
+
+describe("the directories to choose from", () => {
+  it("are those with parts of a harness, and the others at the top", async () => {
+    put({
+      "core/skills/ship/SKILL.md": "x",
+      "mcp/servers/a.conf": "{}",
+      "commands/go.js": "x",
+      "tools/ai/agents/a.md": "x",
+      "agents/planner.py": "x",
+      "src/agents/a.md": "x",
+      "apps/web/.ai/rules/a.md": "x",
+      "docs/guide.md": "x",
+      "tests/core/skills/a.md": "x",
+      ".claude/skills/a/SKILL.md": "x",
+      "README.md": "x",
+    });
+    expect(await harnessDirectories({ root })).toEqual({
+      likely: [
+        { dir: "apps/web/.ai", holds: ["rules"] },
+        { dir: "commands", holds: ["commands"] },
+        { dir: "core", holds: ["skills"] },
+        { dir: "mcp", holds: ["mcp"] },
+        { dir: "tools/ai", holds: ["agents"] },
+      ],
+      others: ["agents", "apps", "docs", "src", "tests", "tools"],
+    });
+    put({ [CONFIG]: (await describeDirectories({ root }, null, ["core"], [])) as string });
+    expect((await harnessDirectories({ root })).likely.map(({ dir }) => dir)).not.toContain("core");
   });
 });
 

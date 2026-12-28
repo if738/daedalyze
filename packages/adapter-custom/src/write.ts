@@ -157,7 +157,7 @@ export const write: NonNullable<HarnessAdapter["write"]> = async (ir, patch, rep
         const before = (await readText(repo.root, CONFIG_FILE))?.replace(/\r\n/g, "\n") ?? null;
         config = { before, after: before };
       }
-      const after = await describeDirectories(repo, config.after, op.dirs, ir.vendors);
+      const after = await describeDirectories(repo, config.after, op.dirs, ir.vendors, op.kinds);
       if (typeof after === "string") config.after = after;
       else refuse(after.cannot);
       continue;
