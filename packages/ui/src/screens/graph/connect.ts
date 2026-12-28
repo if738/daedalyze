@@ -17,6 +17,16 @@ export function handsFrom(leaf: Leaf | undefined): HandOffStart["from"] | undefi
   return { id, kind, name: leaf.agent?.agent ?? leaf.item?.name ?? leaf.name };
 }
 
+/** Why an agent, a skill or a command that is there has no link to draw and no "Hand work to…". */
+export function whyNoHandOff(leaf: Leaf): string | undefined {
+  if (handsFrom(leaf) || leaf.agent?.ghost) return undefined;
+  if (leaf.agent?.agent === null)
+    return "The main agent has no file of its own that could say whom to hand work to. Draw the link from a skill, a command or a subagent.";
+  return ["skill", "command", "agent"].includes(leaf.kind)
+    ? "Its file is not in this repository, so no link can be drawn from it."
+    : undefined;
+}
+
 const leafAt = (tree: Tree, key: GKey): Leaf | undefined => tree.leaves.get(key as LeafKey);
 
 /** Why no link can go from one node to another; undefined when it can. */

@@ -42,6 +42,7 @@ import {
 import { day, loadText, minus, partLabel } from "../context/model.ts";
 import { type IRNode, KeepSwitch, MiniCard, useNodes, Wrap } from "../context/parts.tsx";
 import { useLoadout } from "../context/state.ts";
+import { useLayout } from "../graph/layoutState.ts";
 import { NotFoundScreen } from "../notfound/index.tsx";
 import "../context/loadout.css";
 
@@ -260,6 +261,18 @@ function ItemPage({ data }: { data: ComponentResult }) {
               ) : (
                 <SourceLink location={location} />
               )}
+              <Button
+                kind="secondary"
+                size="sm"
+                className="ld-ishow"
+                title="Opens its group in the graph and picks it"
+                onClick={() => {
+                  useLayout.setState({ wanted: node.id });
+                  useUi.getState().showScreen("structure");
+                }}
+              >
+                <Icon name="structure" size={14} /> Show in Structure
+              </Button>
               {creates && !kept && (
                 <Button
                   kind="secondary"

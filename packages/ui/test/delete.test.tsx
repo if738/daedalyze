@@ -117,7 +117,7 @@ function open(more: Partial<Record<Method, (params: unknown) => unknown>> = {}) 
 }
 const pick = async (name: string, at = 0) => {
   const outline = await screen.findByRole("navigation", { name: "Outline" });
-  fireEvent.click(within(outline).getAllByRole("button", { name })[at] as HTMLElement);
+  fireEvent.click(within(outline).getAllByRole("treeitem", { name })[at] as HTMLElement);
   return screen.findByRole("complementary", { name: `Details of ${name}` });
 };
 const confirm = async () => {

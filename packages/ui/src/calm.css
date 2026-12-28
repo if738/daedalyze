@@ -749,7 +749,7 @@
 }
 :root:root .dz-wn-tag:is([data-status="dead"], [data-status="never"]),
 :root:root .dz-wtable-st:is([data-status="dead"], [data-status="never"]),
-:root:root .dz-goname[data-dead] .dz-golabel {
+:root:root .dz-gorow[data-dead] .dz-golabel {
   color: var(--dz-bad-text);
 }
 :root:root .dz-wtable-wrap {

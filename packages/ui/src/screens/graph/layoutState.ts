@@ -1,19 +1,40 @@
 /**
- * Where the user put nodes of the graph, on top of the saved layout
- * (`.daedalyze/layout.json`). It outlives the screen, not the page.
+ * What the user did with the graph: where they put nodes, on top of the saved layout
+ * (`.daedalyze/layout.json`), what they opened and picked, and where they looked. It outlives the
+ * screen, so that the way back from a component leads to the same graph; not the page.
  */
 import type { GraphLayout, LayoutParams, LayoutSaved } from "@daedalyze/server/protocol";
 import { create } from "zustand";
-import type { GKey } from "./hierarchy.ts";
+import type { GKey, GroupKey } from "./hierarchy.ts";
+import type { Simulation } from "./sim.ts";
 
 export interface Place {
   x: number;
   y: number;
 }
 
+/** The graph as it was left: where everything is, and what of it was in view. */
+export interface Kept {
+  sim: Simulation;
+  positions: Map<string, Place>;
+  view: Place & { k: number };
+  size: { w: number; h: number };
+  moved: boolean;
+  source: unknown;
+  shape: string;
+}
+
 type Moves = LayoutParams["nodes"];
 
 interface LayoutState {
+  /** The open groups; until the user opens or closes one, the first expansion of the tree. */
+  expanded?: ReadonlySet<GroupKey> | undefined;
+  selected?: GKey | undefined;
+  kept?: Kept | undefined;
+  /** What the outline is filtered by. */
+  filter: string;
+  /** A component that another screen asks to show: opened, picked and in view as soon as the graph is there. */
+  wanted?: string | undefined;
   /** Not saved yet; `null`: let go. */
   moved: Moves;
   /** Not for the repository, such as a component of the home directory: they hold in this page. */
@@ -34,6 +55,7 @@ const without = <T>(all: Record<string, T>, keys: readonly string[]): Record<str
 
 export const useLayout = create<LayoutState>((set) => ({
   forget: (keys) => set((s) => ({ moved: without(s.moved, keys), local: without(s.local, keys) })),
+  filter: "",
   moved: {},
   local: {},
   move: (key, to) => set((s) => ({ moved: { ...s.moved, [key]: to } })),

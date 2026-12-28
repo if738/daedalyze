@@ -204,5 +204,37 @@ describe("a refresh keeps the place", () => {
     await refresh(transport);
     await rest();
     expect(zoom()).toBe(zoomed);
+
+    // The way back from another screen leads to the same view.
+    act(() => useUi.getState().showScreen("sessions"));
+    await waitFor(() => expect(document.querySelector("main canvas")).toBeNull());
+    act(() => useUi.getState().back());
+    await waitFor(() => expect(document.querySelector("main canvas")).toBeTruthy());
+    await rest();
+    expect(zoom()).toBe(zoomed);
+
+    // Closer and farther with buttons and keys, and 0 shows everything.
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    await rest();
+    expect(zoom()).toBeCloseTo((zoomed as number) / 1.4, 1);
+    fireEvent.keyDown(document.body, { key: "+" });
+    await rest();
+    expect(zoom()).toBeCloseTo(zoomed as number, 1);
+    fireEvent.keyDown(document.body, { key: "0" });
+    await rest();
+    const whole = zoom() as number;
+    expect(whole).toBeLessThan((zoomed as number) * 0.9);
+    // Two fingers that move apart to twice the way.
+    const finger = (type: "pointerDown" | "pointerMove" | "pointerUp", id: number, x: number) =>
+      fireEvent[type](document.querySelector("main canvas") as Element, {
+        ...{ pointerId: id, clientX: x, clientY: 100 },
+      });
+    finger("pointerDown", 1, 100);
+    finger("pointerDown", 2, 150);
+    finger("pointerMove", 2, 200);
+    finger("pointerUp", 1, 100);
+    finger("pointerUp", 2, 200);
+    await rest();
+    expect(zoom()).toBeCloseTo(whole * 2, 2);
   });
 });

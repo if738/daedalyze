@@ -328,7 +328,7 @@ function useEntries(open: boolean): PaletteEntry[] {
       {
         id: "action:shortcuts",
         title: `Single-key shortcuts: turn ${shortcuts ? "off" : "on"}`,
-        sub: "single keys / ? [ ]",
+        sub: "single keys / ? [ ] + − 0",
         right: "settings",
         run: () => ui().setShortcuts(!ui().shortcuts),
       },

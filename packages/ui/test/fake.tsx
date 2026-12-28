@@ -4,6 +4,7 @@ import { configure, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { createQueryClient, TransportContext } from "../src/api.ts";
 import { clock } from "../src/labels.ts";
+import { useLayout } from "../src/screens/graph/layoutState.ts";
 import { useUi } from "../src/store.ts";
 import { type FileLocation, RpcError, type Transport } from "../src/transport.ts";
 import data from "./data/basic.json" with { type: "json" };
@@ -91,6 +92,13 @@ export function renderWith(ui: ReactElement, transport: Transport = fakeTranspor
 
 /** Puts the UI store back to its start: Context, no history, nothing open. For `afterEach`. */
 export function resetUi(): void {
+  useLayout.setState({
+    expanded: undefined,
+    selected: undefined,
+    kept: undefined,
+    filter: "",
+    wanted: undefined,
+  });
   useUi.setState({
     route: "context",
     nodeId: undefined,

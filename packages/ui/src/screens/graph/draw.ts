@@ -41,6 +41,7 @@ export function readColors(el: HTMLElement): Colors {
     link: {
       used: v(RELATION_TOKEN.used, "#d18616"),
       set: v(RELATION_TOKEN.set, "#3794ff"),
+      names: v(RELATION_TOKEN.names, "#8ab"),
       asked: v(RELATION_TOKEN.asked, "#bf5af2"),
       can: v(RELATION_TOKEN.can, muted),
     },
@@ -64,9 +65,16 @@ export const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)"
 export const aspectOf = (size: { w: number; h: number }) =>
   Math.min(Math.max(Math.sqrt(size.w / size.h), 0.7), 1.6);
 
-/** The point at `t` of the way along a strand. */
-export function along(st: { a: Point; b: Point; c: Point }, t: number): Point {
+/** The point at `t` of the way along a strand; one with a second control point `d` is a cubic curve. */
+export function along(st: { a: Point; b: Point; c: Point; d?: Point }, t: number): Point {
   const u = 1 - t;
+  if (st.d) {
+    const [p, q, r, s] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+    return {
+      x: p * st.a.x + q * st.c.x + r * st.d.x + s * st.b.x,
+      y: p * st.a.y + q * st.c.y + r * st.d.y + s * st.b.y,
+    };
+  }
   return {
     x: u * u * st.a.x + 2 * u * t * st.c.x + t * t * st.b.x,
     y: u * u * st.a.y + 2 * u * t * st.c.y + t * t * st.b.y,
@@ -150,3 +158,10 @@ export function label(
 
 export const clip = (text: string, max = 28) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+/** Shortens in the middle: names often differ only at their end. */
+export function squeeze(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const end = Math.floor((max - 1) / 2);
+  return `${text.slice(0, max - 1 - end)}…${end > 0 ? text.slice(-end) : ""}`;
+}

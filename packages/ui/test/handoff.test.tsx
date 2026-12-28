@@ -111,7 +111,7 @@ const click = async (name: string) => fireEvent.click(await screen.findByRole("b
 /** The skill of Claude Code in the list next to the graph. */
 const pickShip = async () => {
   const outline = await screen.findByRole("navigation", { name: "Outline" });
-  const [first] = within(outline).getAllByRole("button", { name: "ship" });
+  const [first] = within(outline).getAllByRole("treeitem", { name: "ship" });
   fireEvent.click(first as HTMLElement);
   return screen.findByRole("complementary", { name: "Details of ship" });
 };
@@ -221,7 +221,7 @@ describe("handing work on, on Structure", () => {
 
   it("adds to the vendor of the group that is selected", async () => {
     open();
-    fireEvent.click(await screen.findByRole("button", { name: /^Codex/ }));
+    fireEvent.click(await screen.findByRole("treeitem", { name: /^Codex/ }));
     await click("Add to Codex…");
     await screen.findByRole("dialog");
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Codex" }).checked).toBe(true);
@@ -244,7 +244,7 @@ describe("handing work on, on Structure", () => {
       run("mcpServer", "docs"),
     ]);
     const details = async (name: string) => {
-      fireEvent.click(await screen.findByRole("button", { name }));
+      fireEvent.click(await screen.findByRole("treeitem", { name }));
       return screen.getByRole("complementary", { name: `Details of ${name}` }).textContent;
     };
     expect(await details("check")).toContain("guaranteed");

@@ -72,11 +72,11 @@
   --pal-info: light-dark(#0066cc, #64b5ff);
   --pal-ok: light-dark(#1d7a35, #30db5b);
   --pal-chart-1: light-dark(#007aff, #409cff);
-  --pal-chart-2: light-dark(#d96b00, #ff9f0a);
-  --pal-chart-3: light-dark(#28a745, #30d158);
+  --pal-chart-2: light-dark(#b85a00, #ff9f0a);
+  --pal-chart-3: light-dark(#1b8537, #30d158);
   --pal-chart-4: light-dark(#8944ab, #bf5af2);
   --pal-chart-5: light-dark(#e0245e, #ff375f);
-  --pal-chart-6: light-dark(#a67c00, #ffd60a);
+  --pal-chart-6: light-dark(#8a6700, #ffd60a);
 
   /* "ide": the editor's colours, the calm palette where a variable is missing. */
   --dz-bg: var(--vscode-editor-background, var(--pal-bg));
@@ -354,8 +354,8 @@ button {
   outline: 2px solid var(--dz-focus-ring);
   outline-offset: var(--dz-focus-offset);
 }
-/* A heading takes the focus so that a new screen is read out; it is not a control to press. */
-:is(h1, h2)[tabindex="-1"]:focus-visible {
+/* A heading or the whole screen takes the focus so that a new screen is read out; it is not a control to press. */
+:is(h1, h2, main)[tabindex="-1"]:focus-visible {
   outline: none;
 }
 
