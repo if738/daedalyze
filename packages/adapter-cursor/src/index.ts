@@ -52,6 +52,7 @@ const DEFAULT_LAYERS: LayerSet = ["project", "local"];
  */
 export const adapter: HarnessAdapter = {
   id: VENDOR,
+  marketplace: ".cursor-plugin/marketplace.json",
   upstream: ">=2026.12.23",
   kinds: ["instruction", "rule", "skill", "agent", "command", "hook", "mcpServer", "plugin"],
   notInFiles:

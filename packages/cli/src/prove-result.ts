@@ -10,6 +10,7 @@ import {
   resultScore,
   type UseCount,
   VERDICT,
+  visibleEffect,
 } from "@daedalyze/runner";
 import { alwaysText, type RunOutcome } from "./dataset-run.ts";
 import { spentText, usd } from "./model.ts";
@@ -175,6 +176,15 @@ export function proofResult(
   };
 }
 
+/** What a test of this size can miss. Known before the first run. */
+export function visibleText(cases: number, runs: number): string {
+  const size = `With ${plural(cases, "case")} of ${plural(runs, "run")} on each side`;
+  const effect = visibleEffect(cases, runs);
+  return effect === null
+    ? `${size}, an effect of any size can go unseen.`
+    : `${size}, an effect smaller than about ${effect} on the scale from 0 to 1 can go unseen.`;
+}
+
 /** What the verdict means and what it does not, in a few sentences. */
 export function meaning(r: ProofResult): string[] {
   const rarely = rarelyUsedText(r);
@@ -207,9 +217,13 @@ function verdictMeaning({ arm, kind }: ProofResult): string[] {
       return ["Without it the results of these cases are better, by more than chance."];
     case "no-difference":
       return [
-        v.p !== null && v.p <= VERDICT.alpha && delta !== null
-          ? `The difference is smaller than ${VERDICT.minDelta}, which counts as none.`
-          : "The difference is no larger than chance gives.",
+        ...(v.p !== null && v.p <= VERDICT.alpha && delta !== null
+          ? [`The difference is smaller than ${VERDICT.minDelta}, which counts as none.`]
+          : [
+              "The difference is no larger than chance gives.",
+              // Cases that always fail show no effect of any size.
+              visibleText(v.cases - (v.failed ?? 0), v.runs),
+            ]),
         `Only these ${v.cases} cases were tested: it may still help with other work.`,
       ];
     case "not-used":
@@ -291,7 +305,7 @@ export function resultText(r: ProofResult): string {
     `${r.label} on ${arm.vendor}: ${verdictWord(v)}`,
     ...meaning(r).map((line) => `  ${line}`),
     ...notes.map((line) => `  ${line}`),
-    ...(v.kind === "no-difference" ? ["  A small effect needs more --runs or --cases."] : []),
+    ...(v.kind === "no-difference" ? ["  More --runs or --cases show a smaller one."] : []),
     "",
     row(
       "score",

@@ -13,6 +13,8 @@ import {
   type Highlight,
   highlights,
   type InitializeResult,
+  launchHint,
+  nestedText,
 } from "@daedalyze/server";
 import { cacheDir, defaultRunStoreFile, defaultStoreFile } from "@daedalyze/store";
 import { banner } from "./banner.ts";
@@ -123,6 +125,15 @@ export function summaryText(facts: Facts, terminal: Terminal): string {
   if (vendors.length === 0) {
     page.beside("", 0, "No harness found here.");
     page.line();
+    const { nested = [] } = init;
+    if (nested.length > 0) {
+      page.beside(
+        "",
+        0,
+        `But there is one in ${plainText(nestedText(nested))}. What a tool loads depends on the directory it is started in.`,
+      );
+      page.line();
+    }
     page.beside(
       "",
       0,
@@ -137,7 +148,9 @@ export function summaryText(facts: Facts, terminal: Terminal): string {
     page.beside(
       paint("bold", "Next  "),
       6,
-      `${dz} init --vendor claude-code (or codex, copilot-cli, opencode) makes a first file; or run ${dz} in another directory`,
+      nested.length > 0
+        ? `${dz} scan ${plainText(launchHint(nested))} shows what is there; lint, budget and ui take the option too`
+        : `${dz} init --vendor claude-code (or codex, copilot-cli, opencode) makes a first file; or run ${dz} in another directory`,
     );
   } else {
     const names = vendors.map(vendorName);

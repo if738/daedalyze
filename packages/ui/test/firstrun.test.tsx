@@ -111,6 +111,27 @@ describe("First run", () => {
     expect(await screen.findByRole("heading", { name: "No agent setup here yet" })).toBeTruthy();
   });
 
+  it("names other directories that have a setup, and plugins", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    const plugins: Finding = {
+      source: "lint",
+      code: "sources/unread-plugins",
+      level: "info",
+      message: "2 plugins are not analysed",
+      recommendation: "Describe one.",
+    };
+    const nested = [{ dir: "pkg/a", file: "pkg/a/AGENTS.md" }];
+    renderWith(
+      <NoHarness />,
+      fakeTransport({
+        initialize: () => ({ ...init, vendors: [], nested }),
+        "findings/list": () => ({ findings: [plugins], counts: { error: 0, warn: 0, info: 1 } }),
+      }),
+    );
+    expect(await screen.findByText("dz ui --launch pkg/a")).toBeTruthy();
+    expect(await screen.findByText("2 plugins are not analysed. Describe one.")).toBeTruthy();
+  });
+
   it("offers to add a harness of the user's own, found or named", async () => {
     const init = recorded<InitializeResult>("initialize");
     const found: Finding = {

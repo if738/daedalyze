@@ -110,6 +110,21 @@ describe("lint rules", () => {
     ]);
   });
 
+  it("does not compare a skill with a copy of it that is not loaded", () => {
+    const skill = (dir: string, load: "on-invoke" | "never") => ({
+      ...base(`v:skill:project:deploy:${dir}`, `${dir}/skills/deploy/SKILL.md`),
+      kind: "skill" as const,
+      load,
+      description: "Deploys the service",
+      raw: {},
+    });
+    const [read, copy] = [skill(".agents", "on-invoke"), skill(".claude", "never")];
+    // Three words: too short, which is said of the one that is read.
+    expect(lint(ir([read, copy])).map((f) => [f.code, f.nodeId])).toEqual([
+      ["triggers/short-description", read.id],
+    ]);
+  });
+
   it("flag the same rule in two files of one vendor", () => {
     const rule = (file: string): IRNode => ({
       ...base(`v:rule:project:${file}#1`, file),

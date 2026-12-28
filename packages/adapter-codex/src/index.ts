@@ -7,6 +7,7 @@ import {
   HOME_PREFIX,
   type LayerSet,
   launchDirOf,
+  launchPathOf,
   lineAt,
   listDir,
   markNotLoaded,
@@ -173,23 +174,18 @@ export const adapter: HarnessAdapter = {
 
 async function detect(repo: RepoRef): Promise<Detection | null> {
   const files: string[] = [];
-  for (const candidate of ["AGENTS.md", ".codex/config.toml", ".codex/hooks.json"]) {
-    if ((await readText(repo.root, candidate)) !== null) files.push(candidate);
-  }
-  for (const dir of [".codex/agents", ".agents/skills"]) {
-    if ((await listDir(repo.root, dir)).length > 0) files.push(dir);
+  for (const at of launchPathOf(launchDirOf(repo))) {
+    for (const name of ["AGENTS.md", ".codex/config.toml", ".codex/hooks.json"]) {
+      const file = posix.join(at, name);
+      if ((await readText(repo.root, file)) !== null) files.push(file);
+    }
+    for (const name of [".codex/agents", ".agents/skills"]) {
+      const dir = posix.join(at, name);
+      if ((await listDir(repo.root, dir)).length > 0) files.push(dir);
+    }
   }
   return files.length > 0 ? { vendor: VENDOR, files } : null;
 }
-
-/** The root and every directory down to the launch directory, root first. */
-const launchPathOf = (launch: string): string[] => [
-  "",
-  ...launch
-    .split("/")
-    .filter(Boolean)
-    .map((_, i, parts) => parts.slice(0, i + 1).join("/")),
-];
 
 /** Links that are not followed, hooks without their script, and commands without a sandbox. */
 async function diagnose(
