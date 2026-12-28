@@ -1,7 +1,14 @@
 import type { HarnessIR, IRNode, TraceEvent } from "@daedalyze/ir";
 import picomatch from "picomatch";
 import { unifiedDiff } from "./diff.ts";
-import { type Grader, graderLabel, judgeKey, type Target, type ToolRef } from "./scenario.ts";
+import {
+  type Grader,
+  graderLabel,
+  judgeKey,
+  scriptKey,
+  type Target,
+  type ToolRef,
+} from "./scenario.ts";
 
 /**
  * Deterministic graders over the evidence of one run. The semantics of
@@ -64,6 +71,8 @@ export interface RunEvidence {
   ruleCheck?: (rule: string) => BoundCheck | undefined;
   /** Verdicts of the judge on `llm` graders, by `judgeKey`; see `judgeRun`. */
   judgements?: ReadonlyMap<string, GraderOutcome>;
+  /** Outcomes of the commands of `script` graders, by `scriptKey`. */
+  scripts?: ReadonlyMap<string, GraderOutcome>;
   /** Node ids taken out of the run's copy of the repository, for ablation. */
   removed?: ReadonlySet<string>;
 }
@@ -553,6 +562,8 @@ function outcome(g: Grader, ev: RunEvidence, depth: number): Outcome {
       const { text, missing } = textOf(g.focus, ev);
       return { verdict: "unknown", detail: text === undefined ? missing : "not judged" };
     }
+    case "script":
+      return ev.scripts?.get(scriptKey(g)) ?? { verdict: "unknown", detail: "not run" };
   }
 }
 

@@ -130,6 +130,27 @@ const RuleGrader = z.strictObject({
   rule: z.string().min(1),
 });
 
+/**
+ * An image name goes to `docker` as an argument of its own: with a leading `-`
+ * it would be read as an option, such as a mount or `--privileged`.
+ */
+const IMAGE = /^[a-z0-9][\w.:/@-]*$/i;
+
+const ScriptGrader = z.strictObject({
+  ...common,
+  type: z.literal("script"),
+  /** Run with `sh -ec` in a container of its own, after the agent is done. */
+  run: z.string().trim().min(1),
+  /** Directory laid over the result before the command, relative to the repository. */
+  files: z.string().min(1).optional(),
+  /** Where the command starts, relative to the working copy. */
+  cwd: z.string().min(1).default("."),
+  timeout_seconds: z.number().int().min(1).max(600).default(60),
+  /** Image on this machine to run the command in; default the sandbox image. */
+  image: z.string().regex(IMAGE, "must be the name of a Docker image").optional(),
+});
+export type ScriptGrader = z.infer<typeof ScriptGrader>;
+
 export type Grader =
   | z.infer<typeof RegexGrader>
   | z.infer<typeof ToolUsedGrader>
@@ -142,6 +163,7 @@ export type Grader =
   | z.infer<typeof InstructionGrader>
   | z.infer<typeof BudgetGrader>
   | z.infer<typeof RuleGrader>
+  | ScriptGrader
   | { type: "not"; name?: string; weight: number; grader: Grader };
 
 export const Grader: z.ZodType<Grader> = z.lazy(() =>
@@ -157,6 +179,7 @@ export const Grader: z.ZodType<Grader> = z.lazy(() =>
     InstructionGrader,
     BudgetGrader,
     RuleGrader,
+    ScriptGrader,
     z.strictObject({ ...common, type: z.literal("not"), grader: Grader }),
   ]),
 ) as z.ZodType<Grader>;
@@ -173,12 +196,21 @@ export const GRADER_TYPES = [
   "instruction_loaded",
   "budget",
   "rule",
+  "script",
   "not",
 ] as const;
 
 /** Identifies what an `llm` grader asks, to judge it once per run however often it appears. */
 export const judgeKey = (g: { criteria: string; focus: Target }): string =>
   JSON.stringify([g.criteria, g.focus]);
+
+/** Identifies a check, to run it once per run however often it appears. */
+export const scriptKey = (g: ScriptGrader): string =>
+  JSON.stringify([g.run, g.files ?? null, g.cwd, g.timeout_seconds, g.image ?? null]);
+
+/** Whether a grader runs a command, also under `not`. */
+export const usesScript = (g: Grader): boolean =>
+  g.type === "script" || (g.type === "not" && usesScript(g.grader));
 
 /** Graders that call a model. */
 export const MODEL_GRADERS: ReadonlySet<string> = new Set(["llm"]);
@@ -192,6 +224,8 @@ export const Scenario = z.strictObject({
   prompt: z.string().min(1),
   /** Directory copied over the repository copy before the run, relative to the repository. */
   fixture: z.string().min(1).optional(),
+  /** Directory with a finished solution, laid over the code only to try the `script` graders. */
+  solution: z.string().min(1).optional(),
   /** Vendors to run on; default every vendor configured in the repository. */
   vendors: z.array(z.string().min(1)).min(1).optional(),
   runs: z.number().int().min(1).max(50).default(3),
@@ -239,6 +273,7 @@ const SHORT: Record<string, { type: string; option: string }> = {
   instruction_loaded: { type: "instruction_loaded", option: "file" },
   budget: { type: "budget", option: "" },
   rule: { type: "rule", option: "rule" },
+  script: { type: "script", option: "run" },
 };
 
 /**
@@ -335,6 +370,8 @@ export function graderLabel(g: Grader): string {
       return "budget";
     case "rule":
       return `rule ${g.rule}`;
+    case "script":
+      return `script ${g.run.split("\n")[0]?.slice(0, 60).trim() ?? ""}`;
     case "not":
       return `not ${graderLabel(g.grader)}`;
   }

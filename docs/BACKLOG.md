@@ -52,6 +52,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I16 | Usage counted for the whole team      | Important    | M    | Specified            | —          | Done        |
 | I17 | Team policy                           | Important    | L    | Specified            | —          | Done        |
 | I18 | Comparing two machines                | Important    | M    | Specified            | I9         | Done        |
+| I19 | Checking the result with code         | Important    | L    | Specified            | —          | In progress |
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
 | D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Done        |
 | D3  | Creating hooks and MCP servers        | Important    | M    | Specified            | D1         | Done        |
@@ -65,7 +66,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Done        |
 | N6  | Several repositories in one table     | Nice to have | M    | Specified            | —          | Done        |
 
-**Suggested order** (since 2026-12-26): nothing that can start at once is left. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
+**Suggested order** (since 2026-12-26): I19 is under way; nothing else that can start at once is left. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -887,6 +888,41 @@ that by hand.
 
 **Done when.** Two fixture homes, one with a personal skill that overrides the one of the project, give a comparison that names
 this skill first. The same repository on Windows and on Linux gives no differences.
+
+### I19. Checking the result with code
+
+**Problem.** The graders look at what the agent did and said. Whether the code it left works, only a judge can say today, and that
+is an opinion of a model. The project already has a better answer: its tests, its compiler, its linter.
+
+**Scope**
+
+- A grader `script`: a command that runs after the agent is done, on a copy of the result, in a container of its own without network
+  and keys. Exit code 0 passes, any other fails.
+- `files` lays a directory with hidden tests over the result, `cwd` and `timeout_seconds` say where and how long, `image` names an
+  image of this machine that has the tools of the project.
+- `solution` of a scenario: a finished solution of its task. Before anything is paid for, every command is tried on the untouched code
+  and on the solution, so a check that is broken, or passes without any work, is found first.
+
+**Requirements**
+
+- A command that started always decides, so an agent that breaks the tests cannot turn a failure into "unknown". Unknown is only
+  what Docker or an imported log is the reason for.
+- The agent sees neither the command, nor its files, nor the solution. They live in `.daedalyze/`, which no copy has.
+- The output of a command is not stored and not published.
+- A rule check cannot run a command: it would run in every run of every scenario.
+
+**Steps**
+
+1. Done: the format, `dz dataset validate`, refusal in rule checks. The commands do not run yet, so `validate` calls them an error and `dz run` refuses.
+2. The containers and their outcomes.
+3. The commands in runs, the trial before them, the comparison of batches.
+4. The web UI, the Action and the other places that show a run.
+5. The docs, and a measurement with a real agent.
+
+Before step 1, reading what an agent leaves was made safe (0.5.2).
+
+**Done when.** With a scripted vendor, `dz prove` calls a useful, a useless and a harmful component by their names on nothing but the exit code of a
+command. One real measurement is written down.
 
 ### D1. `dz new`
 
