@@ -91,6 +91,8 @@ export interface InitializeResult {
    * `""` is the whole repository. An IDE shell watches them besides the files of the vendors.
    */
   sourceRoots: string[];
+  /** Without `vendors`: directories in which a tool would find a harness if it was started there. */
+  nested?: { dir: string; file: string }[];
   vendors: VendorInfo[];
   /** How tokens are counted: a local estimate or the provider API. */
   tokens: { method: "local" | "api"; id: string };

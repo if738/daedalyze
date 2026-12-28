@@ -374,7 +374,7 @@ export const LINT_RULES: readonly LintRule[] = [
     check(ir, options) {
       const min = typeof options.minWords === "number" ? options.minWords : 4;
       return ir.nodes.flatMap((node) =>
-        listed(node) && node.description && words(node.description) < min
+        listed(node) && node.load !== "never" && node.description && words(node.description) < min
           ? [
               {
                 ...at(node),
@@ -395,7 +395,8 @@ export const LINT_RULES: readonly LintRule[] = [
     check(ir) {
       const groups = new Map<string, IRNode[]>();
       for (const node of ir.nodes) {
-        if (!listed(node) || !node.description) continue;
+        // One that lost to another of its name is never chosen, so it cannot be mixed up.
+        if (!listed(node) || node.load === "never" || !node.description) continue;
         const key = `${node.vendor}\u0000${node.kind}\u0000${normalize(node.description)}`;
         groups.set(key, [...(groups.get(key) ?? []), node]);
       }
@@ -581,6 +582,16 @@ export const LINT_RULES: readonly LintRule[] = [
   sourceRule("invalid-metadata", "warn", "The metadata of a file cannot be parsed."),
   sourceRule("unread-link", "warn", "A link leads outside the repository or to nothing."),
   sourceRule("undeclared-directory", "info", "A directory looks like a harness, but is not read."),
+  sourceRule(
+    "nested-harness",
+    "info",
+    "A harness is in directories that the launch directory does not reach, and nothing else is found.",
+  ),
+  sourceRule(
+    "unread-plugins",
+    "info",
+    "The repository offers plugins, whose files are not analysed.",
+  ),
   sourceRule(
     "home-not-read",
     "info",

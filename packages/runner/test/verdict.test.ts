@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CaseScores, permutationP, verdictOf } from "../src/index.ts";
+import { type CaseScores, permutationP, verdictOf, visibleEffect } from "../src/index.ts";
 
 /** `passed` of `n` runs with score 1, the others 0. */
 const runs = (passed: number, n: number) =>
@@ -100,4 +100,44 @@ describe("verdictOf", () => {
   it("says first that the component was not used", () => {
     expect(verdictOf(cases(3, 5, 0), true).kind).toBe("not-used");
   });
+});
+
+describe("visibleEffect", () => {
+  it("falls as cases and runs are added", () => {
+    const sizes = [3, 4, 6, 10, 20].map((n) => visibleEffect(n, 5));
+    expect(sizes).toEqual([0.6, 0.5, 0.4, 0.3, 0.25]);
+    expect(visibleEffect(6, 10)).toBe(0.3);
+    expect(visibleEffect(20, 50)).toBe(0.1);
+  });
+
+  it("is not there when no effect would show often enough", () => {
+    expect(visibleEffect(2, 50)).toBeNull();
+    expect(visibleEffect(3, 1)).toBeNull();
+    expect(visibleEffect(3, 0)).toBeNull();
+  });
+
+  it("is what the verdict finds in 4 of 5 tests, and does not find much below", () => {
+    // Fixed numbers: the test must not fail by chance.
+    let state = 7;
+    const next = () => {
+      state = (state * 48271) % 2147483647;
+      return state / 2147483647;
+    };
+    const found = (effect: number) => {
+      const score = (rate: number) => Array.from({ length: 5 }, () => (next() < rate ? 1 : 0));
+      const tests = 60;
+      let hits = 0;
+      for (let i = 0; i < tests; i++) {
+        const scores = Array.from({ length: 6 }, () => ({
+          with: score(0.5 + effect / 2),
+          without: score(0.5 - effect / 2),
+        }));
+        if (verdictOf(scores).kind === "helps") hits += 1;
+      }
+      return hits / tests;
+    };
+    const effect = visibleEffect(6, 5) as number;
+    expect(found(effect)).toBeGreaterThanOrEqual(0.75);
+    expect(found(effect / 2)).toBeLessThan(0.5);
+  }, 30_000);
 });

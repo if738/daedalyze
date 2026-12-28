@@ -1528,7 +1528,7 @@
                 "unit": "chars",
                 "max": 1556
               },
-              "reason": "listed for selection; description cut at 1,536 characters",
+              "reason": "listed for selection; a description over 1,536 characters is cut",
               "origin": "computed",
               "tokens": 25,
               "share": 0.1282,
@@ -6067,7 +6067,7 @@
             "rank": 2,
             "ranked": 3,
             "part": "metadata",
-            "reason": "listed for selection; description cut at 1,536 characters"
+            "reason": "listed for selection; a description over 1,536 characters is cut"
           },
           {
             "vendor": "claude-code",
@@ -7780,7 +7780,7 @@
               "node": "claude-code:skill:project:security-checklist"
             },
             "part": "metadata",
-            "reason": "listed for selection; description cut at 1,536 characters",
+            "reason": "listed for selection; a description over 1,536 characters is cut",
             "origin": "computed",
             "tokens": 25,
             "uses": 1

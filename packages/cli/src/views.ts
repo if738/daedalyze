@@ -19,6 +19,7 @@ import {
   ADAPTERS,
   type BudgetDelta,
   dayOf,
+  nestedHint,
   type SessionListItem,
   SHARE_OF,
   shareText,
@@ -59,7 +60,8 @@ export function scanView(harness: Harness, ir: HarnessIR, terminal: Terminal): s
     [dim("roots"), { text: harness.roots.join(", ") || "none" }],
   ]);
   if (harness.parts.length === 0) {
-    page.note("No harness found.");
+    const hint = nestedHint(harness);
+    page.note("No harness found.", ...(hint ? [hint] : []));
     return page.text();
   }
   for (const part of harness.parts) {
@@ -180,7 +182,7 @@ export function budgetView(
           { text: kindName(line.kind), tone: line.kind },
           { text: line.name, flex: true },
           dim(
-            `${line.part}${line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}${measuredText(line)}`,
+            `${line.part}${line.cut && line.truncate ? `, cut at ${line.truncate.max} ${line.truncate.unit}` : ""}${line.origin === "unknown" ? ", assumed" : ""}${line.reason.startsWith("printed by") ? `, ${line.reason}` : ""}${measuredText(line)}`,
           ),
         ]),
     );

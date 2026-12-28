@@ -90,6 +90,25 @@ describe("dz without arguments", () => {
     expect(out).not.toContain("tokens at start");
   });
 
+  it("names the directories that have a harness when the root has none", async () => {
+    const nested = repository("nested", { "pkg/a/AGENTS.md": "# A\n", "pkg/b/CLAUDE.md": "# B\n" });
+    const out = await summary(nested);
+    expect(out).toContain("No harness found here.");
+    expect(out).toContain("But there is one in pkg/a and pkg/b.");
+    expect(out).toContain("dz scan --launch pkg/a");
+  });
+
+  it("says that the plugins of the repository are not analysed", async () => {
+    const plugins = [{ name: "x", source: "./plugins/x" }];
+    const out = await summary(
+      repository("market", {
+        "CLAUDE.md": "# Plugins\n",
+        ".claude-plugin/marketplace.json": JSON.stringify({ name: "m", plugins }),
+      }),
+    );
+    expect(out).toContain("1 plugin of this repository");
+  });
+
   it("fits a narrow terminal", async () => {
     for (const columns of [80, 60, 42, 30]) {
       const lines = (await summary(join(fixtures, "basic/repo"), { columns, color: false })).split(

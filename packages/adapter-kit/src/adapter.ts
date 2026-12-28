@@ -115,6 +115,8 @@ export interface LoadedItem {
  * - `invalid-metadata`: a file whose metadata cannot be parsed;
  * - `unread-link`: a link that leads outside the repository or to nothing;
  * - `undeclared-directory`: looks like a harness, but no source describes it;
+ * - `nested-harness`: nothing is found from the launch directory, but from others below or beside it;
+ * - `unread-plugins`: the repository offers plugins, and it does not load them itself;
  * - `home-not-read`: a source is in the home directory, and the user layer is not read;
  * - `shared-files`: a described source names files a vendor reads itself, and they are counted there;
  * - `hook-not-approved`: the vendor runs a hook only after the user has reviewed it, which is open;
@@ -127,6 +129,8 @@ export interface SourceDiagnostic {
     | "invalid-metadata"
     | "unread-link"
     | "undeclared-directory"
+    | "nested-harness"
+    | "unread-plugins"
     | "home-not-read"
     | "shared-files"
     | "hook-not-approved"
@@ -812,6 +816,13 @@ export interface HarnessAdapter {
    * the vendor; a stale entry only makes such a finding disappear.
    */
   builtins?: VendorBuiltins;
+
+  /**
+   * The file with which a repository offers plugins for this vendor to others:
+   * JSON with a list `plugins`, where a `source` that is a string is a
+   * directory of the repository, below `metadata.pluginRoot` if there is one.
+   */
+  marketplace?: string;
 
   /**
    * How the user moves the vendor's directory out of the home; for `RepoRef.movedHome`.

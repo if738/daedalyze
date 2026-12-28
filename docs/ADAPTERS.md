@@ -23,7 +23,11 @@ adapter: see [Custom harness](custom-harness.md).
 `--launch` decides what loads at start and what on demand. Claude Code loads the configuration of
 the launch directory and its ancestors at start, and `CLAUDE.md`, rules and skills of
 subdirectories once a file there is touched (`load: "conditional"`). Codex loads nothing below the
-launch directory.
+launch directory. When nothing is found from the launch directory, `scan`, `lint`, `budget` and the start screen name the directories that have a
+harness (`sources/nested-harness`).
+
+Plugins that a repository offers to others in `.claude-plugin/marketplace.json` or `.cursor-plugin/marketplace.json` are not analysed: the repository
+does not load them itself. `lint` and the start screen say how many there are (`sources/unread-plugins`).
 
 With `--user`, an enabled plugin is opened from its installed copy under `~/.claude/plugins/`:
 skills, agents, commands, hooks and MCP servers, named `<plugin>:<name>` (MCP servers

@@ -41,6 +41,7 @@ export interface Highlight {
     | "drift"
     | "user-layer"
     | "not-read"
+    | "plugins"
     | "healthy";
   level: "error" | "warn" | "info" | "ok";
   text: string;
@@ -278,6 +279,12 @@ function notRead(found: readonly Finding[]): Highlight | undefined {
   };
 }
 
+/** The repository is there for its plugins, and nothing else says a word about them. */
+function plugins([first]: readonly Finding[]): Highlight | undefined {
+  if (!first) return undefined;
+  return { code: "plugins", level: "info", text: upper(first.message), target: targetOf([first]) };
+}
+
 function drift(found: readonly Finding[]): Highlight | undefined {
   if (found.length === 0) return undefined;
   return {
@@ -291,7 +298,7 @@ function drift(found: readonly Finding[]): Highlight | undefined {
 /**
  * Up to `MAX_HIGHLIGHTS` statements, the most important first; never none.
  * `info` findings are left to the queue, except unused components, hooks
- * that block and a harness that is not read.
+ * that block, and a harness or plugins that are not read.
  */
 export function highlights(input: HighlightInput): Highlight[] {
   const { sessions, canImport, components, rules } = input;
@@ -323,6 +330,7 @@ export function highlights(input: HighlightInput): Highlight[] {
     ),
     drift(warnings.filter((f) => f.source === "drift")),
     notRead(others.filter((f) => f.code === "sources/undeclared-directory")),
+    plugins(others.filter((f) => f.code === "sources/unread-plugins")),
     free ? unused : undefined,
     userLayer(others.filter((f) => f.code === "trace/unknown-component" && f.level === "info")),
   ];
