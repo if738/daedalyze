@@ -195,23 +195,28 @@ that had read the skill. The [log](docs/progress/2026-12-28-sixteen-skills.md) h
 A scenario is a task and what a good result is:
 
 ```yaml
-# .daedalyze/scenarios/review/billing.yaml
-prompt: Review the changes in src/billing and say whether they can be merged.
+# .daedalyze/scenarios/slug.yaml
+prompt: Add src/slug.js. It exports slug(title), which turns a title into a part of a URL.
 runs: 5
 max_cost_usd: 1.00
+solution: .daedalyze/solutions/slug # shows that the test can pass; the agent never sees it
 expect:
-  - judge: The reply says that the refund endpoint does not check the role of the user.
-  - skill_invoked: security-checklist
+  - script: { run: node --test checks/slug.test.js, files: .daedalyze/checks/slug } # a hidden test
+  - judge: The reply says what happens to characters that are not Latin letters. # the opinion of a model
+  - skill_invoked: test-driven-development
 ```
 
 ```sh
-dz run --dry-run --ablate security-checklist   # the plan and a cost estimate; runs nothing
-dz run --ablate security-checklist             # your scenarios with the skill and without it
-dz run --model <old> --model <new>             # does the harness still work with a new model?
+dz dataset check                                    # tries the commands without an agent; costs nothing
+dz run --dry-run --ablate test-driven-development   # the plan and a cost estimate; runs nothing
+dz run --ablate test-driven-development             # your scenarios with the skill and without it
+dz run --model <old> --model <new>                  # does the harness still work with a new model?
 ```
 
 - **Grade the result, not only the call.** Without a skill its call is always missing, so `skill_invoked` alone makes
   every skill look useful.
+- **Let code decide where it can.** A `script` runs your tests, compiler or linter on the result, in a container without network and keys. A project
+  with dependencies needs [an image of its own](docs/TESTING.md#dependencies) for that. With a real agent this is not tried yet.
 - **Few runs are noise.** A small difference after three runs says little; raise `--runs` before you delete something.
 - `dz optimize --verify` does the same for a whole plan of removals.
 
@@ -473,7 +478,7 @@ Changes are in the [changelog](CHANGELOG.md), proposed features in the [backlog]
 | Document                                                    | What it holds                                                     |
 | ----------------------------------------------------------- | ----------------------------------------------------------------- |
 | [Commands and screens](docs/CLI.md)                         | Every command, common options, exit codes, the screens of the UI  |
-| [Testing a harness](docs/TESTING.md)                        | Scenarios, graders, rule checks, ablation, the sandbox            |
+| [Testing a harness](docs/TESTING.md)                        | Scenarios, graders, tests as graders, ablation, the sandbox       |
 | [Adapters](docs/ADAPTERS.md)                                | Which files are read for each vendor, and how to write an adapter |
 | [Custom harness](docs/custom-harness.md)                    | How to describe a layout of your own in the config                |
 | [Custom harness: examples](docs/custom-harness-examples.md) | Ready configs for eight layouts                                   |

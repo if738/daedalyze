@@ -1019,7 +1019,7 @@ expect:
 
 - Scenario fields are named as in native evals: `runs`, `max_turns`, `timeout_seconds`,
   `allowed_tools`, `disallowed_tools`, `model`, `tags`, `env` (`EVAL_*` keys). Our own fields:
-  `vendors`, `fixture`, `max_cost_usd`. The names of the first draft (`limits`, `timeout_s`,
+  `vendors`, `fixture`, `solution`, `max_cost_usd`. The names of the first draft (`limits`, `timeout_s`,
   `allow_tools`) are read too.
 - An `expect` item is written in short form (`skill_invoked: name`,
   `tool_used: { tool: Bash, min: 2 }`) or in the native form `{ type: tool_used, tool: Bash }`; the
@@ -1164,7 +1164,7 @@ Generated and mined scenarios enter the dataset only after a human confirms them
 | `budget`                                       | Context peak, cost, number of turns                          | no                   |
 | `rule`                                         | The check bound to a rule                                    | depends on the check |
 | `judge`                                        | A PASS/FAIL rubric, three judge votes                        | yes                  |
-| `script`                                       | A user function over the trace and the working directory     | no                   |
+| `script`                                       | The exit code of a command on a copy of the result           | no                   |
 
 - A grader gives "passed", "failed" or "unknown". "Unknown" means that the needed data is missing: an
   imported log has no tool arguments, reply text or working directory. Such a grader is left out of
@@ -1205,6 +1205,33 @@ Generated and mined scenarios enter the dataset only after a human confirms them
   (`judgeCostUsd`) and counts toward `--max-cost` and `max_cost_usd`. `--no-judge` leaves `judge`
   graders unknown. The run plan shows the number of `judge` graders and the judge model.
 
+- `script` runs a command (`run`, `files`, `cwd`, `timeout_seconds`, `image`) after the evidence of the run is read and before the judge, unless the
+  run ended in an error, at its cost limit or by the user. [`TESTING.md`](TESTING.md#check-the-result-with-code) has the fields and how to use them.
+
+#### Commands as graders
+
+- **Two containers for a command.** The first lays a fresh copy of the result, over it the files of the check, into an empty directory; the second
+  runs `sh -ec <run>` there. Neither has a network, keys or capabilities. The first is always the sandbox image, so an image of the user needs only `sh`. The second has 4 GB of memory
+  and at most 512 processes.
+- **A command that started always passes or fails.** The exit code is that of the container, not of the docker client. Unknown is left for docker, a stop by the user, and
+  an imported session: else the code of the agent could take itself out of the score.
+
+| What happened                                      | Verdict | Said as                              |
+| -------------------------------------------------- | ------- | ------------------------------------ |
+| Exit code 0                                        | pass    | `exit 0 in 1.4 s`                    |
+| Any other code, 125 and 137 included               | fail    | `exit 1 in 2.3 s`                    |
+| `timeout_seconds` or the memory were not enough    | fail    | `no result in 60 s`, `out of memory` |
+| `cwd` is not there, no directory, or leads outside | fail    | `no directory api after the run`     |
+| Docker did not lay the files or start the command  | unknown | the reason of docker                 |
+
+- **Tried before anything is paid for**: on the untouched copy, on `solution` (a directory of the scenario with a finished solution, laid over the code), and on the starting
+  copy of every other side of a comparison. No start when a command is missing (126, 127), docker does not run it, or it does not pass on the solution. Only a warning
+  when it passes without any work, reaches a limit, has no `cwd` yet, or differs between the sides.
+- **Fixed for a batch**: files and solutions are copied at the start, and each verdict has a digest of the command, its files and the image. `runs compare` says where it
+  differs. Three commands in a row that docker does not start stop the batch.
+- **Output** is never stored. The terminal and the **Tests** screen show the end of it for the trial, where no agent took part; `--show-output` also for runs. Secrets and paths of the user are cut out.
+- A rule check cannot be a `script`: it would run in every run of every scenario.
+
 ### Coverage report
 
 - The "scenario × component" matrix with the share of runs in which the component fired.
@@ -1242,7 +1269,7 @@ Implementation (`runner/src/coverage.ts`, `daedalyze coverage --source runs`):
 - A check file is `.daedalyze/rules/<name>.yaml` with the fields `rule` (a fragment of the rule's
   text, ignoring case, whitespace and the emphasis characters `` ` * _ ``, or a node id), `vendors`
   (by default all whose rule matched), `applies` (a deterministic grader: the check counts only in
-  runs where it passed) and `check` (any grader except `rule`). Binding by text survives edits to
+  runs where it passed) and `check` (any grader except `rule` and `script`). Binding by text survives edits to
   neighboring lines of the file; a rule shared by vendors gets one check.
 - Each run evaluates all the rules of its vendor (the project and local layers): whether the rule was
   loaded (an event in the log, a read by a tool, `always`, `conditional` by touched paths) and the
@@ -1888,7 +1915,9 @@ The tool reads other people's configs and logs that contain code and secrets, an
 - **Local server.** Listens on loopback only, requires a one-time session token, checks the Origin header. It starts no program of the repository on this machine: `runs/start` runs scenarios in the sandbox, and only as a plan the user confirmed; the judge, when there is one, is the CLI of the vendor without tools. There is no method that opens a file in an editor. On Windows the editor launchers are `.cmd` files that need a shell, where a file name from a foreign repository could become a command, and the system's own handler could execute the file. In the browser the page follows a link of the editor the user chose (`vscode://file/…`), only for files inside the repository, and the browser asks first.
 - **Installation from the library.** The version is pinned, and executable scripts are shown in full before installation.
 - **Exported reports.** By default HTML and JSON reports do not contain the bodies of prompts and tool results.
-- **Custom graders and third-party adapters.** This is code that executes on the user's machine. They are enabled only by an explicit entry in the config.
+- **Third-party adapters.** This is code that executes on the user's machine. They are enabled only by an explicit entry in the config.
+- **Commands of `script` graders.** They come from the repository and run on code that an agent wrote, so only in containers without network, keys and
+  capabilities, and only after the user confirmed the plan that shows them.
 
 ## Stack and repository layout
 
@@ -2025,7 +2054,7 @@ The main risk of the project is its size: seven groups of features, four vendors
 - [x] Which version of a vendor counts when two are in use and load the same files differently, as with OpenCode 1 and 2. The newer one, unless `versions: { opencode: 1 }` in `.daedalyze/config.yaml` says otherwise (2026-12-27).
 - [x] Whether Copilot CLI has a non-interactive mode with machine-readable output sufficient for `run`. Yes: `copilot -p … --output-format json` writes events as JSON lines (checked with 1.0.129).
 - [ ] Granularity of `Rule`: a list item, a paragraph or extraction by a model.
-- [ ] How to isolate custom `script` graders.
+- [x] How to isolate custom `script` graders. In containers of their own, see [Commands as graders](#commands-as-graders) (2026-12-28).
 - [x] Whether a Cursor adapter is needed in the base set. Yes (2026-12-23): statics first, traces and runs after research. Cursor is now Grok Build with a separate terminal program, so there are two adapters: this one reads the harness since 2026-12-26, the other is deferred; see I12 and I13 in [`BACKLOG.md`](BACKLOG.md).
 - [ ] The exchange format with native Claude Code evals: a two-way converter or import only.
 - [ ] A SQLite driver that works the same in the npm package and in the compiled binary.
