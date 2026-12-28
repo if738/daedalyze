@@ -10,6 +10,7 @@ import { UsageError } from "./harness.ts";
 import { spentShort } from "./model.ts";
 import { vendorName } from "./page.ts";
 import {
+  checkedText,
   deltaText,
   meaning,
   type ProofResult,
@@ -125,6 +126,7 @@ function facts(r: ProofResult): [string, string][] {
   ];
   const all = Math.max(r.arm.scenarios.length, r.written?.cases ?? 0);
   const written = r.written?.cases ?? 0;
+  const checked = checkedText(r);
   return [
     [
       "Runs",
@@ -158,6 +160,8 @@ function facts(r: ProofResult): [string, string][] {
     ["Date", r.date],
     ["Model", models ?? "not reported"],
     ["Agent", r.cli ?? vendorName(r.arm.vendor)],
+    // Alone in its row: it has the whole width.
+    ...(checked ? [["Checked by", checked] satisfies [string, string]] : []),
   ];
 }
 
@@ -206,15 +210,16 @@ export function cardSvg(r: ProofResult): string {
     bar("without it", "without", arm.without, r.range.without, top + 50),
   );
   y = bottom + 46;
-  facts(r).forEach(([name, value], i) => {
+  const rows = facts(r);
+  rows.forEach(([name, value], i) => {
     const x = PAD + (i % 2) * 352;
     const row = y + Math.floor(i / 2) * 22;
     out.push(
       `<text x="${x}" y="${row}" class="dim">${name}</text>`,
-      `<text x="${x + 82}" y="${row}" class="fg">${esc(cut(plainText(value), 38))}</text>`,
+      `<text x="${x + 82}" y="${row}" class="fg">${esc(cut(plainText(value), i % 2 === 0 && i === rows.length - 1 ? 90 : 38))}</text>`,
     );
   });
-  y += 4 * 22 + 4;
+  y += Math.ceil(rows.length / 2) * 22 + 4;
   const command = lines(plainText(r.command), Math.floor((RIGHT - PAD - 24) / CELL));
   out.push(
     `<rect x="${PAD}" y="${y}" width="${RIGHT - PAD}" height="${command.length * 18 + 16}" rx="6" class="box"/>`,

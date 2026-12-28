@@ -4,6 +4,8 @@
  */
 import type { NodeKind } from "@daedalyze/ir";
 
+export { plainText } from "@daedalyze/server/visible";
+
 export type Tone =
   "plain" | "bold" | "dim" | "mark" | "core" | "error" | "warn" | "info" | "ok" | NodeKind;
 
@@ -36,11 +38,6 @@ export const painter =
     const code = SGR[tone];
     return color && code && text ? `\u001b[${code}m${text}\u001b[0m` : text;
   };
-
-/** Text of a repository on one line, without control characters: it must not steer the terminal. */
-export const plainText = (text: string): string =>
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: these are what it removes
-  text.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, " ").trim();
 
 /** At most `width` characters, with an ellipsis for what is left out. */
 export const cut = (text: string, width: number): string =>

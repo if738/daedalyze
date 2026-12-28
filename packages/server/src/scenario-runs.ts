@@ -7,12 +7,14 @@ import {
   bindRuleChecks,
   type CostHistory,
   type Dataset,
+  type DockerExec,
   type Driver,
   dockerExec,
   type Estimate,
   ensureImage,
   estimateCost,
   executePlan,
+  type LoadedScenario,
   llmGraders,
   type MockSet,
   mcpPlan,
@@ -20,14 +22,18 @@ import {
   type PlannedRun,
   type PreparedScripts,
   planRuns,
+  prepareScripts,
   type RuleCheck,
   type RunRecord,
+  referencesDigest,
   ruleNodes,
   type ScriptResult,
   type Spent,
+  scriptUses,
   spentOn,
   stoppedByUser,
   summarize,
+  tryScripts,
   usesScript,
   validateDataset,
 } from "@daedalyze/runner";
@@ -48,6 +54,14 @@ import {
   resolveModel,
   type Sandbox,
 } from "./sandbox.ts";
+import {
+  brokenChecksText,
+  FEW_LINES,
+  missingImagesText,
+  outputLines,
+  plannedChecks,
+  tellingAttempt,
+} from "./script-checks.ts";
 
 /**
  * Scenario runs, for `dz run` and for the Tests screen. A run costs money, so
@@ -253,6 +267,8 @@ interface Prepared {
   judge: ResolvedModel | undefined;
   sandbox: Sandbox | null;
   drivers: Readonly<Record<string, Driver>>;
+  /** Scenarios with commands, which are tried before the first run. */
+  tried: LoadedScenario[];
 }
 
 const nameOf = (s: { dataset: string; scenario: { name: string } }) =>
@@ -393,7 +409,13 @@ export class ScenarioRuns {
     const { hooks = {} } = this.options;
     const judge =
       judged.graders + checks > 0 ? resolveModel(undefined, undefined, hooks.model) : undefined;
-    const sandbox = hooks.drivers ? null : await prepareSandbox(plan, hooks.sandbox ?? {});
+    // Drivers of their own need no Docker, the commands of the checks do.
+    const sandbox = await prepareSandbox(plan, hooks.sandbox ?? {}, hooks.drivers ? [] : undefined);
+    const noImages = sandbox && missingImagesText(sandbox);
+    const tried = [...new Set(plan.runs.map((r) => r.scenario))].filter((s) =>
+      s.scenario.graders.some(usesScript),
+    );
+    const commands = await plannedChecks(tried, root);
     const drivers = hooks.drivers ?? sandbox?.drivers ?? {};
     const store = await RunStore.open(this.storeFile());
     let estimate: Estimate;
@@ -429,6 +451,7 @@ export class ScenarioRuns {
       judge: judge
         ? { ...judged, ruleChecks: checks, model: judge.pinned.model, command: judge.command }
         : null,
+      ...(commands.length > 0 ? { checks: commands } : {}),
       buildsImage: sandbox !== null && sandbox.docker !== null && !sandbox.imageReady,
       blocked: [
         ...(errors > 0
@@ -438,13 +461,10 @@ export class ScenarioRuns {
         ...(undriven.length > 0
           ? [`${undriven.join(" and ")} cannot be run without its user interface yet`]
           : []),
-        // Until this screen tries the commands first, as `dz run` does (I19, step 4).
-        ...(plan.runs.some((r) => r.scenario.scenario.graders.some(usesScript))
-          ? ["scenarios with `script` checks run only with `dz run` for now"]
-          : []),
         ...(sandbox && sandbox.docker === null
           ? ["the runs need Docker, which is not running or not installed"]
           : []),
+        ...(noImages ? [noImages] : []),
       ],
       missingKeys: Object.entries(sandbox?.missingCredentials ?? {}).map(([vendor, variables]) => {
         const help = adapterOf(vendor)?.headless?.credentialsHelp;
@@ -460,7 +480,10 @@ export class ScenarioRuns {
         .split("\n")
         .filter(Boolean),
     };
-    // What was shown, and what decides how the runs go: the scenarios, mocks and checks in full.
+    // What was shown, and what decides how the runs go: the scenarios, mocks and checks in full,
+    // with the files that the checks bring.
+    const exec = this.exec();
+    const references = tried.length > 0 ? await referencesDigest(tried, { root, exec }) : null;
     const id = createHash("sha256")
       .update(
         JSON.stringify([
@@ -470,17 +493,23 @@ export class ScenarioRuns {
           [...dataset.mocks],
           [...dataset.rules],
           sandbox?.image.tag ?? null,
+          references,
         ]),
       )
       .digest("hex");
-    return { answer: { id, ...facts }, harness, dataset, plan, judge, sandbox, drivers };
+    return { answer: { id, ...facts }, harness, dataset, plan, judge, sandbox, drivers, tried };
   }
 
-  private begin({ answer, sandbox }: Prepared): RunBatch {
+  private exec(): DockerExec {
+    return this.options.hooks?.sandbox?.exec ?? dockerExec;
+  }
+
+  private begin({ answer, sandbox, tried }: Prepared): RunBatch {
     this.abort = new AbortController();
     this.batch = {
       batchId: randomUUID(),
-      phase: sandbox && !sandbox.imageReady ? "building" : "running",
+      phase:
+        sandbox && !sandbox.imageReady ? "building" : tried.length > 0 ? "checking" : "running",
       startedAt: new Date().toISOString(),
       runs: answer.runs,
       ended: 0,
@@ -496,25 +525,84 @@ export class ScenarioRuns {
         failed: [],
         notes: [],
       })),
+      ...(tried.length > 0
+        ? {
+            checks: {
+              tried: 0,
+              total: tried.flatMap((s) => scriptUses(s.scenario.graders)).length,
+              notes: [],
+            },
+          }
+        : {}),
     };
     return this.batch;
   }
 
+  /** Tries the commands without the agent, as `dz run` does. Throws when one could not decide any run. */
+  private async check(
+    { harness, tried }: Prepared,
+    scripts: PreparedScripts,
+    batch: RunBatch,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const { root } = harness.repo;
+    const { checks } = batch;
+    const all = await tryScripts(
+      tried.map((scenario) => ({ scenario })),
+      scripts,
+      {
+        root,
+        signal,
+        onTried: (t) => {
+          if (!checks) return;
+          checks.tried += 1;
+          // A check with a typo can fail like one that waits for the agent: its output tells.
+          const unproven = !t.solved && t.untouched.verdict === "fail";
+          if (t.level === "ok" && !unproven) return;
+          const told = tellingAttempt(t);
+          checks.notes.push({
+            dataset: t.scenario.dataset,
+            scenario: t.scenario.scenario.name,
+            label: t.label,
+            level: t.level === "ok" ? "info" : t.level,
+            notes:
+              t.level === "ok"
+                ? ["fails before the work; without a solution nothing shows that it can pass"]
+                : t.notes.map((n) => n.text),
+            output: told ? outputLines(told.result, FEW_LINES, root) : [],
+          });
+        },
+      },
+    );
+    const broken = brokenChecksText(all);
+    if (broken) throw new UsageError(broken);
+  }
+
   private async run(
-    { harness, dataset, plan, judge, sandbox, drivers }: Prepared,
+    prepared: Prepared,
     batch: RunBatch,
     store: RunStore,
     params: RunParams,
   ): Promise<void> {
+    const { harness, dataset, plan, judge, sandbox, drivers, tried } = prepared;
     const signal = (this.abort as AbortController).signal;
     const rows = new Map(batch.scenarios.map((s) => [keyOf(s), s]));
     const records: RunRecord[] = [];
+    let scripts: PreparedScripts | undefined;
+    const enter = (phase: RunBatch["phase"]) => {
+      signal.throwIfAborted();
+      batch.phase = phase;
+    };
     try {
-      if (sandbox && batch.phase === "building") {
-        const exec = this.options.hooks?.sandbox?.exec ?? dockerExec;
-        await ensureImage(sandbox.image, { exec, signal });
-        if (!signal.aborted) batch.phase = "running";
+      const exec = this.exec();
+      if (sandbox && !sandbox.imageReady) await ensureImage(sandbox.image, { exec, signal });
+      if (sandbox && tried.length > 0) {
+        enter("checking");
+        const { root } = harness.repo;
+        scripts = await prepareScripts(tried, { root, image: sandbox.image.tag, exec });
+        await this.check(prepared, scripts, batch, signal);
       }
+      enter("running");
       const { batch: result } = await runBatch({
         harness,
         dataset,
@@ -523,6 +611,7 @@ export class ScenarioRuns {
         store,
         batchId: batch.batchId,
         judge,
+        scripts,
         maxCostUsd: params.maxCostUsd,
         signal,
         options: {
@@ -552,6 +641,7 @@ export class ScenarioRuns {
     } catch (error) {
       batch.stopped = signal.aborted ? "stopped" : (error as Error).message;
     }
+    await scripts?.dispose();
     for (const row of batch.scenarios) row.running = false;
     batch.phase = "ended";
     batch.endedAt = new Date().toISOString();

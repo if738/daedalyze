@@ -215,6 +215,10 @@ export const usesScript = (g: Grader): boolean =>
 /** Graders that call a model. */
 export const MODEL_GRADERS: ReadonlySet<string> = new Set(["llm"]);
 
+/** Also under `not`. */
+export const usesModel = (g: Grader): boolean =>
+  MODEL_GRADERS.has(g.type) || (g.type === "not" && usesModel(g.grader));
+
 export const Scenario = z.strictObject({
   name: z
     .string()

@@ -1100,6 +1100,19 @@ export type RunStartParams = RunParams & {
   id: string;
 };
 
+/** A command of a `script` grader, as a plan shows it. */
+export interface PlannedCheck {
+  /** Only where the scenario gives one. */
+  name?: string;
+  run: string;
+  cwd: string;
+  timeoutSeconds: number;
+  image?: string;
+  files?: { dir: string; count: number };
+  /** Every scenario with this command has a solution to try it on. */
+  solution: boolean;
+}
+
 export interface RunPlan {
   /** Names exactly this plan; `runs/start` takes it. */
   id: string;
@@ -1120,6 +1133,8 @@ export interface RunPlan {
     model: string;
     command: string;
   } | null;
+  /** Commands that check the results, tried without the agent before the first run; absent without any. */
+  checks?: PlannedCheck[];
   /** The sandbox image is built first, which takes a few minutes. */
   buildsImage: boolean;
   /** Why it cannot start now. */
@@ -1154,11 +1169,27 @@ export interface RunScenario {
   notes: string[];
 }
 
+/** What trying a command without the agent has shown, where that is worth a look. */
+export interface RunCheckNote {
+  dataset: string;
+  scenario: string;
+  /** Label of the grader. */
+  label: string;
+  /** With `error` no run is started. `info`: nothing has shown yet that it can pass. */
+  level: "info" | "warn" | "error";
+  notes: string[];
+  /** The last lines the command wrote. They are only here, never in the stored batch. */
+  output: string[];
+}
+
 /** The batch the server runs, or the last one it ran. */
 export interface RunBatch extends Spent {
   batchId: string;
-  /** `building`: the sandbox image. `stopping`: the containers are being stopped. */
-  phase: "building" | "running" | "stopping" | "ended";
+  /**
+   * `building`: the sandbox image. `checking`: the commands of the checks are
+   * tried without the agent. `stopping`: the containers are being stopped.
+   */
+  phase: "building" | "checking" | "running" | "stopping" | "ended";
   startedAt: string;
   endedAt?: string;
   runs: number;
@@ -1166,6 +1197,8 @@ export interface RunBatch extends Spent {
   ended: number;
   maxCostUsd: number;
   scenarios: RunScenario[];
+  /** The commands of the checks; absent without any. */
+  checks?: { tried: number; total: number; notes: RunCheckNote[] };
   /** Why it ended before all its runs. */
   stopped?: string;
 }

@@ -266,6 +266,19 @@
   font-size: var(--dz-text-sm);
   overflow-wrap: anywhere;
 }
+.tx-output {
+  max-height: 140px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--dz-border);
+  border-radius: 6px;
+  background: var(--dz-input);
+  font-family: var(--dz-mono);
+  font-size: var(--dz-text-xs);
+  color: var(--dz-fg-2);
+  white-space: pre-wrap;
+}
 .tx-runline {
   display: flex;
   flex-wrap: wrap;

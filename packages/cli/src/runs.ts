@@ -13,6 +13,7 @@ import {
 } from "./common.ts";
 import { loadHarness, UsageError } from "./harness.ts";
 import { spentShort } from "./model.ts";
+import { plainText } from "./style.ts";
 
 const day = (ts: string) => ts.replace("T", " ").slice(0, 16);
 const short = (id: string) => id.slice(0, 8);
@@ -180,6 +181,17 @@ export function registerRunsCommands(root: Command, io: IO, onExit: (code: numbe
                 ? `\nno scenario was scored in both batches${severalModels ? " on the same model; to compare models, name each with --model in one dz run" : ""}\n`
                 : `\n${report.compared - report.outside} of ${report.compared} within ±${tolerance.toFixed(2)}; largest change ${score(report.maxDelta)}\n`,
             );
+            const changed = new Set(
+              report.rows.flatMap((r) =>
+                (r.changedChecks ?? []).map((label) => `${r.dataset}/${r.scenario}\0${label}`),
+              ),
+            );
+            for (const one of changed) {
+              const [name = "", label = ""] = one.split("\0");
+              io.stdout(
+                `note: the check "${plainText(label)}" of ${name} is not the same in both batches (its command, files or image), so these scores do not compare\n`,
+              );
+            }
             if (report.compared > 0 && report.rows.some((r) => (r.a?.scored ?? 0) < 3)) {
               io.stdout(
                 "with fewer than 3 runs per scenario the mean moves in large steps; raise --runs\n",

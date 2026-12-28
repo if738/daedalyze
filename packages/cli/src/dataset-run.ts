@@ -33,6 +33,8 @@ import {
   judgeText,
   mcpSummary,
   mcpText,
+  missingImagesText,
+  plannedChecks,
   prepareSandbox,
   type RunHooks,
   ruleSummary,
@@ -71,13 +73,7 @@ import { pickScenarios } from "./dataset-check.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm, resolveModel, spentShort, spentText, usd } from "./model.ts";
 import { program } from "./page.ts";
-import {
-  checkBeforeRuns,
-  checksText,
-  missingImagesText,
-  plannedChecks,
-  runOutputText,
-} from "./script-checks.ts";
+import { checkBeforeRuns, checksText, runOutputText } from "./script-checks.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
 
 const askDoctor = () => `${program()} doctor checks all that a run needs.`;

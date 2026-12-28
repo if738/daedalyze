@@ -130,6 +130,72 @@ describe("running scenarios from the Tests screen", () => {
     );
   });
 
+  it("shows the commands in the plan, how trying them goes, and why a broken one stops it", async () => {
+    const { state, transport } = server({
+      checks: [
+        {
+          name: "the header is sent",
+          run: "node --test checks/a.test.js",
+          cwd: "api",
+          timeoutSeconds: 60,
+          files: { dir: ".daedalyze/checks/a", count: 1 },
+          solution: true,
+        },
+        { run: "npx tsc", cwd: ".", timeoutSeconds: 5, image: "mine:1", solution: false },
+      ],
+    });
+    renderWith(<Listening />, transport);
+    const dialog = await openDialog();
+    const start = await within(dialog).findByRole("button", { name: /^Start 2 runs/ });
+    expect(dialog.textContent).toContain("2 commands on copies of the results");
+    expect(dialog.textContent).toContain(
+      "the header is sent: node --test checks/a.test.js (1 file of .daedalyze/checks/a, in api, at most 60 s, tried on a solution too)",
+    );
+    expect(dialog.textContent).toContain(
+      "npx tsc (image mine:1, at most 5 s, no solution to try it on)",
+    );
+    fireEvent.click(start);
+    await screen.findByRole("list", { name: "Runs by scenario" });
+
+    const row = { ...(BATCH.scenarios[0] as RunBatch["scenarios"][number]), ended: 0, failed: [] };
+    const waiting = { ...BATCH, ended: 0, costUsd: 0, scenarios: [{ ...row, running: false }] };
+    state.batch = {
+      ...waiting,
+      phase: "checking",
+      checks: { tried: 1, total: 2, notes: [] },
+    };
+    act(() => transport.notify("workspace/changed", { reason: "runs" }));
+    expect(await screen.findByText("Trying the checks")).toBeTruthy();
+    expect(screen.getByText(/1 of 2 checks tried without the agent/)).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Checks tried without the agent" })).toBeNull();
+
+    state.batch = {
+      ...waiting,
+      phase: "ended",
+      stopped: "1 check cannot grade the runs, so no run was started",
+      checks: {
+        tried: 2,
+        total: 2,
+        notes: [
+          {
+            dataset: "default",
+            scenario: "review",
+            label: "script npx tsc",
+            level: "error",
+            notes: ["exit 127: command not found"],
+            output: ["sh: 1: npx: not found", "\u202eend"],
+          },
+        ],
+      },
+    };
+    act(() => transport.notify("workspace/changed", { reason: "runs" }));
+    const list = await screen.findByRole("list", { name: "Checks tried without the agent" });
+    expect(list.textContent).toContain("script npx tsc review");
+    expect(list.textContent).toContain("exit 127: command not found");
+    expect(list.textContent).toContain("sh: 1: npx: not found\n\\u202eend");
+    expect(screen.getByText(/0 of 2 runs ran: 1 check cannot grade/)).toBeTruthy();
+  });
+
   it("asks for no plan with a wrong number, and says what is wrong", async () => {
     const { transport } = server();
     renderWith(<TestsScreen />, transport);
