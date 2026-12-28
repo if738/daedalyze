@@ -132,6 +132,27 @@ const SCENARIO = {
   ".daedalyze/scenarios/work.yaml": "prompt: Do the work\nexpect:\n  - rule: tests-before-commit\n",
 };
 
+describe("rule checks and commands", () => {
+  it("refuses a script in check and applies, also under not", async () => {
+    const root = repo({
+      ".daedalyze/rules/a.yaml": "rule: before every commit\ncheck: { script: npm test }\n",
+      ".daedalyze/rules/b.yaml":
+        "rule: before every commit\napplies: { not: { script: npm test } }\ncheck: { tool_used: Bash }\n",
+      ".daedalyze/rules/c.yaml":
+        "rule: before every commit\ncheck: { not: { not: { script: npm test } } }\n",
+    });
+    const { rules, diagnostics } = await loadDataset(root);
+    expect(rules.size).toBe(0);
+    expect(diagnostics.map((d) => `${d.level} ${d.file}:${d.line} ${d.path} ${d.message}`)).toEqual(
+      [
+        "error .daedalyze/rules/a.yaml:2 check a rule check cannot run a script yet",
+        "error .daedalyze/rules/b.yaml:2 applies a rule check cannot run a script yet",
+        "error .daedalyze/rules/c.yaml:2 check a rule check cannot run a script yet",
+      ],
+    );
+  });
+});
+
 describe("rules in runs", () => {
   it("records every rule of the vendor: loaded, applies, verdict", async () => {
     const root = repo({ ...CHECKS, ...SCENARIO });

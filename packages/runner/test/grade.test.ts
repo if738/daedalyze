@@ -7,6 +7,8 @@ import {
   normalizeGrader,
   type RunEvidence,
   Scenario,
+  type ScriptGrader,
+  scriptKey,
   toolMatcher,
 } from "../src/index.ts";
 
@@ -34,6 +36,32 @@ const g = (entry: unknown): Grader =>
     .graders[0] as Grader;
 
 const verdict = (entry: unknown, evidence: RunEvidence) => grade(g(entry), evidence).verdict;
+
+describe("script", () => {
+  const entry = { script: { run: "npm test", cwd: "packages/api" } };
+  const evidence = { events: [] };
+
+  it("is unknown until its command ran, and then left out of the score", () => {
+    const graders = [g(entry), g({ not: entry })];
+    const score = gradeRun(graders, evidence);
+    expect(score.results.map((r) => [r.type, r.verdict, r.detail])).toEqual([
+      ["script", "unknown", "not run"],
+      ["not", "unknown", "not run"],
+    ]);
+    expect(score.score).toBeNull();
+  });
+
+  it("takes the outcome of its own command, negated under not", () => {
+    const key = scriptKey(g(entry) as ScriptGrader);
+    const scripts = new Map([[key, { verdict: "pass" as const, detail: "exit 0 in 2.1 s" }]]);
+    const graders = [g(entry), g({ not: entry }), g({ script: "npm test" })];
+    const score = gradeRun(graders, { ...evidence, scripts });
+    expect(score.results.map((r) => r.verdict)).toEqual(["pass", "fail", "unknown"]);
+    expect(score.results[0]).toMatchObject({ detail: "exit 0 in 2.1 s" });
+    // It does not ask whether a component was used, so a comparison counts it.
+    expect(score.results[0]?.use).toBeUndefined();
+  });
+});
 
 function session(): TraceEvent[] {
   clock = 0;

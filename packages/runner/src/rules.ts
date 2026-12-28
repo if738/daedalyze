@@ -1,7 +1,7 @@
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { z } from "zod";
 import { type BoundCheck, grade, nodeLoaded, type RunEvidence, type Verdict } from "./grade.ts";
-import { Grader, graderLabel, MODEL_GRADERS, normalizeGrader } from "./scenario.ts";
+import { Grader, graderLabel, MODEL_GRADERS, normalizeGrader, usesScript } from "./scenario.ts";
 
 /**
  * Rule checks (`.daedalyze/rules/<name>.yaml`): a grader bound to rules of
@@ -17,6 +17,9 @@ export const RULE_CHECK_NAME = /^[a-z0-9][a-z0-9._-]*$/i;
 const usesModel = (g: Grader): boolean =>
   MODEL_GRADERS.has(g.type) || (g.type === "not" && usesModel(g.grader));
 
+/** The checks of rules run in every run of every scenario, which is too often for a command. */
+const NO_SCRIPT = "a rule check cannot run a script yet";
+
 export const RuleCheckFile = z.strictObject({
   description: z.string().optional(),
   /** A fragment of the rule's text (case and spacing ignored), or a rule id. */
@@ -26,8 +29,12 @@ export const RuleCheckFile = z.strictObject({
   /** The check counts only in runs where this passes. Deterministic only. */
   applies: Grader.refine((g) => !usesModel(g), "applies cannot call a model; use a trace grader")
     .refine((g) => g.type !== "rule", "applies cannot refer to another rule")
+    .refine((g) => !usesScript(g), NO_SCRIPT)
     .optional(),
-  check: Grader.refine((g) => g.type !== "rule", "a check cannot refer to another rule"),
+  check: Grader.refine((g) => g.type !== "rule", "a check cannot refer to another rule").refine(
+    (g) => !usesScript(g),
+    NO_SCRIPT,
+  ),
 });
 
 export interface RuleCheck {

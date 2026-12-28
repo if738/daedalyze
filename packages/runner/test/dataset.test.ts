@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type HarnessIR, IR_SCHEMA_VERSION, type IRNode } from "@daedalyze/ir";
@@ -10,6 +10,7 @@ import {
   normalizeScenario,
   parseScenario,
   Scenario,
+  scriptKey,
   validateDataset,
 } from "../src/index.ts";
 
@@ -166,7 +167,7 @@ expect:
   - skill_invoked: a
   - tool_used: { tool: Bash, min: -1 }
   - not: { skill_invoked: 5 }
-  - script: check.js
+  - script: { run: "  ", cmd: check.js }
 color: red
 `;
     const { scenario, diagnostics } = parseScenario(".daedalyze/scenarios/x.yaml", text);
@@ -175,11 +176,88 @@ color: red
     expect(by("runs")).toMatchObject({ line: 2, level: "error" });
     expect(by("expect.1.tool_used.min")).toMatchObject({ line: 5 });
     expect(by("expect.2.not.skill_invoked")).toMatchObject({ line: 6 });
-    expect(by("expect.3.script")).toMatchObject({
-      line: 7,
-      message: "script graders are not supported yet",
-    });
+    expect(by("expect.3.script.run")).toMatchObject({ line: 7, level: "error" });
+    expect(by("expect.3")).toMatchObject({ line: 7, message: "unknown field cmd" });
     expect(diagnostics.find((d) => d.message.includes("color"))).toMatchObject({ line: 1 });
+  });
+
+  it("reads a command in its short and full form, also under not", () => {
+    const { scenario, diagnostics } = parseScenario(
+      "x.yaml",
+      `prompt: hi
+solution: .daedalyze/solutions/x
+expect:
+  - script: node --check src/server.js
+  - script:
+      run: |
+        cd packages/api
+        npm test
+      files: .daedalyze/checks/x
+      cwd: packages
+      timeout_seconds: 5
+      image: registry.example.com:5000/team/checks:1.2@sha256:ab
+    name: the header is sent
+    weight: 2
+  - not: { script: "grep -r TODO src" }
+`,
+    );
+    expect(diagnostics).toEqual([]);
+    const s = scenario?.scenario;
+    expect(s?.solution).toBe(".daedalyze/solutions/x");
+    const short = {
+      type: "script",
+      run: "node --check src/server.js",
+      cwd: ".",
+      timeout_seconds: 60,
+      weight: 1,
+    } as const;
+    expect(s?.graders).toEqual([
+      short,
+      {
+        type: "script",
+        run: "cd packages/api\nnpm test",
+        files: ".daedalyze/checks/x",
+        cwd: "packages",
+        timeout_seconds: 5,
+        image: "registry.example.com:5000/team/checks:1.2@sha256:ab",
+        name: "the header is sent",
+        weight: 2,
+      },
+      { type: "not", weight: 1, grader: { ...short, run: "grep -r TODO src" } },
+    ]);
+    expect(s?.graders.map(graderLabel)).toEqual([
+      "script node --check src/server.js",
+      "the header is sent",
+      "not script grep -r TODO src",
+    ]);
+    expect(graderLabel({ ...short, run: `cd packages/api \n${"x".repeat(80)}` })).toBe(
+      "script cd packages/api",
+    );
+    expect(graderLabel({ ...short, run: "x".repeat(80) })).toBe(`script ${"x".repeat(60)}`);
+    // The name and the weight do not make it another command.
+    expect(scriptKey({ ...short, name: "a", weight: 3 })).toBe(scriptKey(short));
+    for (const other of [{ files: "a" }, { cwd: "a" }, { timeout_seconds: 1 }, { image: "a" }])
+      expect(scriptKey({ ...short, ...other })).not.toBe(scriptKey(short));
+  });
+
+  it("refuses limits out of range and an image that docker would read as an option", () => {
+    const { diagnostics } = parseScenario(
+      "x.yaml",
+      `prompt: hi
+expect:
+  - script: { run: a, timeout_seconds: 601 }
+  - script: { run: a, image: "--privileged" }
+  - script: { run: a, image: "-v/:/host" }
+  - script: { run: a, image: "a b" }
+`,
+    );
+    expect(diagnostics.map((d) => [d.line, d.path])).toEqual([
+      [3, "expect.0.script.timeout_seconds"],
+      [4, "expect.1.script.image"],
+      [5, "expect.2.script.image"],
+      [6, "expect.3.script.image"],
+    ]);
+    expect(diagnostics[1]?.message).toBe("must be the name of a Docker image");
   });
 
   it("reports invalid YAML with its line", () => {
@@ -291,6 +369,117 @@ expect:
     ]);
     expect(diagnostics.map((d) => d.line)).toEqual([
       2, 3, 7, 8, 9, 11, 13, 14, 15, 15, 16, 17, 18, 19, 20,
+    ]);
+  });
+
+  const NOT_YET = "script graders do not run yet";
+  const checks = async (root: string) =>
+    (await validateDataset({ root })).diagnostics
+      .filter((d) => d.message !== NOT_YET)
+      .map((d) => `${d.line} ${d.level} ${d.path} ${d.message}`);
+
+  it("accepts a command with its files and a solution, and says that it does not run yet", async () => {
+    const root = repo({
+      ".daedalyze/scenarios/a.yaml": `prompt: a
+solution: .daedalyze/solutions/a
+expect:
+  - not: { script: { run: node --test, files: .daedalyze/checks/a/ } }
+`,
+      ".daedalyze/checks/a/node_modules/x/index.js": "",
+      ".daedalyze/solutions/a/src/a.js": "",
+    });
+    expect(await checks(root)).toEqual([]);
+    expect(messages((await validateDataset({ root })).diagnostics)).toEqual([
+      `error expect.0.not ${NOT_YET}`,
+    ]);
+  });
+
+  it("finds what is wrong with the files, the solution and the start directory", async () => {
+    const root = repo({
+      ".daedalyze/scenarios/a.yaml": `prompt: a
+solution: ../solution
+expect:
+  - script: { run: a1, files: /etc }
+  - script: { run: a2, cwd: ../.. }
+  - script: { run: a3, files: .daedalyze/checks/none }
+  - script: { run: a4, files: .daedalyze/checks/file }
+  - script: { run: a5, files: .daedalyze/checks/file/below }
+  - script: { run: a6, files: checks }
+  - script: { run: a7, files: .daedalyze/../checks }
+  - script: { run: a8, files: .daedalyze/checks/empty }
+  - script: { run: a9, files: .daedalyze/checks/many }
+  - script: { run: a10, files: .daedalyze/checks/big }
+  - not: { script: { run: a11, files: .daedalyze/checks/none } }
+`,
+      ".daedalyze/scenarios/b.yaml": `prompt: b
+solution: .daedalyze/solutions/none
+expect:
+  - skill_invoked: x
+`,
+      ".daedalyze/scenarios/c.yaml": `prompt: c
+solution: solutions
+expect:
+  - script: |
+      cd packages/api
+      npm test
+  - script: |
+      cd packages/api
+      npm run lint
+  - script: { run: cd packages/api }
+    name: another
+  - not: { script: cd packages/api }
+`,
+      ".daedalyze/checks/file": "",
+      ".daedalyze/checks/big/a.bin": "x".repeat(20 * 1024 * 1024),
+      ".daedalyze/checks/big/b.bin": "x",
+      "checks/a.js": "",
+      "solutions/a.js": "",
+    });
+    mkdirSync(join(root, ".daedalyze/checks/empty/below"), { recursive: true });
+    mkdirSync(join(root, ".daedalyze/checks/many"));
+    for (let i = 0; i < 501; i++) writeFileSync(join(root, ".daedalyze/checks/many", `${i}`), "");
+
+    const large = "the check files are too large (limit 500 files, 20 MB)";
+    const seen = "the agent can read these files; keep them in";
+    expect(await checks(root)).toEqual([
+      "2 error solution path must be inside the repository",
+      "4 error expect.0.script.files path must be inside the repository",
+      "5 error expect.1.script.cwd path must be inside the repository",
+      "6 error expect.2.script.files check directory .daedalyze/checks/none does not exist",
+      "7 error expect.3.script.files files must be a directory",
+      "8 error expect.4.script.files files must be a directory",
+      `9 warn expect.5.script.files ${seen} .daedalyze/checks/`,
+      `10 warn expect.6.script.files ${seen} .daedalyze/checks/`,
+      "11 warn expect.7.script.files the check directory is empty",
+      `12 error expect.8.script.files ${large}`,
+      `13 error expect.9.script.files ${large}`,
+      "14 error expect.10.not.script.files check directory .daedalyze/checks/none does not exist",
+      "2 error solution solution directory .daedalyze/solutions/none does not exist",
+      "2 warn solution no script grader to try the solution on",
+      `2 warn solution ${seen} .daedalyze/solutions/`,
+      '7 warn expect.1 two checks are both called "script cd packages/api"; give them names',
+    ]);
+  });
+
+  it("refuses links in the files, to them and on the way to them", async () => {
+    const root = repo({
+      ".daedalyze/scenarios/a.yaml": `prompt: a
+solution: .daedalyze/linked/below
+expect:
+  - script: { run: a1, files: .daedalyze/checks/a }
+  - script: { run: a2, files: .daedalyze/linked }
+`,
+      ".daedalyze/checks/a/sub/a.js": "",
+    });
+    const outside = repo({ "below/secret": "" });
+    // A junction needs no rights on Windows; elsewhere the type is ignored.
+    symlinkSync(outside, join(root, ".daedalyze/checks/a/sub/out"), "junction");
+    symlinkSync(outside, join(root, ".daedalyze/linked"), "junction");
+    const links = "check files cannot be links:";
+    expect(await checks(root)).toEqual([
+      `2 error solution ${links} .daedalyze/linked`,
+      `4 error expect.0.script.files ${links} .daedalyze/checks/a/sub/out`,
+      `5 error expect.1.script.files ${links} .daedalyze/linked`,
     ]);
   });
 

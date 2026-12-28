@@ -17,10 +17,13 @@ import {
 import {
   GRADER_TYPES,
   type Grader,
+  graderLabel,
   normalizeScenario,
   Scenario,
   type ToolRef,
+  usesScript,
 } from "./scenario.ts";
+import { listCheckFiles } from "./script.ts";
 
 /** Repo-relative directory of the scenario files. */
 export const SCENARIOS_DIR = ".daedalyze/scenarios";
@@ -205,7 +208,6 @@ function issueMessage(
   }
   if (issue.code === "invalid_union" && issue.path.at(-1) === "type") {
     const type = valueAt(data, issue.path);
-    if (type === "script") return "script graders are not supported yet";
     return `${type === undefined ? "missing grader type" : `unknown grader type ${String(type)}`}; known: ${GRADER_TYPES.join(", ")} (judge is llm)`;
   }
   return issue.message;
@@ -500,6 +502,30 @@ export async function checkScenario(
     }
   }
 
+  const checkDir = async (field: "files" | "solution", rel: string, path: (string | number)[]) => {
+    if (!insideRepo(rel)) {
+      out.push(at("error", path, "path must be inside the repository"));
+      return;
+    }
+    const listed = await listCheckFiles(context.root, rel, field);
+    if ("problem" in listed) out.push(at("error", path, listed.problem));
+    else if (field === "files" && listed.files.length === 0)
+      out.push(at("warn", path, "the check directory is empty"));
+    // `.daedalyze/` is left out of the copy that the agent works in.
+    if (!/^\.daedalyze(\/|$)/.test(posix.normalize(rel.replace(/\\/g, "/")))) {
+      const home = field === "files" ? "checks" : "solutions";
+      out.push(
+        at("warn", path, `the agent can read these files; keep them in .daedalyze/${home}/`),
+      );
+    }
+  };
+
+  if (scenario.solution !== undefined) {
+    await checkDir("solution", scenario.solution, ["solution"]);
+    if (!scenario.graders.some(usesScript))
+      out.push(at("warn", ["solution"], "no script grader to try the solution on"));
+  }
+
   for (const [server, mock] of Object.entries(scenario.mocks)) {
     for (const b of badPatterns(mock)) {
       const path = b.path.split(".").map((p) => (/^\d+$/.test(p) ? Number(p) : p));
@@ -553,7 +579,7 @@ export async function checkScenario(
       ? `no ${kind} ${name} in the harness${vendors ? ` of ${vendors.join(", ")}` : ""}`
       : null;
 
-  function checkGrader(g: Grader, path: (string | number)[]): void {
+  async function checkGrader(g: Grader, path: (string | number)[]): Promise<void> {
     switch (g.type) {
       case "regex": {
         const error = compiles(g.pattern, g.flags);
@@ -668,16 +694,33 @@ export async function checkScenario(
         }
         break;
       case "not":
-        checkGrader(g.grader, [...path, "grader"]);
+        await checkGrader(g.grader, [...path, "grader"]);
+        break;
+      case "script":
+        // An error, so that nobody pays for runs it cannot decide. Goes away
+        // with the runner of the commands (I19, step 3).
+        out.push(at("error", path, "script graders do not run yet"));
+        if (!insideRepo(g.cwd))
+          out.push(at("error", [...path, "cwd"], "path must be inside the repository"));
+        if (g.files !== undefined) await checkDir("files", g.files, [...path, "files"]);
         break;
       case "llm":
         break;
     }
   }
 
-  scenario.graders.forEach((g, i) => {
-    checkGrader(g, ["graders", i]);
-  });
+  // Results are added up over the runs by label.
+  const labels = new Set<string>();
+  for (const [i, g] of scenario.graders.entries()) {
+    await checkGrader(g, ["graders", i]);
+    if (!usesScript(g)) continue;
+    const label = graderLabel(g);
+    if (labels.has(label))
+      out.push(
+        at("warn", ["graders", i], `two checks are both called "${label}"; give them names`),
+      );
+    labels.add(label);
+  }
   return out;
 }
 
