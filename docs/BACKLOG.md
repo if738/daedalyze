@@ -52,7 +52,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | I16 | Usage counted for the whole team      | Important    | M    | Specified            | —          | Done        |
 | I17 | Team policy                           | Important    | L    | Specified            | —          | Done        |
 | I18 | Comparing two machines                | Important    | M    | Specified            | I9         | Done        |
-| I19 | Checking the result with code         | Important    | L    | Specified            | —          | In progress |
+| I19 | Checking the result with code         | Important    | L    | Specified            | —          | Done        |
 | D1  | `dz new`: creating components         | Important    | M    | Specified            | M1         | Done        |
 | D2  | `dz init` and blueprints              | Important    | L    | Partly (Blueprints)  | D1, I1     | Done        |
 | D3  | Creating hooks and MCP servers        | Important    | M    | Specified            | D1         | Done        |
@@ -66,7 +66,7 @@ behaviour, vendor semantics stay in the adapters, and no prompt or result text e
 | N5  | OpenCode adapter                      | Nice to have | L    | Yes                  | M1         | Done        |
 | N6  | Several repositories in one table     | Nice to have | M    | Specified            | —          | Done        |
 
-**Suggested order** (since 2026-12-26): I19 is under way; nothing else that can start at once is left. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
+**Suggested order** (since 2026-12-26): nothing that can start at once is left. I7 and I11 wait for keys, the check of I12 for an account; they can be done whenever there are some.
 
 **For teams** (added on 2026-12-25): I16, I17, I18 and N6 answer questions one developer or one repository cannot
 answer alone. None needs a server, an account or telemetry; what goes to a colleague is a file that people pass on themselves.
@@ -917,7 +917,7 @@ is an opinion of a model. The project already has a better answer: its tests, it
 2. Done: the containers and their outcomes.
 3. Done: the commands in `dz run`, `dz prove` and `dz optimize --verify`, the trial before them, `dz dataset check`.
 4. Done: the **Tests** screen, the note of `dz runs compare` on a changed check, what decided a case in `dz prove`, the reason in the comment of the Action.
-5. The docs are done. Left: a measurement with a real agent.
+5. Done: the docs, and a [measurement with a real agent](progress/2026-12-28-script-measurement.md).
 
 Before step 1, reading what an agent leaves was made safe (0.5.2).
 

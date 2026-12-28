@@ -135,6 +135,10 @@ Before that, each skill ran once per task as it is. That is too little for an an
 - **The description decides.** `documentation-and-adrs` was called in 0 of 15 runs with its own description and in 15 of 15 with
   another one, with the same text of the skill. What works also depends on the model, so we
   [proposed](https://github.com/addyosmani/agent-skills/pull/934) a milder change to its author, with the numbers.
+- **What you count decides.** That `test-driven-development` helps means here that tests get written: the judge asked for one. On 2026-12-28 we ran the
+  same four tasks again and let hidden tests decide whether the code works. The answer was `no difference`: 18 of 20 runs right with the skill, 20 of 20
+  without it. The tasks are small, and four of them show only a big difference
+  ([log](docs/progress/2026-12-28-script-measurement.md)).
 - **Some things the model does anyway.** The plans and the rewritten texts passed without the skill too.
 - **Help has a price.** A feature with a test cost $0.18 instead of $0.12.
 
@@ -216,7 +220,7 @@ dz run --model <old> --model <new>                  # does the harness still wor
 - **Grade the result, not only the call.** Without a skill its call is always missing, so `skill_invoked` alone makes
   every skill look useful.
 - **Let code decide where it can.** A `script` runs your tests, compiler or linter on the result, in a container without network and keys. A project
-  with dependencies needs [an image of its own](docs/TESTING.md#dependencies) for that. With a real agent this is not tried yet.
+  with dependencies needs [an image of its own](docs/TESTING.md#dependencies) for that.
 - **Few runs are noise.** A small difference after three runs says little; raise `--runs` before you delete something.
 - `dz optimize --verify` does the same for a whole plan of removals.
 
