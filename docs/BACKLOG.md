@@ -913,10 +913,10 @@ is an opinion of a model. The project already has a better answer: its tests, it
 
 **Steps**
 
-1. Done: the format, `dz dataset validate`, refusal in rule checks. The commands do not run yet, so `validate` calls them an error and `dz run` refuses.
-2. Done: the containers and their outcomes. Nothing starts them yet.
-3. The commands in runs, the trial before them, the comparison of batches.
-4. The web UI, the Action and the other places that show a run.
+1. Done: the format, `dz dataset validate`, refusal in rule checks. Until step 3 `validate` called every command an error, so that nobody paid for runs it could not decide.
+2. Done: the containers and their outcomes.
+3. Done: the commands in `dz run`, `dz prove` and `dz optimize --verify`, the trial before them, `dz dataset check`.
+4. The web UI, which refuses such scenarios until then, the note of `dz runs compare` on a changed check, the Action and the other places that show a run.
 5. The docs, and a measurement with a real agent.
 
 Before step 1, reading what an agent leaves was made safe (0.5.2).

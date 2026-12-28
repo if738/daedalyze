@@ -5,6 +5,14 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 
 ## Unreleased
 
+- A scenario can check the result with a command: the grader `script` runs your tests, compiler or linter on a copy of what the agent left, in a container
+  without network and keys. Exit code 0 passes. `files` lays hidden tests over the result that the agent never sees. It works in `dz run`, `dz prove` and
+  `dz optimize --verify`; the **Tests** screen does not run such scenarios yet.
+- Before anything is paid for, every command is tried on the untouched code and on the `solution` of its scenario. A broken check stops the start.
+  `dz dataset check` does only that, without an agent.
+- `--show-output` of `dz run` prints the last lines that a failed command wrote. They are never stored.
+- The duration of a run is that of the agent alone, without copying the repository and the judge, so it is a little shorter than before.
+- The sandbox image is built once more.
 - Fixed: on macOS and Linux, the copy of a run stayed in the temporary directory when it held directories without the right to write.
 
 ## 0.5.2 (2026-12-28)

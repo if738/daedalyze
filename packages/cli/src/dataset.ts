@@ -4,7 +4,6 @@ import {
   gradeRun,
   graderLabel,
   loadDataset,
-  type ModelFn,
   promptTurns,
   RULES_DIR,
   type RunScore,
@@ -13,7 +12,7 @@ import {
   turnEvents,
   validateDataset,
 } from "@daedalyze/runner";
-import { builtinsByVendor, findSessions } from "@daedalyze/server";
+import { builtinsByVendor, findSessions, type RunHooks } from "@daedalyze/server";
 import { defaultStoreFile, TraceStore } from "@daedalyze/store";
 import { type Command, Option } from "commander";
 import {
@@ -25,6 +24,7 @@ import {
   pad,
   withCommon,
 } from "./common.ts";
+import { registerDatasetCheckCommand } from "./dataset-check.ts";
 import { registerDatasetFileCommands } from "./dataset-files.ts";
 import { registerDatasetGenerateCommand } from "./dataset-generate.ts";
 import { loadHarness, UsageError } from "./harness.ts";
@@ -76,11 +76,12 @@ export function registerDatasetCommands(
   root: Command,
   io: IO,
   onExit: (code: number) => void,
-  modelCall?: ModelFn,
+  hooks: RunHooks = {},
 ): void {
   const dataset = root.command("dataset").description(`scenario datasets in ${SCENARIOS_DIR}`);
   registerDatasetFileCommands(dataset, io, onExit);
-  registerDatasetGenerateCommand(dataset, io, onExit, modelCall);
+  registerDatasetGenerateCommand(dataset, io, onExit, hooks.model);
+  registerDatasetCheckCommand(dataset, io, onExit, hooks);
 
   withCommon(
     dataset

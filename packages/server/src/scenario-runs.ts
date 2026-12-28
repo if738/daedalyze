@@ -18,14 +18,17 @@ import {
   mcpPlan,
   type Plan,
   type PlannedRun,
+  type PreparedScripts,
   planRuns,
   type RuleCheck,
   type RunRecord,
   ruleNodes,
+  type ScriptResult,
   type Spent,
   spentOn,
   stoppedByUser,
   summarize,
+  usesScript,
   validateDataset,
 } from "@daedalyze/runner";
 import { type BatchInput, defaultRunStoreFile, RunStore, takeLock } from "@daedalyze/store";
@@ -159,6 +162,10 @@ export interface BatchWork {
   batchId?: string;
   ablations?: ReadonlyMap<string, Ablation>;
   judge?: ResolvedModel | undefined;
+  /** For the commands of `script` graders; tried before, see `tryScripts`. */
+  scripts?: PreparedScripts | undefined;
+  /** Its output is for the person at the terminal only and is stored nowhere. */
+  onScript?: ((run: PlannedRun, key: string, result: ScriptResult) => void) | undefined;
   maxCostUsd?: number | undefined;
   parallel?: number;
   signal: AbortSignal;
@@ -206,6 +213,8 @@ export async function runBatch(work: BatchWork): Promise<{ batchId: string; batc
       rules: dataset.rules,
       ...(work.ablations ? { ablations: work.ablations } : {}),
       ...(judge ? { judge: judge.pinned } : {}),
+      ...(work.scripts ? { scripts: work.scripts } : {}),
+      ...(work.onScript ? { onScript: work.onScript } : {}),
       bind: (events, workdir, ir) =>
         bindEvents(ir ?? harness.ir, events, { root: workdir, builtins }).events,
       ...(maxCostUsd !== undefined ? { maxCostUsd } : {}),
@@ -428,6 +437,10 @@ export class ScenarioRuns {
         ...(plan.runs.length === 0 ? ["none of these scenarios runs on the chosen vendors"] : []),
         ...(undriven.length > 0
           ? [`${undriven.join(" and ")} cannot be run without its user interface yet`]
+          : []),
+        // Until this screen tries the commands first, as `dz run` does (I19, step 4).
+        ...(plan.runs.some((r) => r.scenario.scenario.graders.some(usesScript))
+          ? ["scenarios with `script` checks run only with `dz run` for now"]
           : []),
         ...(sandbox && sandbox.docker === null
           ? ["the runs need Docker, which is not running or not installed"]

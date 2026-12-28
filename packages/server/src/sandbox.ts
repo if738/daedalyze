@@ -9,10 +9,12 @@ import {
   type ImageSpec,
   imageExists,
   imageSpec,
+  type LoadedScenario,
   type ModelFn,
   missingCredentials,
   type PinnedModel,
   type Plan,
+  scriptGraders,
 } from "@daedalyze/runner";
 import { ADAPTERS, UsageError } from "./host.ts";
 
@@ -69,19 +71,23 @@ export interface Sandbox {
   imageReady: boolean;
   /** Vendor → host variables of which none is set. */
   missingCredentials: Record<string, readonly string[]>;
+  /** Images that `script` graders name and this machine does not have. */
+  missingImages: string[];
   warnings: string[];
   drivers: Record<string, Driver>;
 }
 
 /**
  * Drivers for the planned vendors: an adapter's own `run`, else its headless
- * CLI in Docker. Checks Docker, the image and the credentials without
- * starting anything.
+ * CLI in Docker. Checks Docker, the images and the credentials without
+ * starting anything. The commands of `script` graders need the image too,
+ * whatever drives the agents. Null when nothing needs Docker.
  */
 export async function prepareSandbox(
   plan: Pick<Plan, "runs">,
   hooks: SandboxHooks,
   planned: Iterable<string> = plan.runs.map((r) => r.vendor),
+  scenarios: readonly LoadedScenario[] = plan.runs.map((r) => r.scenario),
 ): Promise<Sandbox | null> {
   const exec = hooks.exec ?? dockerExec;
   const hostEnv = hooks.hostEnv ?? process.env;
@@ -92,11 +98,16 @@ export async function prepareSandbox(
     if (adapter?.run) drivers[vendor] = adapter.run.bind(adapter);
     else if (adapter?.headless) clis.set(vendor, adapter.headless);
   }
-  if (clis.size === 0) return null;
+  const commands = scenarios.flatMap((s) => scriptGraders(s.scenario.graders));
+  if (clis.size === 0 && commands.length === 0) return null;
   // One image with every headless CLI, whatever the plan runs: it is built once.
   const image = imageSpec(ADAPTERS.flatMap((a) => (a.headless ? [a.headless] : [])));
   const docker = await dockerVersion(exec);
   const imageReady = docker !== null && (await imageExists(image.tag, exec));
+  const missingImages: string[] = [];
+  if (docker !== null)
+    for (const own of new Set(commands.flatMap((c) => c.image ?? [])))
+      if (!(await imageExists(own, exec))) missingImages.push(own);
   const missing: Record<string, readonly string[]> = {};
   const warnings: string[] = [];
   for (const [vendor, cli] of clis) {
@@ -124,5 +135,13 @@ export async function prepareSandbox(
         `${vendor} does not report cost: its runs do not count toward --max-cost or max_cost_usd`,
       );
   }
-  return { docker, image, imageReady, missingCredentials: missing, warnings, drivers };
+  return {
+    docker,
+    image,
+    imageReady,
+    missingCredentials: missing,
+    missingImages,
+    warnings,
+    drivers,
+  };
 }

@@ -501,7 +501,7 @@ export function program(
   registerTransferCommand(root, io, onExit);
   registerHandOffCommand(root, io, onExit);
   registerOptimizeCommand(root, io, onExit, hooks);
-  registerDatasetCommands(root, io, onExit, hooks.model);
+  registerDatasetCommands(root, io, onExit, hooks);
   registerRunCommand(root, io, onExit, hooks);
   registerProveCommand(root, io, onExit, hooks);
   registerRulesCommands(root, io, onExit, hooks.model);

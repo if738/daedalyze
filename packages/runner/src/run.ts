@@ -6,6 +6,7 @@ import { CostGuess, runTokens, type Spent, spentOn } from "./cost.ts";
 import { type LoadedScenario, mcpServersOf } from "./dataset.ts";
 import {
   type ChangedFile,
+  type GraderOutcome,
   type GraderResult,
   gradeRun,
   type RunEvidence,
@@ -20,7 +21,9 @@ import {
   type RuleRunResult,
   ruleCheckLookup,
 } from "./rules.ts";
-import { type Grader, judgeKey, type Scenario } from "./scenario.ts";
+import { type Grader, judgeKey, type Scenario, scriptKey } from "./scenario.ts";
+import { type ScriptResult, type ScriptRunner, scriptGraders, scriptOutcome } from "./script.ts";
+import type { PreparedScripts } from "./script-try.ts";
 import { type ArmVerdict, type CaseScores, verdictOf } from "./verdict.ts";
 import { prepareWorkspace, type Workspace } from "./workspace.ts";
 
@@ -171,6 +174,7 @@ export interface RunRecord {
   /** Why a first attempt was lost: this record is of the second one, with the cost of both. */
   retried?: string;
   startedAt: string;
+  /** Time of the agent alone, without the copy, the checks and the judge. */
   durationMs: number;
   costUsd?: number;
   /**
@@ -220,6 +224,10 @@ export interface ExecuteOptions {
   ablations?: ReadonlyMap<string, Ablation>;
   /** Judges `llm` graders; without one they stay unknown. */
   judge?: Judge;
+  /** Runs the commands of `script` graders; without it they stay unknown. */
+  scripts?: Pick<PreparedScripts, "run" | "digests" | "memory">;
+  /** Called with the full result of a command. Its output is nowhere else: it is not stored. */
+  onScript?: (run: PlannedRun, key: string, result: ScriptResult) => void;
   /** Called before a run starts; not for one that is skipped. */
   onStart?: (run: PlannedRun) => void;
   /** Called as each run ends, in completion order. */
@@ -356,6 +364,7 @@ async function executeOne(
     const timeout = AbortSignal.timeout(scenario.timeout_seconds * 1000);
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
     let outcome: RunOutcome;
+    const began = performance.now();
     try {
       outcome = await driver({
         runId,
@@ -380,6 +389,7 @@ async function executeOne(
         error: options.signal?.aborted ? STOPPED : (error as Error).message,
       };
     }
+    const durationMs = Math.round(performance.now() - began);
     const files = new Map<string, string | null>();
     for (const path of fileTargets(scenario.graders)) files.set(path, await ws.readFile(path));
     // Paths in events are the ones the CLI saw (inside a container they differ from ws.dir).
@@ -404,6 +414,30 @@ async function executeOne(
     // harness: it gets no score, no votes and no rule results.
     const halted = stoppedByUser(outcome);
     const cut = outcome.status === "budget" || halted;
+    // What the commands write is on copies, so it is not taken for the agent's work.
+    let unchecked = false;
+    if (options.scripts && outcome.events.length > 0 && outcome.status !== "error" && !cut) {
+      const { run: check, digests, memory } = options.scripts;
+      const outcomes = new Map<string, GraderOutcome>();
+      for (const grader of scriptGraders(scenario.graders)) {
+        const key = scriptKey(grader);
+        const result = await check({
+          grader,
+          workdir: ws.dir,
+          env: scenario.env,
+          ...(options.signal ? { signal: options.signal } : {}),
+        });
+        // Without the answer of a command the score would be of the other graders only.
+        if (result.end === "stopped") unchecked = true;
+        const digest = digests.get(key);
+        outcomes.set(key, {
+          ...scriptOutcome(result, grader, memory),
+          ...(digest ? { check: digest } : {}),
+        });
+        options.onScript?.(run, key, result);
+      }
+      evidence.scripts = outcomes;
+    }
     // A run that ended on an error scores 0 whatever the judge says: no votes for it.
     let judgeCostUsd: number | undefined;
     if (options.judge && outcome.events.length > 0 && outcome.status !== "error" && !cut) {
@@ -435,11 +469,12 @@ async function executeOne(
       outcome.events.length === 0 || halted
         ? { score: 0, passed: 0, failed: 0, unknown: 0, results: [] }
         : gradeRun(scenario.graders, evidence);
-    const score = cut
-      ? { ...graded, score: null }
-      : outcome.status === "error"
-        ? { ...graded, score: 0 }
-        : graded;
+    const score =
+      cut || unchecked
+        ? { ...graded, score: null }
+        : outcome.status === "error"
+          ? { ...graded, score: 0 }
+          : graded;
     return {
       runId,
       scenario: scenario.name,
@@ -452,7 +487,7 @@ async function executeOne(
       status: outcome.status,
       ...(outcome.error ? { error: outcome.error } : {}),
       startedAt: startedAt.toISOString(),
-      durationMs: Date.now() - startedAt.getTime(),
+      durationMs,
       ...(outcome.costUsd !== undefined
         ? { costUsd: outcome.costUsd }
         : wasPaidFor(outcome)
@@ -506,13 +541,30 @@ function watched(judge: Judge, broken: (reason: string) => void): Judge {
   };
 }
 
+/** Commands in a row that docker does not start before a batch stops. */
+const SCRIPT_FAILURES = 3;
+
+/** Reports once when docker does not run the commands: the runs would be paid for and get no score. */
+function watchedScripts(run: ScriptRunner, broken: (reason: string) => void): ScriptRunner {
+  let failures = 0;
+  return async (request) => {
+    const result = await run(request);
+    if (result.end === "not-started" || result.end === "not-laid") {
+      failures += 1;
+      if (failures === SCRIPT_FAILURES) broken(result.error ?? result.end);
+    } else if (result.end !== "stopped") failures = 0;
+    return result;
+  };
+}
+
 /**
  * Executes a plan. Before each run starts, the batch's spent cost is checked
  * against `maxCostUsd` and the scenario's spent cost against its
  * `max_cost_usd`; runs past a limit are recorded as skipped and the batch is
  * partial. Runs already in flight finish, so a parallel batch can overshoot
- * the limit by up to `parallel - 1` runs. A judge that does not answer stops
- * the batch too: the runs would be paid for and get no score. A run that lost
+ * the limit by up to `parallel - 1` runs. A judge that does not answer, or a
+ * docker that does not run the commands of the checks, stops the batch too:
+ * the runs would be paid for and get no score. A run that lost
  * its connection is started once more, when the limits leave room for it. A run
  * that ended without telling its cost counts by an estimate (`CostGuess`).
  */
@@ -529,16 +581,25 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
   let stopped: string | undefined;
   let next = 0;
   let done = 0;
-  let judgeBroken = false;
-  const options: ExecuteOptions = given.judge
-    ? {
-        ...given,
-        judge: watched(given.judge, (reason) => {
-          judgeBroken = true;
-          stopped ??= `the judge does not answer: ${reason}`;
-        }),
-      }
-    : given;
+  /** What no run can be graded without does not work. */
+  let broken: string | undefined;
+  const breaks = (what: string) => (reason: string) => {
+    broken ??= what;
+    stopped ??= `${what}: ${reason}`;
+  };
+  const { judge, scripts } = given;
+  const options: ExecuteOptions = {
+    ...given,
+    ...(judge ? { judge: watched(judge, breaks("the judge does not answer")) } : {}),
+    ...(scripts
+      ? {
+          scripts: {
+            ...scripts,
+            run: watchedScripts(scripts.run, breaks("the checks cannot run")),
+          },
+        }
+      : {}),
+  };
   const parallel = Math.max(1, options.parallel ?? 1);
 
   const worker = async () => {
@@ -589,8 +650,8 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
       if (options.signal?.aborted) {
         stopped ??= "stopped";
         record = skippedRecord(run, "stopped");
-      } else if (judgeBroken) {
-        record = skippedRecord(run, "the judge does not answer");
+      } else if (broken !== undefined) {
+        record = skippedRecord(run, broken);
       } else if (options.maxCostUsd !== undefined && spent >= options.maxCostUsd) {
         stopped ??= reached(`the batch reached --max-cost $${options.maxCostUsd}`);
         record = skippedRecord(run, `batch cost limit $${options.maxCostUsd} reached`);
@@ -600,7 +661,12 @@ export async function executePlan(plan: Plan, given: ExecuteOptions): Promise<Ba
       } else {
         options.onStart?.(run);
         record = await attempt();
-        if (connectionLost(record) && !options.signal?.aborted && !judgeBroken && roomLeft()) {
+        if (
+          connectionLost(record) &&
+          !options.signal?.aborted &&
+          broken === undefined &&
+          roomLeft()
+        ) {
           const lost = record;
           const again = await attempt();
           const costUsd = (lost.costUsd ?? 0) + (again.costUsd ?? 0);

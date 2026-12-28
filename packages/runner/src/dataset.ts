@@ -697,9 +697,6 @@ export async function checkScenario(
         await checkGrader(g.grader, [...path, "grader"]);
         break;
       case "script":
-        // An error, so that nobody pays for runs it cannot decide. Goes away
-        // with the runner of the commands (I19, step 3).
-        out.push(at("error", path, "script graders do not run yet"));
         if (!insideRepo(g.cwd))
           out.push(at("error", [...path, "cwd"], "path must be inside the repository"));
         if (g.files !== undefined) await checkDir("files", g.files, [...path, "files"]);

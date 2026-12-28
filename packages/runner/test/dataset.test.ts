@@ -372,13 +372,12 @@ expect:
     ]);
   });
 
-  const NOT_YET = "script graders do not run yet";
   const checks = async (root: string) =>
-    (await validateDataset({ root })).diagnostics
-      .filter((d) => d.message !== NOT_YET)
-      .map((d) => `${d.line} ${d.level} ${d.path} ${d.message}`);
+    (await validateDataset({ root })).diagnostics.map(
+      (d) => `${d.line} ${d.level} ${d.path} ${d.message}`,
+    );
 
-  it("accepts a command with its files and a solution, and says that it does not run yet", async () => {
+  it("accepts a command with its files and a solution", async () => {
     const root = repo({
       ".daedalyze/scenarios/a.yaml": `prompt: a
 solution: .daedalyze/solutions/a
@@ -389,9 +388,6 @@ expect:
       ".daedalyze/solutions/a/src/a.js": "",
     });
     expect(await checks(root)).toEqual([]);
-    expect(messages((await validateDataset({ root })).diagnostics)).toEqual([
-      `error expect.0.not ${NOT_YET}`,
-    ]);
   });
 
   it("finds what is wrong with the files, the solution and the start directory", async () => {

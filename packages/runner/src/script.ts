@@ -253,13 +253,20 @@ export function dockerScripts(options: DockerScriptsOptions): ScriptRunner {
 
 // ---------- verdict ----------
 
-/** Distinct `script` graders by `scriptKey`, those under `not` included. */
+/** Graders of a scenario that run a command, each with the `script` in it: itself, or under `not`. */
+export function scriptUses(graders: readonly Grader[]): { grader: Grader; script: ScriptGrader }[] {
+  return graders.flatMap((grader) => {
+    let script = grader;
+    while (script.type === "not") script = script.grader;
+    return script.type === "script" ? [{ grader, script }] : [];
+  });
+}
+
+/** Distinct commands by `scriptKey`: each runs once, however many graders ask for it. */
 export function scriptGraders(graders: readonly Grader[]): ScriptGrader[] {
   const out = new Map<string, ScriptGrader>();
-  for (let g of graders) {
-    while (g.type === "not") g = g.grader;
-    if (g.type === "script" && !out.has(scriptKey(g))) out.set(scriptKey(g), g);
-  }
+  for (const { script } of scriptUses(graders))
+    if (!out.has(scriptKey(script))) out.set(scriptKey(script), script);
   return [...out.values()];
 }
 
