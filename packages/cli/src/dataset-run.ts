@@ -15,13 +15,16 @@ import {
   type LoadedScenario,
   type ModelReport,
   type Plan,
+  type PreparedScripts,
   planRuns,
   prepareAblation,
   type RuleCheck,
   resolveComponents,
   type ScenarioSummary,
+  type ScriptStart,
   summarize,
   type UseCount,
+  usesScript,
   validateDataset,
 } from "@daedalyze/runner";
 import {
@@ -64,9 +67,17 @@ import {
   type ReplacedModel,
   replacedModels,
 } from "./compare-models.ts";
+import { pickScenarios } from "./dataset-check.ts";
 import { type Harness, loadHarness, UsageError } from "./harness.ts";
 import { confirm, resolveModel, spentShort, spentText, usd } from "./model.ts";
 import { program } from "./page.ts";
+import {
+  checkBeforeRuns,
+  checksText,
+  missingImagesText,
+  plannedChecks,
+  runOutputText,
+} from "./script-checks.ts";
 import { chanceText, missingText } from "./verdict-text.ts";
 
 const askDoctor = () => `${program()} doctor checks all that a run needs.`;
@@ -82,6 +93,8 @@ function assertReady(sandbox: Sandbox): void {
         .join(", ")}. ${askDoctor()}`,
     );
   }
+  const images = missingImagesText(sandbox);
+  if (images) throw new UsageError(images);
 }
 
 /** Throws when runs of the vendor could not start: to know before something else is paid for. */
@@ -104,6 +117,8 @@ function sandboxText(sandbox: Sandbox): string {
   );
   for (const [vendor, names] of Object.entries(sandbox.missingCredentials))
     out.push(`  no credentials for ${vendor}: set ${names.join(" or ")}`);
+  const images = missingImagesText(sandbox);
+  if (images) out.push(`  ${images}`);
   for (const warning of sandbox.warnings) out.push(`  note: ${warning}`);
   return `${out.join("\n")}\n`;
 }
@@ -300,6 +315,8 @@ export interface RunOptions extends CommonOptions {
   judgeModel?: string;
   judgeVia: string;
   dryRun?: boolean;
+  /** Print what a failed `script` wrote; it is stored nowhere. */
+  showOutput?: boolean;
   yes?: boolean;
   runStore?: string;
 }
@@ -389,17 +406,7 @@ export async function runScenarios(
   }
   let scenarios = own ? [...own] : dataset.scenarios;
   if (options.dataset) scenarios = scenarios.filter((s) => s.dataset === options.dataset);
-  if (options.scenario) {
-    const wanted = options.scenario;
-    const unknown = wanted.filter(
-      (w) =>
-        !scenarios.some((s) => s.scenario.name === w || `${s.dataset}/${s.scenario.name}` === w),
-    );
-    if (unknown.length > 0) throw new UsageError(`no scenario ${unknown.join(", ")}`);
-    scenarios = scenarios.filter((s) =>
-      wanted.some((w) => s.scenario.name === w || `${s.dataset}/${s.scenario.name}` === w),
-    );
-  }
+  scenarios = pickScenarios(scenarios, options.scenario);
   if (scenarios.length === 0) throw new UsageError("no scenarios to run");
   const models = askedModels(
     options.model,
@@ -448,7 +455,12 @@ export async function runScenarios(
     options.judge && judged.graders + judgedRules > 0
       ? resolveModel(options.judgeVia, options.judgeModel, hooks.model)
       : undefined;
-  const sandbox = hooks.drivers ? null : await prepareSandbox(plan, hooks.sandbox ?? {});
+  // Drivers of their own need no Docker, the commands of the checks do.
+  const sandbox = await prepareSandbox(plan, hooks.sandbox ?? {}, hooks.drivers ? [] : undefined);
+  const checks = await plannedChecks(
+    plan.runs.map((r) => r.scenario),
+    root,
+  );
   const available = hooks.drivers ?? sandbox?.drivers ?? {};
   const store = await RunStore.open(options.runStore ?? defaultRunStoreFile());
   try {
@@ -469,6 +481,7 @@ export async function runScenarios(
       io.stderr(mcpText(mcp));
       io.stderr(judgeText(judged, judge));
       io.stderr(ruleText(ruleSummary(plan, harness.ir, dataset.rules)));
+      io.stderr(checksText(checks));
       if (sandbox) io.stderr(sandboxText(sandbox));
     }
     if (options.dryRun) {
@@ -509,6 +522,7 @@ export async function runScenarios(
                   ...judged,
                   ...(judge ? { model: judge.pinned.model, via: judge.via } : { off: true }),
                 },
+          ...(checks.length > 0 ? { scripts: checks } : {}),
           ...(sandbox
             ? {
                 sandbox: {
@@ -517,6 +531,9 @@ export async function runScenarios(
                   imageReady: sandbox.imageReady,
                   packages: sandbox.image.packages,
                   missingCredentials: sandbox.missingCredentials,
+                  ...(sandbox.missingImages.length > 0
+                    ? { missingImages: sandbox.missingImages }
+                    : {}),
                   warnings: sandbox.warnings,
                 },
               }
@@ -535,14 +552,33 @@ export async function runScenarios(
     if (!options.yes && !(await confirm("start these runs? [y/N] "))) {
       throw new UsageError("not started: confirm with --yes, or answer y");
     }
+    const exec = hooks.sandbox?.exec ?? dockerExec;
     if (sandbox && !sandbox.imageReady) {
       io.stderr(`building ${sandbox.image.tag}; the first build takes a few minutes\n`);
-      await ensureImage(sandbox.image, { exec: hooks.sandbox?.exec ?? dockerExec });
+      await ensureImage(sandbox.image, { exec });
     }
 
     const controller = new AbortController();
     const stop = () => controller.abort();
     process.once("SIGINT", stop);
+    const armName = (id: string) => variant?.arm ?? `without ${labels.get(id) ?? id}`;
+    let scripts: PreparedScripts | undefined;
+    if (sandbox && checks.length > 0) {
+      try {
+        scripts = await checkBeforeRuns({
+          root,
+          starts: startsOf(plan, ablations),
+          sandbox,
+          exec,
+          signal: controller.signal,
+          tell: io.stderr,
+          armText: ({ id }) => armName(id),
+        });
+      } catch (error) {
+        process.removeListener("SIGINT", stop);
+        throw error;
+      }
+    }
     const { batchId, batch } = await runBatch({
       harness,
       dataset,
@@ -551,6 +587,12 @@ export async function runScenarios(
       store,
       ablations,
       judge,
+      scripts,
+      onScript:
+        options.showOutput && scripts
+          ? (run, key, result) =>
+              io.stderr(runOutputText(run, key, result, scripts?.memory ?? "", root))
+          : undefined,
       maxCostUsd: maxCost,
       parallel,
       signal: controller.signal,
@@ -575,9 +617,7 @@ export async function runScenarios(
               ? ` ${usd(r.costUsd)}`
               : "") + (r.judgeCostUsd !== undefined ? ` + judge ${usd(r.judgeCostUsd)}` : "");
         const why = r.status === "completed" ? "" : ` ${r.status}${r.error ? `: ${r.error}` : ""}`;
-        const arm = r.ablated
-          ? ` ${variant?.arm ?? `without ${labels.get(r.ablated) ?? r.ablated}`}`
-          : "";
+        const arm = r.ablated ? ` ${armName(r.ablated)}` : "";
         const on = models.length > 1 ? ` on ${r.model}` : "";
         const again = r.retried ? `; second try, the first ended with: ${r.retried}` : "";
         const blocked = r.blocked ? `; sandbox blocked ${r.blocked.join(", ")}` : "";
@@ -585,7 +625,10 @@ export async function runScenarios(
           `[${done}/${total}] ${r.dataset}/${r.scenario} ${r.vendor}${arm}${on} #${r.index} score ${score}${cost}${why}${again}${blocked}\n`,
         );
       },
-    }).finally(() => process.removeListener("SIGINT", stop));
+    }).finally(async () => {
+      process.removeListener("SIGINT", stop);
+      await scripts?.dispose();
+    });
     const summaries = summarize(batch.records, threshold);
     return {
       batchId,
@@ -603,6 +646,18 @@ export async function runScenarios(
   } finally {
     store.close();
   }
+}
+
+/** Every scenario with a command, on each side that the plan runs it on. */
+function startsOf(plan: Plan, ablations: ReadonlyMap<string, Ablation>): ScriptStart[] {
+  const out = new Map<string, ScriptStart>();
+  for (const { scenario, ablate } of plan.runs) {
+    if (!scenario.scenario.graders.some(usesScript)) continue;
+    const arm = ablate === undefined ? undefined : ablations.get(ablate);
+    const key = JSON.stringify([scenario.dataset, scenario.scenario.name, ablate ?? null]);
+    if (!out.has(key)) out.set(key, { scenario, ...(arm ? { arm } : {}) });
+  }
+  return [...out.values()];
 }
 
 export function registerRunCommand(
@@ -646,6 +701,10 @@ export function registerRunCommand(
       "claude-code",
     )
     .option("--no-judge", "leave llm graders unknown; no judge calls")
+    .option(
+      "--show-output",
+      "print the last lines that a failed script grader wrote; they are never stored",
+    )
     .option("--dry-run", "show the plan and the cost estimate, run nothing")
     .option("--yes", "start without asking for confirmation")
     .addOption(

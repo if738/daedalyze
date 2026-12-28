@@ -302,6 +302,18 @@ describe("scenario runs of the server", () => {
     expect((await none.runPlan(ALL)).blocked.join()).toContain("need Docker");
   });
 
+  it("does not start scenarios with commands yet: it cannot try them first", async () => {
+    write(".daedalyze/scenarios/review.yaml", "prompt: Review\nexpect:\n  - not: { script: a }\n");
+    const service = serviceWith({
+      drivers: { "claude-code": fakeDriver("x", () => ({ actions: [] })) },
+    });
+    expect((await service.runPlan(ALL)).blocked).toEqual([
+      "scenarios with `script` checks run only with `dz run` for now",
+    ]);
+    const others = { ...ALL, scenarios: ["default/release"] };
+    expect((await service.runPlan(others)).blocked).toEqual([]);
+  });
+
   it("stops the container of the agent, also when the server is closed", async () => {
     const calls: string[] = [];
     let up = () => {};

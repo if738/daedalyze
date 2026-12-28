@@ -7,12 +7,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   dockerExec,
   dockerScripts,
+  executePlan,
+  fakeDriver,
   imageSpec,
+  listFiles,
   normalizeGrader,
+  planRuns,
+  prepareScripts,
   Scenario,
   type ScriptGrader,
   type ScriptRequest,
   scriptOutcome,
+  tryScripts,
+  validateDataset,
 } from "../../packages/runner/src/index.ts";
 import { removeTemp } from "../../packages/runner/src/temp.ts";
 
@@ -195,6 +202,60 @@ describe.skipIf(!ready)("commands in real containers", { timeout: 90_000 }, () =
     });
     expect(stopped).toMatchObject({ verdict: "unknown", detail: "stopped" });
     expect(Date.now() - started).toBeLessThan(45_000);
+  });
+
+  it.concurrent("tries the checks, then grades the work of an agent with them", async () => {
+    const repo = tree({
+      ".daedalyze/checks/add/checks/add.test.js": CHECK,
+      ".daedalyze/solutions/add/src/add.js": RIGHT,
+      ".daedalyze/scenarios/add.yaml": `prompt: Mend add
+runs: 2
+solution: .daedalyze/solutions/add
+expect:
+  - script:
+      run: node --test checks/add.test.js && touch made-by-the-check
+      files: .daedalyze/checks/add
+    name: adds
+  - not: { file_exists: made-by-the-check }
+`,
+      "src/add.js": WRONG,
+    });
+    const { scenarios, diagnostics } = await validateDataset({ root: repo });
+    expect(diagnostics).toEqual([]);
+    const scripts = await prepareScripts(scenarios, {
+      root: repo,
+      image: IMAGE,
+      tempBase: temps,
+      memory: "1g",
+    });
+    try {
+      const tried = await tryScripts(
+        scenarios.map((scenario) => ({ scenario })),
+        scripts,
+        { root: repo, workBase: temps },
+      );
+      expect(tried.map((t) => [t.level, t.untouched.verdict, t.solved?.verdict])).toEqual([
+        ["ok", "fail", "pass"],
+      ]);
+      const batch = await executePlan(planRuns(scenarios, { vendors: ["fake"] }), {
+        root: repo,
+        workBase: temps,
+        scripts,
+        drivers: {
+          fake: fakeDriver("fake", (_request, call) => ({
+            actions: [{ write: "src/add.js", text: call === 1 ? RIGHT : WRONG }],
+          })),
+        },
+      });
+      expect(batch.records.map((r) => r.results.map((g) => g.verdict))).toEqual([
+        ["pass", "pass"],
+        ["fail", "pass"],
+      ]);
+    } finally {
+      await scripts.dispose();
+    }
+    expect(await listFiles(repo)).toEqual(["src/add.js"]);
+    expect(readFileSync(join(repo, "src/add.js"), "utf8")).toBe(WRONG);
   });
 
   // Not concurrent, so it runs when the others are over.

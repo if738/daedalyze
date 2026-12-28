@@ -65,6 +65,7 @@ dz live [path] --new         # wait for the next session; --session <id> picks a
 
 # Test
 dz dataset validate [path]           # check scenario files against the format and the harness
+dz dataset check [path]              # try the commands of `script` graders in Docker, without an agent: costs nothing
 dz dataset grade <scenario> --session <id> [--turn N]   # grade a past session, no agent run
 dz dataset import <file.jsonl|csv>   # add scenarios from a file
 dz dataset mine [path]               # propose scenarios from prompts of past sessions
@@ -75,6 +76,7 @@ dz rules suggest [path]              # a model proposes a check per rule without
 dz rules accept <proposals.yaml>     # move accepted checks into .daedalyze/rules
 dz run [path] --dry-run              # plan, cost estimate and sandbox check; runs nothing
 dz run [path] --runs 1 --max-cost 1  # run scenarios in Docker and grade them
+dz run [path] --show-output          # also the last lines that a failed `script` wrote; they are stored nowhere
 dz run [path] --ablate <component>   # also run them without a skill, rule, agent, hook...
 dz run [path] --base main --model <id> --max-cost 5   # also run them on main: did your change make it better?
 dz run [path] --model <id> --model <id>   # on two models: does your harness still work with the new one?

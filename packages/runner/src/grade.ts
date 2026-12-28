@@ -44,6 +44,8 @@ export interface GraderResult {
    * beforehand, so a comparison leaves the grader out.
    */
   use?: { ids: string[]; used: boolean };
+  /** Of a `script`: digest of the command, its files and its image. Another one is another check. */
+  check?: string;
 }
 
 export interface RunEvidence {

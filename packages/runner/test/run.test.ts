@@ -21,6 +21,8 @@ import {
   loadDataset,
   planRuns,
   prepareWorkspace,
+  type ScriptRequest,
+  type ScriptResult,
   summarize,
 } from "../src/index.ts";
 
@@ -477,5 +479,187 @@ describe("execution", () => {
     // Cut off by the user, not failed by the harness.
     expect(batch.records[0]).toMatchObject({ score: null, failed: 0, results: [] });
     expect(summarize(batch.records)[0]).toMatchObject({ ran: 1, score: null, graders: [] });
+  });
+});
+
+describe("commands that check the result", () => {
+  const passed: ScriptResult = {
+    end: "exited",
+    exitCode: 0,
+    outOfMemory: false,
+    durationMs: 100,
+    tail: "secret output",
+  };
+  const YAML = `prompt: p
+runs: 1
+env: { EVAL_X: "1" }
+expect:
+  - script: npm test
+    name: tests
+    weight: 2
+  - not: { script: npm test }
+  - regex: Done
+  - judge: PASS if fine
+`;
+
+  async function go(
+    check: (request: ScriptRequest, call: number) => Partial<ScriptResult>,
+    options: {
+      yaml?: string;
+      agent?: FakeScript;
+      driver?: Driver;
+      signal?: AbortSignal;
+      judge?: (prompt: string) => void;
+      parallel?: number;
+    } = {},
+  ) {
+    const root = repo({ ".daedalyze/scenarios/a.yaml": options.yaml ?? YAML, "src/a.js": "x" });
+    const requests: ScriptRequest[] = [];
+    const outputs: string[] = [];
+    const plan = planRuns(await scenarios(root), { vendors: ["fake"] });
+    const batch = await executePlan(plan, {
+      root,
+      drivers: { fake: options.driver ?? fakeDriver("fake", () => options.agent ?? bad) },
+      scripts: {
+        run: async (request) => {
+          requests.push(request);
+          return { ...passed, ...check(request, requests.length) };
+        },
+        digests: new Map([[JSON.stringify(["npm test", null, ".", 60, null]), "abc"]]),
+        memory: "4g",
+      },
+      onScript: (_run, _key, result) => outputs.push(result.tail),
+      ...(options.judge
+        ? {
+            judge: {
+              model: "j",
+              call: async (call) => {
+                options.judge?.(call.prompt);
+                return { text: JSON.stringify({ verdict: "PASS", reason: "r" }), costUsd: 0 };
+              },
+            },
+          }
+        : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.parallel ? { parallel: options.parallel } : {}),
+    });
+    return { batch, record: batch.records[0], requests, outputs };
+  }
+
+  it("run once each, decide the score, and leave their output out of the record", async () => {
+    const { batch, record, requests, outputs } = await go(() => ({}));
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.env).toEqual({ EVAL_X: "1" });
+    const both = { detail: "exit 0 in 0.1 s", check: "abc" };
+    expect(record?.results.slice(0, 2)).toEqual([
+      { label: "tests", type: "script", weight: 2, verdict: "pass", ...both },
+      { label: "not script npm test", type: "not", weight: 1, verdict: "fail", ...both },
+    ]);
+    expect(record?.score).toBe(3 / 4);
+    expect(outputs).toEqual(["secret output"]);
+    expect(JSON.stringify(batch)).not.toContain("secret output");
+  });
+
+  it("do their work after the agent's was read: neither graders nor judge see it", async () => {
+    const asked: string[] = [];
+    const { record } = await go(
+      ({ workdir }) => {
+        // The product works on a copy; even so, what comes later is not the agent's.
+        writeFileSync(join(workdir, "build.log"), "made by the check");
+        return {};
+      },
+      {
+        yaml: `prompt: p
+runs: 1
+expect:
+  - script: npm test
+  - not: { file_exists: build.log }
+  - judge: { criteria: PASS if fine, focus: result }
+`,
+        judge: (prompt) => asked.push(prompt),
+      },
+    );
+    expect(record?.results.map((r) => r.verdict)).toEqual(["pass", "pass", "pass"]);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.join()).not.toContain("made by the check");
+  });
+
+  it("do not run after an error or at a cost limit, but after a timeout", async () => {
+    for (const [status, calls] of [
+      ["error", 0],
+      ["budget", 0],
+      ["timeout", 1],
+      ["completed", 1],
+    ] as const)
+      expect([
+        status,
+        (await go(() => ({}), { agent: { ...bad, status } })).requests.length,
+      ]).toEqual([status, calls]);
+  });
+
+  it("leave a run without a score when the user stops them", async () => {
+    const controller = new AbortController();
+    const { batch, record } = await go(
+      () => {
+        controller.abort();
+        return { end: "stopped", exitCode: null };
+      },
+      { signal: controller.signal, yaml: YAML.replace("runs: 1", "runs: 2") },
+    );
+    expect(record).toMatchObject({ status: "completed", score: null });
+    expect(batch).toMatchObject({ status: "partial", stopped: "stopped" });
+    expect(batch.records[1]?.status).toBe("skipped");
+  });
+
+  it("stop the batch when docker does not run three in a row", async () => {
+    const yaml = YAML.replace("runs: 1", "runs: 6");
+    const broken = await go(
+      (_r, call) => ({
+        end: call % 2 ? "not-started" : "not-laid",
+        exitCode: null,
+        error: "no disk",
+      }),
+      { yaml },
+    );
+    expect(broken.batch.stopped).toBe("the checks cannot run: no disk");
+    expect(broken.batch.records.map((r) => r.status)).toEqual([
+      ...Array(3).fill("completed"),
+      ...Array(3).fill("skipped"),
+    ]);
+    expect(broken.batch.records[5]?.error).toBe("the checks cannot run");
+    // One that starts in between resets the count, and so does one that fails.
+    const shaky = await go(
+      (_r, call) => (call % 3 ? { end: "not-started", exitCode: null } : { exitCode: 1 }),
+      { yaml },
+    );
+    expect(shaky.batch.status).toBe("completed");
+    const failing = await go(() => ({ exitCode: 125 }), { yaml });
+    expect(failing.batch.status).toBe("completed");
+    expect(failing.requests).toHaveLength(6);
+  });
+
+  it("count for the time of a run no more than the judge and the copy do", async () => {
+    const root = repo({ ".daedalyze/scenarios/a.yaml": YAML });
+    const agent = fakeDriver("fake", () => bad);
+    const plan = planRuns(await scenarios(root), { vendors: ["fake"] });
+    const { records } = await executePlan(plan, {
+      root,
+      drivers: {
+        fake: async (request) => {
+          await new Promise((r) => setTimeout(r, 30));
+          return agent(request);
+        },
+      },
+      scripts: {
+        run: async () => {
+          await new Promise((r) => setTimeout(r, 600));
+          return passed;
+        },
+        digests: new Map(),
+        memory: "4g",
+      },
+    });
+    expect(records[0]?.durationMs).toBeGreaterThanOrEqual(25);
+    expect(records[0]?.durationMs).toBeLessThan(600);
   });
 });
