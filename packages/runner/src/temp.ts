@@ -42,6 +42,8 @@ export async function removeTemp(dir: string): Promise<void> {
   try {
     await rm(dir, { ...options, maxRetries: 3, retryDelay: 100 });
   } catch {
+    // Elsewhere a directory without the right to write keeps its entries: `plainOnly` gives it back.
+    if (process.platform !== "win32") await plainOnly(dir).catch(() => undefined);
     // Waits a little longer each time, 11 s in all; then it is left to the system.
     void rm(dir, { ...options, maxRetries: 10, retryDelay: 200 }).catch(() => undefined);
   }

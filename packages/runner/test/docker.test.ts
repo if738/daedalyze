@@ -20,6 +20,7 @@ import {
   type ExecOptions,
   ensureImage,
   imageSpec,
+  LAY_SCRIPT,
   MCP_MOCK_SCRIPT,
   missingCredentials,
   PROXY_SCRIPT,
@@ -134,6 +135,7 @@ describe("sandbox image", () => {
         expect(readFileSync(join(context, "Dockerfile"), "utf8")).toBe(spec.dockerfile);
         expect(readFileSync(join(context, "proxy.mjs"), "utf8")).toBe(PROXY_SCRIPT);
         expect(readFileSync(join(context, "mcp-mock.mjs"), "utf8")).toBe(MCP_MOCK_SCRIPT);
+        expect(readFileSync(join(context, "script-lay.mjs"), "utf8")).toBe(LAY_SCRIPT);
       }
       return { code: args[0] === "image" ? 1 : 0, stdout: "", stderr: "" };
     };
