@@ -7,6 +7,9 @@
 - Adapters only read files. Hooks and plugins of the analysed repository run only inside the
   Docker sandbox of `daedalyze run`, which is what that command tests. Its MCP servers do not run
   there: mocks replace them.
+- The commands of `script` graders run in the same Docker, in containers of their own without network and keys, on copies of the repository: in `dz run`, `dz prove`,
+  `dz optimize --verify`, `dz dataset check` and from the **Tests** screen, each time only after you saw them and agreed. What they write is not stored. `--show-output` and the
+  trial before the runs print the end of it, with known kinds of secrets and home paths cut out.
 - `dz launch` is the exception: it starts the CLI of the vendor on your machine, without a sandbox, as you would yourself. The
   hooks and MCP servers of the repository run then. It starts nothing else, passes on only what you put after `--`, and asks before
   the first start of a vendor in a repository and whenever what runs there has changed. The answer is kept in `launched.json` in the user data directory: the

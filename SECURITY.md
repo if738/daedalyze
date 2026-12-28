@@ -23,6 +23,8 @@ Daedalyze reads untrusted repositories, so the guarantees it makes are the ones 
   allows only the vendor API, an empty home directory, credentials only in the environment.
   What the agent leaves is read without following a link out of the working copy or its home, so a link to a file
   of your machine brings its text neither into a grader nor to the judge.
+- The commands of `script` graders run only in containers without network, credentials and capabilities, on copies. Neither the code of
+  the agent nor a link it leaves reaches a file of your machine from there.
 - Nothing goes over the network without an explicit option.
 
 A way around any of these is a vulnerability.

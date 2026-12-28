@@ -26,7 +26,7 @@ of Claude Code is `shell(npm test)` in the lists of Copilot CLI, and `bash(npm t
 names tools is therefore for one vendor (`vendors`).
 
 Deterministic graders: `tool_used`, `tool_order`, `skill_invoked`, `agent_spawned`, `hook_fired`,
-`instruction_loaded`, `regex`, `file_exists`, `budget`, `not`. Each gives pass, fail or unknown;
+`instruction_loaded`, `regex`, `file_exists`, `budget`, `script`, `not`. Each gives pass, fail or unknown;
 unknown means the evidence is missing (an imported log has no tool inputs or reply text) and is
 left out of the score. The run score is the weighted share of graders passed; a scenario passes
 when its mean score reaches `--threshold` (default 1). `regex` and `judge` look at a `target`:
@@ -34,9 +34,120 @@ when its mean score reaches `--threshold` (default 1). `regex` and `judge` look 
 (`{ source: file, path }`), `changed_files` (the contents of every file the run created or
 changed; a link shows only where it leads) or `result` (the reply together with those files). A run the vendor CLI stopped at its cost limit gets no score and marks the batch partial.
 
+## Check the result with code
+
+A `script` grader runs a command on what the agent left: your tests, your compiler, your linter. Exit code 0 passes, any other fails. It calls no
+model, and unlike a `judge` it does not take code for working because it looks right.
+
+```yaml
+# .daedalyze/scenarios/slug.yaml
+prompt: Add src/slug.js. It exports slug(title), which turns a title into a part of a URL.
+runs: 5
+max_cost_usd: 1.00
+solution: .daedalyze/solutions/slug
+expect:
+  - script:
+      run: node --test checks/slug.test.js
+      files: .daedalyze/checks/slug
+    name: titles become slugs
+  - judge: The reply says what happens to characters that are not Latin letters.
+```
+
+```js
+// .daedalyze/checks/slug/checks/slug.test.js
+import assert from "node:assert/strict";
+import test from "node:test";
+import { slug } from "../src/slug.js";
+
+test("words are joined with hyphens", () => {
+  assert.equal(slug("  Hello, World! "), "hello-world");
+});
+```
+
+The directory of `files` is laid over a copy of the result, so the test lies in `checks/slug.test.js` when the command starts. The agent sees neither the
+test nor the scenario nor the solution: nothing of `.daedalyze/` is in its copy. So the prompt has to name what the test calls, here
+the file and the function. For a command alone the short form is enough: `- script: node --check src/server.js`.
+
+| Field             | Default           | Meaning                                                                        |
+| ----------------- | ----------------- | ------------------------------------------------------------------------------ |
+| `run`             | needed            | The command, for `sh`. With several lines, the first one that fails ends it    |
+| `files`           | none              | Directory laid over the result, files of the agent with the same name included |
+| `cwd`             | `.`               | Where the command starts. If the agent removed the directory, the check fails  |
+| `timeout_seconds` | 60                | Up to 600. A command that takes longer fails                                   |
+| `image`           | the sandbox image | A Docker image on this machine that has what the command needs                 |
+
+`name` and `weight` stand beside `script`, as with every grader.
+
+### Try the checks first
+
+```sh
+dz dataset check    # needs Docker, no key, and costs nothing
+```
+
+```text
+  slug  titles become slugs  fails before the work, passes on the solution  0.1 s
+        # fail 1
+        ...
+```
+
+`dz run`, `dz prove` and the **Tests** screen do the same before the first run, and start nothing when a check is broken.
+
+- **On the code as it is** a check should fail: the work is not done yet. One that passes gets a warning. It can say that nothing broke, but not
+  that a component helps. A `node --test` that finds no test passes too.
+- **On `solution`** it has to pass. That is a directory with a finished solution of the task, here with `src/slug.js` in it, laid over the code for
+  this trial only. Without one, a typo in the test looks like work that is still to be done, and every run would fail for it. The last lines of the output are shown, so
+  look at them.
+- **A command that is not there** (exit code 126 or 127) stops the start. For a program that the agent has to write, use
+  `test -x bin/tool && bin/tool`.
+- **With `--ablate` or `--base`** the other side is tried as well, with a warning if the two differ without any work of the agent.
+
+### Dependencies
+
+The copy has no `node_modules`, and the command has no network. The sandbox image has Node.js and npm. For anything else, build an image and
+name it:
+
+```dockerfile
+# .daedalyze/checks/Dockerfile
+FROM node:22-slim
+COPY package.json package-lock.json /
+RUN npm ci --prefix /
+```
+
+```sh
+docker build -t myproject-checks -f .daedalyze/checks/Dockerfile .
+```
+
+```yaml
+- script:
+    run: npx vitest run checks/slug.test.ts
+    files: .daedalyze/checks/slug
+    image: myproject-checks
+```
+
+- The packages are in `/node_modules`, where Node.js finds them from `/work`, the place of the copy. `npx` and the scripts of `package.json` find them too.
+- Other languages work the same way: `FROM python:3.13-slim`, `RUN pip install pytest`, and `run: python -m pytest checks/test_slug.py`.
+- The image needs `sh`; its entrypoint is not used. Daedalyze never pulls an image: one that is missing stops the start.
+- Build it again when the dependencies change.
+- **Only the check gets this image.** The agent works in the sandbox image without your dependencies, so it cannot run such tests itself.
+
+### Good to know
+
+- **A command that started always decides.** If the code of the agent hangs, takes all the memory (4 GB) or ends the test with a code of its own, that is a fail. Only
+  Docker itself can leave a check unknown; three such in a row stop the batch.
+- **Pipes hide failures.** `npm test | tee log` has the exit code of `tee`.
+- **`npm test` runs what `package.json` says, and the agent can change that.** Call the test runner itself, and put the tests that count, with their config, into `files`.
+- **Each command gets a fresh copy**, so what one writes no other sees. The same command twice in a scenario runs once. Give two commands that start alike a `name`:
+  results are added up by it.
+- **For `dz prove`** put a `skill_invoked` beside it, or name the scenarios with `--scenario`: it takes those that name the component. The result
+  says what decided the cases, commands or a model.
+- **What the command writes is not stored.** `dz run --show-output` prints the end of it for the checks that fail.
+- A rule check in `.daedalyze/rules/` cannot run a command, and a past session (`dataset grade`) has no files left to run it on.
+
+## Rules, comparisons and coverage
+
 Rule checks live in `.daedalyze/rules/<name>.yaml`: `rule` (a fragment of the rule's text, or its
 id), optional `vendors` and `applies` (the check counts only in runs where this passes) and
-`check` (any grader). Every run records, for each rule of its vendor, whether it was in the
+`check` (any grader but `script`). Every run records, for each rule of its vendor, whether it was in the
 context and how its checks fared; `daedalyze rules` turns that into a status per rule: holds,
 violated, not loaded, unchecked, not applied or untested. A scenario can name a check with
 `rule: <name>`.
@@ -45,7 +156,7 @@ violated, not loaded, unchecked, not applied or untested. A scenario can name a 
 without that component (a node id, a name, or a fragment of a rule's text), and reports the mean
 score with and without it. A rule whose checks also pass without it is reported as redundant.
 Each component doubles the cost of the runs, so pick them one at a time. Give such a scenario a grader for the result
-(`judge`, `regex`, `file_exists`): graders that only ask whether the component was used, like `skill_invoked`, are left out,
+(`script`, `judge`, `regex`, `file_exists`): graders that only ask whether the component was used, like `skill_invoked`, are left out,
 because without it their answer is known beforehand. How often it was used is shown apart; a scenario that asks for nothing
 else is "not comparable". The verdict says whether the difference is more than chance: `helps`, `harms`, `no difference shown`,
 `not used` or `not enough data`. It takes at least 3 scenarios, and 5 runs of each to say that nothing differs. A small effect
@@ -97,6 +208,7 @@ each scenario with its score and cost so far, and **Stop** ends the containers.
 
 - Results are stored as each run ends, the same as with `dz run`. A run that was cut off has no score.
 - The runs belong to the server. You can reload or close the page and find them again, but they end with `dz ui`, or when the IDE closes.
+- Scenarios with a `script` grader start with the trial of their commands. The screen shows those that are broken or not shown to pass, with the end of their output.
 - One batch runs at a time for a repository, also with several windows. `dz run` in a terminal is not held back by it.
 - The key comes from the environment of the server, never from the page. When it is missing the dialog names the variable: set it
   in the terminal before `dz ui`, or for your user account before the IDE starts.
@@ -139,7 +251,8 @@ shows that before it starts, and writes proposals for `dataset accept`.
 - Replaces every MCP server of the harness with a mock of the same name, or switches it off when
   there is no mock. Mocks are `.daedalyze/mocks/<server>.yaml` (tools and canned responses, picked
   by a regex over the call's arguments) or a scenario's `mocks`; the plan lists both groups.
-- Keeps `.daedalyze/` out of the working copy, so the agent cannot read scenarios or mock answers.
+- Keeps `.daedalyze/` out of the working copy, so the agent cannot read scenarios, checks, solutions or mock answers.
+- Runs the commands of `script` graders after the agent, each in a container of its own without network and keys, on a copy of the result.
 - Credentials come from the environment: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for
   Claude Code, `CODEX_API_KEY` or `OPENAI_API_KEY` for Codex, `COPILOT_GITHUB_TOKEN` for Copilot CLI (a
   fine-grained token with the account permission "Copilot Requests"; `GH_TOKEN` and `GITHUB_TOKEN` are not

@@ -6,7 +6,8 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 ## Unreleased
 
 - A scenario can check the result with a command: the grader `script` runs your tests, compiler or linter on a copy of what the agent left, in a container
-  without network and keys. Exit code 0 passes. `files` lays hidden tests over the result that the agent never sees. It works in `dz run`, `dz prove`,
+  without network and keys. Exit code 0 passes. `files` lays hidden tests over the result that the agent never sees, and `image` names your own image for a project
+  with dependencies. See [Check the result with code](docs/TESTING.md#check-the-result-with-code). It works in `dz run`, `dz prove`,
   `dz optimize --verify`, on the **Tests** screen and in the GitHub Action.
 - Before anything is paid for, every command is tried on the untouched code and on the `solution` of its scenario. A broken check stops the start.
   `dz dataset check` does only that, without an agent.

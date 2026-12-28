@@ -917,7 +917,7 @@ is an opinion of a model. The project already has a better answer: its tests, it
 2. Done: the containers and their outcomes.
 3. Done: the commands in `dz run`, `dz prove` and `dz optimize --verify`, the trial before them, `dz dataset check`.
 4. Done: the **Tests** screen, the note of `dz runs compare` on a changed check, what decided a case in `dz prove`, the reason in the comment of the Action.
-5. The docs, and a measurement with a real agent.
+5. The docs are done. Left: a measurement with a real agent.
 
 Before step 1, reading what an agent leaves was made safe (0.5.2).
 
