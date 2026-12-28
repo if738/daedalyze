@@ -8,6 +8,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
 - A harness of your own may keep its files under any extension: `format: json` (`yaml`, `toml`) in an entry of `.daedalyze/config.yaml` says how to read
   them, such as `mcp/servers/*.conf`. With `entries: false` each file is one MCP server or hook. `dz lint` says which of the two is missing. See
   [Describing a custom harness](docs/custom-harness.md#hooks-and-mcp-servers).
+- `dz describe --dir core --dir mcp` adds a harness in a layout of your own to the config, also when its parts are in several directories. It goes by the names of
+  the directories and by the fields of the files, finds MCP servers and hooks too, says what it left out and why, and writes once you confirm. The form
+  **New** → **Own directory** finds the same in one directory.
 
 ## 0.6.0 (2026-12-29)
 

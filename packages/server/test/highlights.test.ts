@@ -70,7 +70,7 @@ describe("highlights", () => {
       level: "info",
       message: ".ai/ looks like a harness",
       fixes: [
-        { title: "Describe", kind: "choice", patch: { ops: [{ op: "describe", dir: ".ai" }] } },
+        { title: "Describe", kind: "choice", patch: { ops: [{ op: "describe", dirs: [".ai"] }] } },
       ],
     });
     expect(one([found])).toMatchObject({

@@ -28,6 +28,7 @@ dz new skill <name> [path] -d "..." --text text.md  # with a text; - reads stand
 dz new instruction CLAUDE.md [path]                 # the path says for which vendor it is
 dz new hook <event> [path] --command "node scripts/check.mjs" --matcher Bash   # what runs comes before the files
 dz new mcp <name> [path] --command "npx -y docs-mcp@1.2.3" --env DOCS_TOKEN    # or --url; secrets by name only
+dz describe [path] --dir core --dir mcp             # add a harness in a layout of your own to the config; says what it found first
 dz handoff <component> <agent> [path] --task "..."  # a step in its text that hands work to an agent; also --before, --remove
 dz transfer <component> [path] --to codex           # carry it over to another vendor; says what is lost on the way
 

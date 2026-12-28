@@ -15,7 +15,7 @@ import {
 import type { HarnessIR, IRNode } from "@daedalyze/ir";
 import { isMap, isNode, isScalar, isSeq, parseDocument, type Scalar, stringify } from "yaml";
 import { fieldAt } from "./data.ts";
-import { describeDirectory } from "./describe.ts";
+import { describeDirectories } from "./describe.ts";
 import { MENTION_FIELDS, normalizeKey } from "./mentions.ts";
 
 type Relink = Extract<IRPatchOp, { op: "relink" }>;
@@ -157,7 +157,7 @@ export const write: NonNullable<HarnessAdapter["write"]> = async (ir, patch, rep
         const before = (await readText(repo.root, CONFIG_FILE))?.replace(/\r\n/g, "\n") ?? null;
         config = { before, after: before };
       }
-      const after = await describeDirectory(repo, config.after, op.dir, ir.vendors);
+      const after = await describeDirectories(repo, config.after, op.dirs, ir.vendors);
       if (typeof after === "string") config.after = after;
       else refuse(after.cannot);
       continue;

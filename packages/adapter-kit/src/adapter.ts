@@ -663,7 +663,7 @@ export type IRPatchOp =
   | { op: "setText"; id: string; text: string }
   | { op: "setField"; id: string; field: EditField; value: EditValue | null }
   | { op: "relink"; id: string; field: string; from: string; to: string }
-  | { op: "describe"; dir: string }
+  | { op: "describe"; dirs: string[] }
   | { op: "create"; vendor: string; kind: "rule"; in: string; text: string }
   | {
       op: "create";

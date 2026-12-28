@@ -3,6 +3,7 @@ export * from "./changes.ts";
 export * from "./compare.ts";
 export { createPlan, createsOf } from "./create.ts";
 export * from "./delta.ts";
+export { describePlan } from "./describe.ts";
 export * from "./edit.ts";
 export * from "./git.ts";
 export { handOffPlan } from "./handoff.ts";

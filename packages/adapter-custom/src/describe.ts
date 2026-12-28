@@ -11,8 +11,18 @@ import {
   walk,
 } from "@daedalyze/adapter-kit";
 import { isSeq, parseDocument, stringify } from "yaml";
-import { customSources, type EntityKind, isHomeRoot } from "./config.ts";
-import { isTemplate, rootOf } from "./files.ts";
+import {
+  type Analysis,
+  analyse,
+  type Entities,
+  KIND_OF_DIR,
+  MARKDOWN,
+  README,
+  SKILL_FILE,
+  type Spec,
+} from "./analyse.ts";
+import { CustomSource, customSources, isHomeRoot } from "./config.ts";
+import { collectFiles } from "./files.ts";
 
 /**
  * Harnesses that no source of the config describes: where they are, and the
@@ -39,17 +49,6 @@ const KNOWN_DIRS = new Set([
   ".windsurf",
 ]);
 
-/** What the directories of a harness hold, by their usual names. */
-const KIND_OF_DIR: Readonly<Record<string, EntityKind>> = {
-  agents: "agent",
-  commands: "command",
-  instructions: "instruction",
-  policies: "instruction",
-  prompts: "command",
-  rules: "instruction",
-  skills: "skill",
-};
-
 /** Directories without a dot that are a harness when they hold such directories, at the root only. */
 const PLAIN_DIRS = new Set(["ai", "agentic", "harness"]);
 
@@ -57,10 +56,6 @@ const PLAIN_DIRS = new Set(["ai", "agentic", "harness"]);
 const SAMPLES = /^(?:fixtures?|testdata|tests?|__tests__|__fixtures__|examples?|samples?)$/i;
 /** How deep a directory of its own harness is looked for: `apps/team/web/.ai`. */
 const MAX_DEPTH = 3;
-
-const MARKDOWN = /\.mdc?$/i;
-const README = /(?:^|\/)readme\.mdc?$/i;
-const SKILL_FILE = /(?:^|\/)SKILL\.md$/;
 
 /** `dir` is `.` for directories such as `skills/` that lie at the root of the repository itself. */
 export interface Undeclared {
@@ -145,64 +140,6 @@ async function rootFiles(repo: RepoRef): Promise<string[]> {
 }
 
 type Cannot = { cannot: string };
-interface Spec {
-  files: string[];
-  exclude?: string[];
-}
-type Entities = Partial<Record<EntityKind, Spec>>;
-
-/** Which files of a directory are what; `files` are relative to it. */
-function entitiesOf(files: readonly string[]): Entities {
-  const entities: Entities = {};
-  const add = (kind: EntityKind, glob: string, exclude: readonly string[]) => {
-    const spec = entities[kind] ?? { files: [] };
-    entities[kind] = spec;
-    spec.files.push(glob);
-    const all = [...new Set([...(spec.exclude ?? []), ...exclude])];
-    if (all.length > 0) spec.exclude = all;
-  };
-  const rest: string[] = [];
-  const groups = new Map<string, string[]>();
-  for (const file of files) {
-    const [first = "", ...below] = file.split("/");
-    if (below.length === 0 || !Object.hasOwn(KIND_OF_DIR, first)) rest.push(file);
-    else groups.set(first, [...(groups.get(first) ?? []), file]);
-  }
-  for (const [dir, all] of groups) {
-    const kind = KIND_OF_DIR[dir] as EntityKind;
-    const skills = kind === "skill" ? all.filter((file) => SKILL_FILE.test(file)) : [];
-    if (skills.length > 0) add(kind, `${dir}/**/SKILL.md`, []);
-    // Next to a SKILL.md are the files the skill refers to, not skills.
-    const own = skills.length > 0 ? all.filter((file) => file.split("/").length === 2) : all;
-    const named = own.filter((file) => !README.test(file));
-    if (named.length === 0) continue;
-    const deep = named.some((file) => file.split("/").length > 2);
-    const readme = own.find((file) => README.test(file));
-    const under = `${dir}/${deep ? "**/" : ""}`;
-    add(kind, `${under}${patternOf(named)}`, readmes(readme, under));
-  }
-  const skills = rest.filter((file) => SKILL_FILE.test(file));
-  if (skills.length > 0) add("skill", "**/SKILL.md", []);
-  const documents = rest.filter((file) => !README.test(file) && !SKILL_FILE.test(file));
-  if (documents.length > 0) {
-    const readme = files.find((file) => README.test(file));
-    add("document", `**/${patternOf(documents)}`, [
-      ...(groups.has("skills") ? ["skills/**"] : []),
-      ...readmes(readme, "**/"),
-    ]);
-  }
-  return entities;
-}
-
-/** `*.md`, or with `.mdc` when there are such files. */
-const patternOf = (files: readonly string[]): string => {
-  const mdc = files.filter((file) => /\.mdc$/i.test(file)).length;
-  return mdc === 0 ? "*.md" : mdc === files.length ? "*.mdc" : "*.{md,mdc}";
-};
-
-/** The pattern that leaves out READMEs, written as the one that is there. */
-const readmes = (found: string | undefined, prefix: string): string[] =>
-  found ? [`${prefix}${posix.basename(found)}`] : [];
 
 /** An id of its own for a source: `.ai` → `ai`, `apps/web/.ai` → `apps-web-ai`. */
 function idOf(dir: string, taken: ReadonlySet<string>): string {
@@ -235,9 +172,27 @@ interface Entry {
   lines: string[];
 }
 
-function entryFor(id: string, root: string, entities: Entities): Entry {
+function specLines({ files, exclude, format, entries, edges }: Spec): string[] {
+  const text = (value: string) => stringify(value, { lineWidth: 0 }).trimEnd();
   const list = (values: readonly string[]) =>
     `[${values.map((v) => JSON.stringify(v)).join(", ")}]`;
+  return [
+    `files: ${list(files)}`,
+    ...(exclude ? [`exclude: ${list(exclude)}`] : []),
+    ...(format ? [`format: ${format}`] : []),
+    ...(entries === undefined ? [] : [`entries: ${entries === false ? "false" : text(entries)}`]),
+    ...(edges
+      ? [
+          "edges:",
+          ...Object.entries(edges).map(
+            ([edge, field]) => `  ${edge}: ${Array.isArray(field) ? list(field) : text(field)}`,
+          ),
+        ]
+      : []),
+  ];
+}
+
+function entryFor(id: string, root: string, entities: Entities): Entry {
   return {
     data: { adapter: "custom", id, root, entities },
     lines: [
@@ -245,10 +200,13 @@ function entryFor(id: string, root: string, entities: Entities): Entry {
       `  id: ${stringify(id).trimEnd()}`,
       `  root: ${stringify(root, { lineWidth: 0 }).trimEnd()}`,
       "  entities:",
-      ...Object.entries(entities).flatMap(([kind, { files, exclude }]) => [
+      ...Object.entries(entities).flatMap(([kind, specs]) => [
         `    ${kind}:`,
-        `      files: ${list(files)}`,
-        ...(exclude ? [`      exclude: ${list(exclude)}`] : []),
+        ...(Array.isArray(specs)
+          ? specs.flatMap((spec) =>
+              specLines(spec).map((line, i) => `      ${i === 0 ? "- " : "  "}${line}`),
+            )
+          : specLines(specs).map((line) => `      ${line}`)),
       ]),
     ],
   };
@@ -288,21 +246,46 @@ function withSource(text: string, { data, lines }: Entry): string | Cannot {
   return after;
 }
 
+const shown = (dirs: readonly string[]): string => dirs.map((dir) => `${dir}/`).join(", ");
+
+/** What the files of these directories are, as one source would read them. */
+export async function analyseDirectories(
+  repo: RepoRef,
+  dirs: readonly string[],
+): Promise<Analysis | Cannot> {
+  const paths: string[] = [];
+  for (const dir of dirs) {
+    const path = rootFor(dir);
+    if (typeof path !== "string") return path;
+    if (path === ".." || path.startsWith("../") || (await leavesRepo(repo.root, path)))
+      return { cannot: `${path} is outside the repository` };
+    paths.push(path);
+  }
+  if (paths.length === 0) return { cannot: "name a directory" };
+  // A directory in another one is read with that one.
+  const within = (path: string, dir: string) =>
+    path !== dir && (dir === "." || path.startsWith(`${dir}/`));
+  const chosen = [...new Set(paths)].filter((path) => !paths.some((dir) => within(path, dir)));
+  const atRoot = chosen[0] === ".";
+  const analysis = await analyse(repo, chosen, atRoot ? await rootFiles(repo) : undefined);
+  if ("cannot" in analysis || analysis.groups.length > 0) return analysis;
+  return {
+    cannot: atRoot
+      ? "there are no skills or agents at the root of the repository"
+      : `there are no files in ${shown(chosen)} that could be a harness`,
+  };
+}
+
 /**
- * The config with an entry for a directory. `text` is the config so far, `null`
- * without one; `taken` are ids that already mean somebody else.
+ * The config with an entry for directories, all in one source. `text` is the
+ * config so far, `null` without one; `taken` are ids that already mean somebody else.
  */
-export async function describeDirectory(
+export async function describeDirectories(
   repo: RepoRef,
   text: string | null,
-  dir: string,
+  dirs: readonly string[],
   taken: readonly string[],
 ): Promise<string | Cannot> {
-  const root = rootFor(dir);
-  if (typeof root !== "string") return root;
-  if (root === ".." || root.startsWith("../") || (await leavesRepo(repo.root, root)))
-    return { cannot: `${root} is outside the repository` };
-
   let sources: ReturnType<typeof customSources>;
   try {
     sources = text === null ? [] : customSources(parseConfig(text));
@@ -310,23 +293,18 @@ export async function describeDirectory(
     if (error instanceof ConfigError) return { cannot: error.message };
     throw error;
   }
-  const same = sources.find((source) => rootOf(source) === (root === "." ? "" : root));
-  if (same) return { cannot: `source ${same.id} describes ${root} already` };
-
-  const files =
-    root === "."
-      ? await rootFiles(repo)
-      : (await walk(repo.root, root, (path) => MARKDOWN.test(path)))
-          .map((file) => file.slice(root.length + 1))
-          .filter((file) => !isTemplate(file));
-  const entities = entitiesOf(files);
-  if (Object.keys(entities).length === 0)
-    return {
-      cannot:
-        root === "."
-          ? "there are no skills or agents at the root of the repository"
-          : `there are no Markdown files in ${root}/ that could be a harness`,
-    };
-  const ids = new Set([...taken, ...sources.map((source) => source.id)]);
-  return withSource(text ?? "", entryFor(idOf(root, ids), root, entities));
+  const analysis = await analyseDirectories(repo, dirs);
+  if ("cannot" in analysis) return analysis;
+  const { root, entities } = analysis;
+  const id = idOf(root, new Set([...taken, ...sources.map((source) => source.id)]));
+  const entry = entryFor(id, root, entities);
+  const own = new Set(
+    (await collectFiles(repo, CustomSource.parse(entry.data))).map(({ file }) => file),
+  );
+  for (const source of sources) {
+    if (isHomeRoot(source.root)) continue;
+    const both = (await collectFiles(repo, source)).find(({ file }) => own.has(file));
+    if (both) return { cannot: `source ${source.id} describes ${both.file} already` };
+  }
+  return withSource(text ?? "", entry);
 }

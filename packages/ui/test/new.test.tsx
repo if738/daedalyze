@@ -83,7 +83,7 @@ describe("the form for a directory of one's own", () => {
     type(/^Directory/, " tools/bot ");
     fireEvent.click(button("Show the change"));
     await waitFor(() => expect(button("Write").disabled).toBe(false));
-    expect(sent("edit/preview")).toEqual([{ ops: [{ op: "describe", dir: "tools/bot" }] }]);
+    expect(sent("edit/preview")).toEqual([{ ops: [{ op: "describe", dirs: ["tools/bot"] }] }]);
     type(/^Directory/, "tools/other");
     expect(button("Write").disabled).toBe(true);
     type(/^Directory/, "tools/bot");

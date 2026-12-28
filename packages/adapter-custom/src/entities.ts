@@ -196,3 +196,24 @@ function hookItems(entry: Claimed, list: object): Item[] {
     });
   });
 }
+
+/** A skill kept as `<name>/SKILL.md` is known by its directory. */
+export const skillDir = (entry: Claimed): string | undefined => {
+  const dir = posix.dirname(entry.file);
+  return entry.kind === "skill" && /^skill\.md$/i.test(posix.basename(entry.file)) && dir !== "."
+    ? dir
+    : undefined;
+};
+
+const defaultName = (entry: Claimed): string => {
+  const dir = skillDir(entry);
+  return dir ? posix.basename(dir) : posix.basename(entry.rel, posix.extname(entry.rel));
+};
+
+/** The name written in the entity, or the one its place gives. */
+export function nameOf(entity: Entity): string {
+  const written = asString(lifted(entity, "name"));
+  if (written) return written;
+  if (entity.place === undefined) return defaultName(entity.entry);
+  return asString(entity.data.id) ?? entity.place;
+}
