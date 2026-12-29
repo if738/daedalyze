@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { sourceRoots } from "@daedalyze/adapter-custom";
+import { harnessDirectories, sourceRoots } from "@daedalyze/adapter-custom";
 import { isBuiltin, ReadLog, readOnce, WriteError } from "@daedalyze/adapter-kit";
 import {
   bindEvents,
@@ -33,6 +33,7 @@ import {
 } from "@daedalyze/store";
 import { blueprintInfos } from "./blueprints.ts";
 import { createPlan, createsOf } from "./create.ts";
+import { describePlan } from "./describe.ts";
 import {
   applyEdit,
   type Change,
@@ -59,6 +60,7 @@ import {
   homeOf,
   importTraces,
   lintHarness,
+  loadHarness,
   readHarness,
   repositorySessions,
   sameReading,
@@ -86,6 +88,7 @@ import {
   type CoverageResult,
   type CreatePlan,
   type CreateRefusal,
+  type DescribeResult,
   type DriftPair,
   type DriftResult,
   type EditApplied,
@@ -99,6 +102,7 @@ import {
   type FindingsResult,
   type HandOffParams,
   type HandOffPlan,
+  type HarnessDirectories,
   type HintsResult,
   type ImportParams,
   type ImportProgressNotification,
@@ -843,6 +847,19 @@ export class HarnessService {
   /** For whom a new component is, as a patch for `edit/preview`. Writes nothing. */
   createPlan(params: NewComponent): Promise<CreatePlan> {
     return createPlan(this.options, params);
+  }
+
+  /** Directories to choose from for the description of a harness of one's own. */
+  async harnessDirectories(): Promise<HarnessDirectories> {
+    return readOnce(async () => harnessDirectories((await loadHarness(this.options)).repo));
+  }
+
+  /** What is in these directories; `describe` of a patch adds them. Writes nothing. */
+  async describePlan({ dirs }: { dirs: string[] }): Promise<DescribeResult> {
+    const plan = await describePlan(this.options, dirs);
+    if ("refused" in plan) return { refused: plan.refused.map(({ reason }) => ({ reason })) };
+    const { root, rows, leftOut } = plan;
+    return { root, rows, leftOut };
   }
 
   /** How a component is carried over to another vendor, as a patch for `edit/preview`. Writes nothing. */

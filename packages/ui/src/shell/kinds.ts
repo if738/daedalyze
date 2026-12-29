@@ -7,7 +7,7 @@ export type MadeKind = NewKind | "workflow" | "source";
 export const MADE_KINDS: readonly MadeKind[] = [...NEW_KINDS, "workflow", "source"];
 
 export const madeLabel = (kind: MadeKind): string =>
-  kind === "workflow" ? "Workflow" : kind === "source" ? "Own directory" : kindLabel(kind);
+  kind === "workflow" ? "Workflow" : kind === "source" ? "Custom harness" : kindLabel(kind);
 
 /** `skill`, `MCP server`: the name inside a sentence. */
 export const madeInText = (kind: MadeKind): string =>
@@ -27,5 +27,5 @@ export const KIND_HINT: Record<MadeKind, string> = {
   mcpServer: "A server that gives the agents more tools.",
   workflow: "Several agents that share one task, with scenarios to test them.",
   source:
-    "A harness you already have in a directory of its own, such as .ai/. The config will say what is in it.",
+    "A harness you already have in a layout of your own, such as .ai/ or core/ and mcp/. The config will say what is in it.",
 };

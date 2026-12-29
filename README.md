@@ -418,7 +418,7 @@ for version 1 write `versions: { opencode: 1 }` into `.daedalyze/config.yaml`.
 
 A harness in a layout of your own, such as `.ai/` or `~/.ai`, can be described in `.daedalyze/config.yaml`: see
 [Custom harness](docs/custom-harness.md) and the [example configs](docs/custom-harness-examples.md) for nine layouts. In the web UI and the IDEs
-**New** → **Own directory** writes that entry for you.
+**New** → **Custom harness** writes that entry for you.
 The exact files and the known gaps are in [Adapters](docs/ADAPTERS.md).
 
 ## How it works

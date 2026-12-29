@@ -83,8 +83,38 @@ function Elsewhere() {
   );
 }
 
+/** The form for a harness of the user's own, first of all where its parts are already in sight. */
+function Custom({ dirs }: { dirs: readonly string[] }) {
+  const named = dirs.slice(0, SHOWN).map((dir) => `${dir}/`);
+  const more = dirs.length > SHOWN ? ` and ${dirs.length - SHOWN} more` : "";
+  return (
+    <EmptyState
+      icon="document"
+      title={
+        dirs.length > 0
+          ? "There is a harness of your own here"
+          : "Do you have a harness in a layout of your own?"
+      }
+      hint={
+        dirs.length > 0
+          ? `By their names ${named.join(", ")}${more} may be parts of it. Daedalyze looks into them and writes the config; you see it before it is written.`
+          : "Prompts, rules, skills, commands or MCP servers in directories that no tool knows, such as core/ and mcp/. Name them, and Daedalyze writes the config."
+      }
+      actions={
+        <Button
+          kind={dirs.length > 0 ? "primary" : "secondary"}
+          onClick={() => useNew.getState().open({ kind: "source" })}
+        >
+          Configure custom harness…
+        </Button>
+      }
+    />
+  );
+}
+
 export function NoHarness() {
   const init = useRpc("initialize");
+  const likely = useRpc("describe/directories").data?.likely ?? [];
   const reload = useReload();
   const { copied, copy } = useClipboard();
   return (
@@ -95,7 +125,7 @@ export function NoHarness() {
           title="No agent setup here yet"
           meta="Daedalyze shows what coding agents load in a repository. It found nothing to show in this one."
         />
-        <Found />
+        {likely.length > 0 ? <Custom dirs={likely.map(({ dir }) => dir)} /> : <Found />}
         <Elsewhere />
         <EmptyState
           icon="instruction"
@@ -128,6 +158,7 @@ export function NoHarness() {
             </>
           }
         />
+        {likely.length === 0 && <Custom dirs={[]} />}
         <h2 className="dz-start-h">Where it looked</h2>
         <ul className="dz-start-list">
           <li>
@@ -149,7 +180,7 @@ export function NoHarness() {
               className="dz-link dz-textbtn"
               onClick={() => useNew.getState().open({ kind: "source" })}
             >
-              Add your own directory
+              Configure custom harness
             </button>
           </li>
         </ul>

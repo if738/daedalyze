@@ -7,6 +7,7 @@ import {
   parseConfig,
   parseFrontmatter,
   type RepoRef,
+  readConfig,
   readText,
   walk,
 } from "@daedalyze/adapter-kit";
@@ -22,7 +23,9 @@ import {
   type Spec,
 } from "./analyse.ts";
 import { CustomSource, customSources, isHomeRoot } from "./config.ts";
+import { dataFormat } from "./data.ts";
 import { collectFiles } from "./files.ts";
+import type { Corrections } from "./rows.ts";
 
 /**
  * Harnesses that no source of the config describes: where they are, and the
@@ -246,12 +249,67 @@ function withSource(text: string, { data, lines }: Entry): string | Cannot {
   return after;
 }
 
+/** Code of an application has directories of these names too. */
+const OF_CODE = /^(?:src|lib|app|apps|packages|docs|website|site|dist|build|vendor)$/i;
+const SAYS_SERVERS = /^(?:mcp|mcp[-_]?servers|hooks)$/i;
+
+/** Directories to choose from for the description of a harness. */
+export interface Directories {
+  /** Those that look like parts of a harness and that no source reads. */
+  likely: { dir: string; holds: string[] }[];
+  /** The others at the top of the repository. */
+  others: string[];
+}
+
+/** Where the parts of a harness may be, by the names of the directories alone. */
+export async function harnessDirectories(repo: RepoRef): Promise<Directories> {
+  const known = (path: string) => KNOWN_DIRS.has(posix.basename(path));
+  const files = await walk(
+    repo.root,
+    "",
+    (path) => path.includes("/"),
+    (path) => path.split("/").length <= MAX_DEPTH + 1 && !known(path),
+  );
+  const read = new Set<string>();
+  for (const source of customSources(await readConfig(repo.root)))
+    if (!isHomeRoot(source.root))
+      for (const { file } of await collectFiles(repo, source)) read.add(file);
+  const likely = new Map<string, Set<string>>();
+  const top = new Set<string>();
+  for (const file of files) {
+    const parts = file.split("/").slice(0, -1);
+    top.add(parts[0] as string);
+    if (read.has(file) || SAMPLES.test(parts[0] as string)) continue;
+    const at = parts.findIndex(
+      (name) => Object.hasOwn(KIND_OF_DIR, name) || SAYS_SERVERS.test(name),
+    );
+    if (at < 0) continue;
+    const hidden = parts.slice(0, at).some((part) => part.startsWith("."));
+    if (!hidden && OF_CODE.test(parts[0] as string)) continue;
+    const name = parts[at] as string;
+    // Code in a directory called `agents` is an application; commands may be scripts.
+    const kind = KIND_OF_DIR[name];
+    if (kind && kind !== "command" && !MARKDOWN.test(file) && !dataFormat(file)) continue;
+    const dir = at === 0 ? name : parts.slice(0, at).join("/");
+    likely.set(dir, (likely.get(dir) ?? new Set()).add(name));
+  }
+  const dirs = [...likely.keys()];
+  return {
+    likely: [...likely]
+      // One in another is read with that one.
+      .filter(([dir]) => !dirs.some((other) => dir.startsWith(`${other}/`)))
+      .map(([dir, holds]) => ({ dir, holds: [...holds] })),
+    others: [...top].filter((dir) => !likely.has(dir)),
+  };
+}
+
 const shown = (dirs: readonly string[]): string => dirs.map((dir) => `${dir}/`).join(", ");
 
 /** What the files of these directories are, as one source would read them. */
 export async function analyseDirectories(
   repo: RepoRef,
   dirs: readonly string[],
+  corrections: Corrections = {},
 ): Promise<Analysis | Cannot> {
   const paths: string[] = [];
   for (const dir of dirs) {
@@ -267,8 +325,12 @@ export async function analyseDirectories(
     path !== dir && (dir === "." || path.startsWith(`${dir}/`));
   const chosen = [...new Set(paths)].filter((path) => !paths.some((dir) => within(path, dir)));
   const atRoot = chosen[0] === ".";
-  const analysis = await analyse(repo, chosen, atRoot ? await rootFiles(repo) : undefined);
+  const analysis = await analyse(repo, chosen, {
+    ...(atRoot ? { only: await rootFiles(repo) } : {}),
+    corrections,
+  });
   if ("cannot" in analysis || analysis.groups.length > 0) return analysis;
+  if (analysis.rows.length > 0) return { cannot: "nothing is left to describe" };
   return {
     cannot: atRoot
       ? "there are no skills or agents at the root of the repository"
@@ -285,6 +347,7 @@ export async function describeDirectories(
   text: string | null,
   dirs: readonly string[],
   taken: readonly string[],
+  corrections: Corrections = {},
 ): Promise<string | Cannot> {
   let sources: ReturnType<typeof customSources>;
   try {
@@ -293,7 +356,7 @@ export async function describeDirectories(
     if (error instanceof ConfigError) return { cannot: error.message };
     throw error;
   }
-  const analysis = await analyseDirectories(repo, dirs);
+  const analysis = await analyseDirectories(repo, dirs, corrections);
   if ("cannot" in analysis) return analysis;
   const { root, entities } = analysis;
   const id = idOf(root, new Set([...taken, ...sources.map((source) => source.id)]));

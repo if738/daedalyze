@@ -12,6 +12,7 @@ import { dataFormat, dataOf, isRecord } from "./data.ts";
 import { type Entity, nameOf, readEntities } from "./entities.ts";
 import { claimFiles, isTemplate } from "./files.ts";
 import { normalizeKey } from "./mentions.ts";
+import { type Corrections, correct, type Row, rowsOf, specOf } from "./rows.ts";
 
 /**
  * Works out what the files of a directory are, for the entry of the config that
@@ -76,6 +77,8 @@ export interface Analysis {
   root: string;
   entities: Entities;
   groups: Group[];
+  /** What was found, before any correction. */
+  rows: Row[];
   leftOut: LeftOut[];
 }
 
@@ -204,7 +207,7 @@ function readValue(file: string, text: string): { value: unknown; format?: DataF
 }
 
 /** `*.md`, or with `.mdc` when there are such files. */
-const markdownPattern = (files: readonly string[]): string => {
+export const markdownPattern = (files: readonly string[]): string => {
   const mdc = files.filter((file) => /\.mdc$/i.test(file)).length;
   return mdc === 0 ? "*.md" : mdc === files.length ? "*.mdc" : "*.{md,mdc}";
 };
@@ -214,7 +217,7 @@ const readmes = (found: string | undefined, prefix: string): string[] =>
   found ? [`${prefix}${posix.basename(found)}`] : [];
 
 /** Specs of a kind; those that differ in their patterns only are one. */
-class Specs {
+export class Specs {
   readonly #all: { kind: EntityKind; spec: Spec }[] = [];
 
   add(kind: EntityKind, { files, exclude = [], ...how }: Spec): void {
@@ -226,6 +229,16 @@ class Specs {
     spec.files = [...new Set([...spec.files, ...files])];
     const left = [...new Set([...(spec.exclude ?? []), ...exclude])];
     if (left.length > 0) spec.exclude = left;
+  }
+
+  /** Takes a pattern out of a spec, and the spec when nothing is left of it. */
+  drop(spec: Spec, pattern: string): void {
+    spec.files = spec.files.filter((files) => files !== pattern);
+    if (spec.files.length === 0)
+      this.#all.splice(
+        this.#all.findIndex((at) => at.spec === spec),
+        1,
+      );
   }
 
   of(kind: EntityKind): Spec[] {
@@ -416,11 +429,12 @@ function edgesOf(entities: readonly Entity[]): Map<EntityKind, NonNullable<Spec[
 /**
  * Looks into directories of the repository. `dirs` are normalised, and none is
  * in another one; `only` limits the files, for the root of the repository.
+ * `corrections` change the kinds of the rows, which stay as they were found.
  */
 export async function analyse(
   repo: RepoRef,
   dirs: readonly string[],
-  only?: readonly string[],
+  { only, corrections = {} }: { only?: readonly string[]; corrections?: Corrections } = {},
 ): Promise<Analysis | { cannot: string }> {
   const root = commonRoot(dirs);
   const base = root === "." ? "" : root;
@@ -546,21 +560,20 @@ export async function analyse(
   specs.collapse(everything);
 
   // What is read in the end is asked of the parser, not of the guess above.
-  const entities = specs.entities;
-  const claimed = claimFiles(
-    everything.map((rel) => under(base, rel)),
-    CustomSource.parse({ adapter: "custom", id: "x", root, entities }),
-  );
+  const claim = () =>
+    claimFiles(
+      everything.map((rel) => under(base, rel)),
+      CustomSource.parse({ adapter: "custom", id: "x", root, entities: specs.entities }),
+    );
+  const rows = rowsOf(specs, claim());
+  const wrong = correct(specs, rows, corrections, claim);
+  if (wrong) return wrong;
+  const claimed = claim();
   const found: Entity[] = [];
   const groups: Group[] = [];
   for (const kind of ENTITY_KINDS)
     for (const spec of specs.of(kind)) {
-      const key = JSON.stringify([spec.files, spec.format, spec.entries]);
-      const ofSpec = claimed.filter(
-        (at) =>
-          at.kind === kind &&
-          JSON.stringify([at.spec.files, at.spec.format, at.spec.entries]) === key,
-      );
+      const ofSpec = claimed.filter((entry) => specOf(specs, entry) === spec);
       let count = 0;
       for (const entry of ofSpec) {
         const text = texts.get(entry.rel) ?? (await readText(repo.root, entry.file)) ?? "";
@@ -577,7 +590,13 @@ export async function analyse(
     for (const spec of specs.of(kind)) spec.edges = ofKind;
     for (const group of groups) if (group.kind === kind) group.edges = ofKind;
   }
-  return { root, entities: specs.entities, groups, leftOut: [...leftOut.values()] };
+  return {
+    root,
+    entities: specs.entities,
+    groups,
+    rows: rows.map(({ spec: _spec, rels: _rels, ...row }) => row),
+    leftOut: [...leftOut.values()],
+  };
 }
 
 /** Hooks and MCP servers are read from a list unless `entries` says otherwise. */

@@ -4,9 +4,11 @@ A harness that no vendor defines, such as a `.ai/` directory of your own, is des
 `.daedalyze/config.yaml`. Each entry of `sources` with `adapter: custom` is shown as a vendor named by its
 `id`. Files are only read; hooks, scripts and generators are never run.
 
-The UI writes the first entry for you. It names a directory that looks like a harness and offers **Add it…**; for any
-other one use **New**, **Own directory**. You see the change of the config before it is written. For a harness in several
-directories use the command line, which makes one source of them:
+The UI writes the entry for you: **Configure custom harness**, on the screen of a repository without a harness, under **New** or in the
+palette. It offers the directories that look like parts of one, says what it found in them, and lets you change what a part is or
+leave it out. You see the change of the config before it is written, and your files stay as they are. All directories become one source.
+
+The command line does the same, without the corrections:
 
 ```sh
 dz describe --dir core --dir mcp --dir commands

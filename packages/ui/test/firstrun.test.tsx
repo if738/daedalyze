@@ -152,9 +152,33 @@ describe("First run", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Add it…" }));
     expect(useFix.getState().row?.findings[0]?.code).toBe(found.code);
-    fireEvent.click(screen.getByRole("button", { name: "Add your own directory" }));
+    fireEvent.click(screen.getByRole("button", { name: "Configure custom harness…" }));
     expect(useNew.getState().start).toMatchObject({ kind: "source" });
     useFix.setState({ row: undefined });
+    useNew.setState({ start: undefined });
+  });
+
+  it("names the directories that look like parts of a custom harness, before anything else", async () => {
+    const init = recorded<InitializeResult>("initialize");
+    renderWith(
+      <NoHarness />,
+      fakeTransport({
+        initialize: () => ({ ...init, vendors: [] }),
+        "findings/list": () => ({ findings: [], counts: { error: 0, warn: 0, info: 0 } }),
+        "describe/directories": () => ({
+          likely: [
+            { dir: "core", holds: ["skills"] },
+            { dir: "mcp", holds: ["mcp"] },
+          ],
+          others: [],
+        }),
+      }),
+    );
+    const card = await screen.findByText(/^By their names core\/, mcp\/ may be parts of it/);
+    const start = screen.getByText("Start with one instruction file");
+    expect(card.compareDocumentPosition(start)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(screen.getByRole("button", { name: "Configure custom harness…" }));
+    expect(useNew.getState().start).toMatchObject({ kind: "source" });
     useNew.setState({ start: undefined });
   });
 

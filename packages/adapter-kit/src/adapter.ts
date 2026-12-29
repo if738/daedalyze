@@ -651,7 +651,8 @@ export type EditValue = string | readonly string[];
  *   references `field` of a component. The adapter lists such entries in
  *   `ext.unresolved` by field, and the kinds they may name in `ext.unresolvedKinds`.
  * - `describe` adds a directory of the repository that nothing reads to the
- *   sources of the config. The adapter works out from the files what is in it.
+ *   sources of the config, or several as one source. The adapter works out from
+ *   the files what is in them; `kinds` corrects that, by the lines it names.
  * - `create` adds a component. A rule goes into an existing instruction, `in`.
  *   `copies` are files that go next to a skill, taken from another skill of the
  *   repository: `path` in the directory of the new one, `from` in the repository.
@@ -663,7 +664,7 @@ export type IRPatchOp =
   | { op: "setText"; id: string; text: string }
   | { op: "setField"; id: string; field: EditField; value: EditValue | null }
   | { op: "relink"; id: string; field: string; from: string; to: string }
-  | { op: "describe"; dirs: string[] }
+  | { op: "describe"; dirs: string[]; kinds?: Readonly<Record<string, string>> }
   | { op: "create"; vendor: string; kind: "rule"; in: string; text: string }
   | {
       op: "create";

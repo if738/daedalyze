@@ -1,5 +1,11 @@
 // @vitest-environment happy-dom
-import type { CreatePlan, EditPreview, Method, NewFile } from "@daedalyze/server/protocol";
+import type {
+  CreatePlan,
+  DescribeResult,
+  EditPreview,
+  Method,
+  NewFile,
+} from "@daedalyze/server/protocol";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/App.tsx";
@@ -68,29 +74,123 @@ const type = (label: RegExp, value: string) =>
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
 
-describe("the form for a directory of one's own", () => {
-  it("shows the entry of the config for the typed directory and writes it", async () => {
-    const { transport, sent } = server();
+describe("the form for a custom harness", () => {
+  const plan: DescribeResult = {
+    root: ".",
+    rows: [
+      {
+        id: "skill:core/skills/**/SKILL.md",
+        files: "core/skills/**/SKILL.md",
+        kind: "skill",
+        choices: ["agent", "skill", "command", "instruction", "document"],
+        count: 2,
+        example: "core/skills/ship/SKILL.md",
+      },
+      {
+        id: "document:core/personas/**/*.md",
+        files: "core/personas/**/*.md",
+        kind: "document",
+        choices: ["agent", "skill", "command", "instruction", "document"],
+        count: 1,
+        example: "core/personas/ann.md",
+      },
+      {
+        id: "mcpServer:mcp/*.conf",
+        files: "mcp/*.conf",
+        kind: "mcpServer",
+        choices: ["mcpServer"],
+        count: 1,
+        example: "mcp/a.conf",
+      },
+    ],
+    leftOut: [{ reason: "code is not read", count: 3, example: "mcp/start.ts" }],
+  };
+  function custom(
+    likely = [
+      { dir: "core", holds: ["skills"] },
+      { dir: "mcp", holds: ["mcp"] },
+    ],
+  ) {
+    const transport = fakeTransport({
+      "describe/directories": () => ({ likely, others: ["docs"] }),
+      "describe/plan": () => plan,
+      "edit/preview": () => ({ preview }),
+      "edit/apply": () => ({ files: [".daedalyze/config.yaml"] }),
+    });
+    const sent = (method: Method) =>
+      transport.requests.filter((r) => r.method === method).map((r) => r.params);
     useNew.getState().open({ kind: "source" });
     renderWith(<NewDialog />, transport);
-    await screen.findByRole("dialog", { name: "Add your own directory" });
-    // The button answers: it says what is missing, and where.
+    return sent;
+  }
+  const op = (dirs: string[], kinds?: Record<string, string>) => ({
+    ops: [{ op: "describe", dirs, ...(kinds ? { kinds } : {}) }],
+  });
+  const writes = () => waitFor(() => expect(button("Write").disabled).toBe(false));
+
+  it("offers the directories it found, shows what is in them, and writes", async () => {
+    const sent = custom();
+    await screen.findByRole("dialog", { name: "Configure custom harness" });
+    expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: /^core/ })).checked).toBe(
+      true,
+    );
+    expect(sent("edit/preview")).toEqual([]);
     fireEvent.click(button("Show the change"));
-    const dir = screen.getByLabelText(/^Directory/);
+    await writes();
+    expect(sent("describe/plan")).toEqual([{ dirs: ["core", "mcp"] }]);
+    expect(sent("edit/preview")).toEqual([op(["core", "mcp"])]);
+    expect(screen.getByText("Not read: 3 files")).toBeTruthy();
+    fireEvent.click(button("Write"));
+    await waitFor(() => expect(useNew.getState().start).toBeUndefined());
+    expect(sent("edit/apply")).toEqual([{ ...op(["core", "mcp"]), id: ID }]);
+    expect(useUi.getState().route).toBe("structure");
+  });
+
+  it("corrects what a part is, and forgets a correction that is taken back", async () => {
+    const sent = custom();
+    await screen.findByRole("checkbox", { name: /^core/ });
+    fireEvent.click(button("Show the change"));
+    const personas = await screen.findByLabelText<HTMLSelectElement>(
+      "What core/personas/**/*.md is",
+    );
+    const servers = screen.getByLabelText<HTMLSelectElement>("What mcp/*.conf is");
+    expect([...servers.options].map((o) => o.value)).toEqual(["mcpServer", "none"]);
+    fireEvent.change(personas, { target: { value: "agent" } });
+    fireEvent.change(servers, { target: { value: "none" } });
+    const both = { "document:core/personas/**/*.md": "agent", "mcpServer:mcp/*.conf": "none" };
+    await waitFor(() => expect(sent("edit/preview").at(-1)).toEqual(op(["core", "mcp"], both)));
+    fireEvent.change(personas, { target: { value: "document" } });
+    await waitFor(() =>
+      expect(sent("edit/preview").at(-1)).toEqual(
+        op(["core", "mcp"], { "mcpServer:mcp/*.conf": "none" }),
+      ),
+    );
+    await writes();
+  });
+
+  it("takes other directories, and shows the change anew when the choice differs", async () => {
+    const sent = custom();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /^mcp/ }));
+    type(/^Other directories/, " ./tools/bot/, docs");
+    fireEvent.click(button("Show the change"));
+    await writes();
+    expect(sent("edit/preview")).toEqual([op(["core", "tools/bot", "docs"])]);
+    expect(box("tools/bot/").checked).toBe(true);
+    fireEvent.click(box("tools/bot/"));
+    expect(button("Write").disabled).toBe(true);
+    expect(screen.queryByText("What is in them")).toBeNull();
+    fireEvent.click(box("tools/bot/"));
+    expect(button("Write").disabled).toBe(false);
+  });
+
+  it("asks for directories where none looks like a harness", async () => {
+    const sent = custom([]);
+    await waitFor(() => expect(sent("describe/directories")).toHaveLength(1));
+    fireEvent.click(button("Show the change"));
+    const dir = screen.getByLabelText(/^Directories/);
     expect(dir.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(dir);
     expect(sent("edit/preview")).toEqual([]);
-    type(/^Directory/, " tools/bot ");
-    fireEvent.click(button("Show the change"));
-    await waitFor(() => expect(button("Write").disabled).toBe(false));
-    expect(sent("edit/preview")).toEqual([{ ops: [{ op: "describe", dirs: ["tools/bot"] }] }]);
-    type(/^Directory/, "tools/other");
-    expect(button("Write").disabled).toBe(true);
-    type(/^Directory/, "tools/bot");
-    fireEvent.click(button("Write"));
-    await waitFor(() => expect(useNew.getState().start).toBeUndefined());
-    expect(sent("edit/apply")).toHaveLength(1);
-    expect(useUi.getState().route).toBe("structure");
   });
 });
 

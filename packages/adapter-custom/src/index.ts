@@ -55,8 +55,9 @@ import { write } from "./write.ts";
 
 export type { Analysis, Group, LeftOut } from "./analyse.ts";
 export * from "./config.ts";
-export { analyseDirectories } from "./describe.ts";
+export { analyseDirectories, type Directories, harnessDirectories } from "./describe.ts";
 export { usedByPlaces } from "./diagnose.ts";
+export type { Corrections, Row } from "./rows.ts";
 
 const ADAPTER_ID = "custom";
 
