@@ -27,6 +27,7 @@ import {
   type ReadLog,
   type RepoRef,
   readConfig,
+  readText,
   recordReads,
   type SourceDiagnostic,
   type TraceGaps,
@@ -197,7 +198,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   const parts: LoadedPart[] = [];
   const diagnostics: SourceDiagnostic[] = [];
   const apart: LoadedPart[] = [];
-  const named = new Set(Object.values(usedBySource({ config })).flat());
+  const named = new Set([...config.usedBy, ...Object.values(usedBySource({ config })).flat()]);
   for (const adapter of ADAPTERS) {
     const detection = await adapter.detect(repo, layers);
     const aside = detection?.apart === true && !named.has(adapter.id);
@@ -220,6 +221,7 @@ export async function loadHarness(options: HarnessOptions): Promise<Harness> {
   diagnostics.push(
     ...sharedFiles(merged, folded),
     ...(await strangeUsers(repo, config, parts)),
+    ...(await namedInVain(repo, config, parts)),
     ...nestedDiagnostics(repo, nested),
     // Of all adapters: a tool that is not used here may still get plugins from here.
     ...(await unreadPlugins(
@@ -303,7 +305,32 @@ function markLoadedElsewhere(ir: HarnessIR, config: DaedalyzeConfig): HarnessIR 
   };
 }
 
-/** Names under `usedBy` that nothing here can answer to. */
+/** Names under the `usedBy` of the whole repository that change nothing. */
+async function namedInVain(
+  repo: RepoRef,
+  { usedBy }: DaedalyzeConfig,
+  parts: readonly LoadedPart[],
+): Promise<SourceDiagnostic[]> {
+  const known = knownVendors();
+  const vain = usedBy.filter((vendor) => !parts.some((p) => p.adapter.id === vendor));
+  if (vain.length === 0) return [];
+  const lines = ((await readText(repo.root, CONFIG_FILE)) ?? "").split("\n");
+  const line = lines.findIndex((text) => /^["']?usedBy["']?\s*:/.test(text)) + 1 || 1;
+  return vain.map((vendor) => ({
+    code: "nothing-matched",
+    level: "info",
+    message: known.includes(vendor)
+      ? `usedBy names ${vendor}, which loads no file of this repository`
+      : `usedBy names ${vendor}, which is not one of ${known.join(", ")}`,
+    recommendation: known.includes(vendor)
+      ? "Add a file that this tool reads, or leave the name out."
+      : "Fix the name, or leave it out: nothing is counted for a tool without an adapter.",
+    source: { file: CONFIG_FILE, range: [line, line] },
+    vendor,
+  }));
+}
+
+/** Names under the `usedBy` of a source that nothing here can answer to. */
 async function strangeUsers(
   repo: RepoRef,
   config: DaedalyzeConfig,

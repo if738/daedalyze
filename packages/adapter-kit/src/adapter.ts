@@ -70,7 +70,8 @@ export interface Detection {
   /** Repo-relative files that made the adapter recognise the vendor. */
   files: string[];
   /**
-   * Nothing here is written for this vendor: it only reads files of another one.
+   * Nothing in the repository is written for this vendor: it only reads files of
+   * another one, or is set up in the home of the user (with the layer `user`).
    * Its context can be computed, but it is not taken for a vendor the
    * repository supports: `drift` and scenario runs leave it out unless asked.
    */

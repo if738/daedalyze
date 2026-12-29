@@ -6,6 +6,8 @@
   `entries: false` that each file is one MCP server or hook.
 - **Configure custom harness**, on the start screen and under **New**, takes the place of **Own directory**. It takes several directories, such as `core/` and
   `mcp/`, also finds MCP servers, hooks and agents in data files, and lets you change what a part is, or leave it out, before the config is written.
+- A tool that was used in the repository without files of its own there, such as OpenCode with only `AGENTS.md`, is named with the number of its sessions.
+  `usedBy: [opencode]` in `.daedalyze/config.yaml` counts it in, and so do your personal settings when OpenCode is set up there.
 
 ## 0.6.0 (2026-12-29)
 

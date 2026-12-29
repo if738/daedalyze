@@ -1266,6 +1266,7 @@ export interface Methods {
   "runs/start": [RunStartParams, RunBatch];
   "runs/state": [Record<string, never> | undefined, { batch: RunBatch | null }];
   "runs/cancel": [{ batchId: string }, RunBatch];
+  "workspace/used": [Record<string, never> | undefined, UsedVendor[]];
   "create/plan": [NewComponent, CreatePlan];
   "describe/directories": [Record<string, never> | undefined, HarnessDirectories];
   "describe/plan": [{ dirs: string[] }, DescribeResult];
@@ -1562,6 +1563,15 @@ export interface CreateRefusal {
   /** Absent when it is not about one vendor. */
   vendor?: string;
   reason: string;
+}
+
+/** A vendor with sessions of this repository that is no part of its harness. */
+export interface UsedVendor {
+  vendor: string;
+  /** Sessions in its logs on this machine. */
+  sessions: number;
+  /** What it reads here, all written for others; empty when it loads nothing. */
+  files: string[];
 }
 
 /** Where the parts of a harness of one's own may be, by the names of the directories. */

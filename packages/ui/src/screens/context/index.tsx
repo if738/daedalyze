@@ -28,6 +28,7 @@ import { useLimit } from "../../shell/limitState.ts";
 import { NoHarness, useNoHarness } from "../../shell/NoHarness.tsx";
 import { useNew } from "../../shell/newState.ts";
 import { countToFix, rowConcerns } from "../../shell/queueModel.ts";
+import { UsedVendors } from "../../shell/UsedVendors.tsx";
 import { NotInFilesNote, UserLayerNote } from "../../shell/UserLayer.tsx";
 import { type ContextRef, useUi } from "../../store.ts";
 import { RpcError } from "../../transport.ts";
@@ -318,6 +319,7 @@ function AgentHead({ agent, summary }: { agent: ContextRef; summary?: ContextSum
 
       <UserLayerNote />
       <NotInFilesNote vendor={agent.vendor} />
+      <UsedVendors />
     </>
   );
 }

@@ -293,6 +293,7 @@ const PARAMS: Record<Method, z.ZodType> = {
       ...newFor,
     }),
   ]),
+  "workspace/used": none,
   "describe/directories": none,
   "describe/plan": z.strictObject({ dirs: harnessDirs }),
   "transfer/plan": z.strictObject({
@@ -356,6 +357,7 @@ const HANDLERS: Record<Method, Handler> = {
   "runs/state": (s) => s.runState(),
   "runs/cancel": (s, p) => s.runCancel(p),
   "create/plan": (s, p) => s.createPlan(p),
+  "workspace/used": (s) => s.usedVendors(),
   "describe/directories": (s) => s.harnessDirectories(),
   "describe/plan": (s, p) => s.describePlan(p),
   "transfer/plan": (s, p) => s.transferPlan(p),

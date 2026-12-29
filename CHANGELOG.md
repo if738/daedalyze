@@ -12,6 +12,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   the directories and by the fields of the files, finds MCP servers and hooks too, says what it left out and why, and writes once you confirm.
 - **Configure custom harness** in the web UI and the IDEs does the same as a form, in place of **Own directory**. It offers the directories that look like
   parts of a harness, shows what it found in them, and lets you change what a part is, or leave it out, before anything is written.
+- A tool that was used in the repository without files of its own there, such as OpenCode with only `AGENTS.md`, is named by `dz scan` and the UI with the
+  number of its sessions. `usedBy: [opencode]` at the top of `.daedalyze/config.yaml` counts it in, and so does `--user` for OpenCode when it is set up in
+  `~/.config/opencode`. Tools in `.opencode/tool` now show that OpenCode is used.
 
 ## 0.6.0 (2026-12-29)
 

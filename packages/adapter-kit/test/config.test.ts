@@ -24,6 +24,7 @@ describe("readConfig", () => {
       rules: { mode: "strict", markers: [] },
       sources: [],
       versions: {},
+      usedBy: [],
     });
   });
 

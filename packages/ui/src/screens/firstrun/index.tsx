@@ -11,6 +11,7 @@ import { formatNumber, plural } from "../../format.ts";
 import { vendorLabel } from "../../labels.ts";
 import { useAgents } from "../../shell/data.ts";
 import { NoHarness, useNoHarness } from "../../shell/NoHarness.tsx";
+import { UsedVendors } from "../../shell/UsedVendors.tsx";
 import { UserLayerNote } from "../../shell/UserLayer.tsx";
 import { useUi } from "../../store.ts";
 import {
@@ -107,6 +108,7 @@ function Fact({ main, others }: { main?: ContextSummary; others: readonly Contex
         </>
       )}
       <UserLayerNote />
+      <UsedVendors />
     </>
   );
 }
