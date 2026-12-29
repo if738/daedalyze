@@ -74,11 +74,16 @@ dz prove security-checklist              # six tasks, five times with the skill 
 ```
 
 The tasks are your own scenarios for the skill. If there are too few, a model writes them once you agree. The real vendor
-CLI does each task in a Docker sandbox, on a copy of your repository, and a second model grades the result. The answer is
+CLI does each task in a Docker sandbox, on a copy of your repository, and your own tests or a second model grade the result. The answer is
 one of: helps, helps in one case, harms, no difference, not used, not enough data. `--card result.svg` draws it for your
 README, `--format markdown` writes it for a pull request.
 
 <img src="docs/assets/screens/prove-card.svg" alt="The card of dz prove for the skill test-driven-development: helps, mean score 1.00 with it and 0.25 without it, 40 runs, $6.80" width="640">
+
+**The card is only as good as the question.** Here a model was the judge. It asked for working code with a test, and the skill makes the agent
+write one: `helps`. On 2026-12-28 hidden tests checked the code itself, on the same four tasks: 18 of 20 runs were right with the skill, 20 of 20
+without it, `no difference`. Four small tasks show only a large difference ([log](docs/progress/2026-12-28-script-measurement.md)). Where you can,
+let [your tests decide](docs/TESTING.md#check-the-result-with-code).
 
 > [!IMPORTANT]
 > `dz run` and `dz prove` need Docker and call a model with your API key or, for Claude Code, the token of your
@@ -135,10 +140,8 @@ Before that, each skill ran once per task as it is. That is too little for an an
 - **The description decides.** `documentation-and-adrs` was called in 0 of 15 runs with its own description and in 15 of 15 with
   another one, with the same text of the skill. What works also depends on the model, so we
   [proposed](https://github.com/addyosmani/agent-skills/pull/934) a milder change to its author, with the numbers.
-- **What you count decides.** That `test-driven-development` helps means here that tests get written: the judge asked for one. On 2026-12-28 we ran the
-  same four tasks again and let hidden tests decide whether the code works. The answer was `no difference`: 18 of 20 runs right with the skill, 20 of 20
-  without it. The tasks are small, and four of them show only a big difference
-  ([log](docs/progress/2026-12-28-script-measurement.md)).
+- **What you count decides.** `test-driven-development` helps here because the judge asked for a test. When hidden tests checked the code instead,
+  there was [no difference](docs/progress/2026-12-28-script-measurement.md).
 - **Some things the model does anyway.** The plans and the rewritten texts passed without the skill too.
 - **Help has a price.** A feature with a test cost $0.18 instead of $0.12.
 

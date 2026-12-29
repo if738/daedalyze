@@ -674,6 +674,14 @@ figcaption {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+/* The second look at the same result, between the proof and its note. */
+.second {
+  margin: 40px 0 28px;
+}
+.second h3 {
+  font-size: 26px;
+}
+
 .outcome {
   margin-block: auto;
   padding: 20px 24px;
