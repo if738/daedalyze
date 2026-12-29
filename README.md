@@ -82,7 +82,8 @@ README, `--format markdown` writes it for a pull request.
 
 **The card is only as good as the question.** Here a model was the judge. It asked for working code with a test, and the skill makes the agent
 write one: `helps`. On 2026-12-28 hidden tests checked the code itself, on the same four tasks: 18 of 20 runs were right with the skill, 20 of 20
-without it, `no difference`. Four small tasks show only a large difference ([log](docs/progress/2026-12-28-script-measurement.md)). Where you can,
+without it, `no difference`. Four small tasks show only a large difference ([log](docs/progress/2026-12-28-script-measurement.md),
+[tests and runs](https://github.com/naruhin/skill-call-test/tree/main/hidden-tests)). Where you can,
 let [your tests decide](docs/TESTING.md#check-the-result-with-code).
 
 > [!IMPORTANT]
@@ -177,6 +178,7 @@ three times each. No request names the skill.
 | `security-audit`                                                          | [Cloudflare](https://github.com/cloudflare/security-audit-skill)                      |                  0 of 12 |
 
 - **Most are called, and none was called in vain:** 132 of 192 runs that should call the skill did, and 0 of 96 others.
+- **`tdd` was called when asked for test-first work:** in 9 of 9 runs of the three requests that say so, and in 0 of 3 of the one that only asks for tests.
 - **A skill can depend on its plugin.** `systematic-debugging` was called in 12 of 12 runs with the text that its plugin adds at the start of a
   session, and in 0 of 12 without it, on the same tasks. `brainstorming` was called in 12 of 12 either way.
 
@@ -193,7 +195,8 @@ Three that are called got the full test, on the four requests that fit them, 40 
 - **`supabase-postgres-best-practices`** teaches what the model already did on these tasks: indexes, row level security, `SKIP LOCKED`.
 
 This is not a ranking. It is one model, one project for each skill and twelve runs, and the tasks and what counts as good were written by a model
-that had read the skill. The [log](docs/progress/2026-12-28-sixteen-skills.md) has the details.
+that had read the skill. The [log](docs/progress/2026-12-28-sixteen-skills.md) has the details, and
+[skill-call-test](https://github.com/naruhin/skill-call-test) has the tasks, the scripts and every run, to check or to repeat.
 
 <sub>Claude Code 2.1.358 with claude-sonnet-5-6, graded by claude-opus-5-5. All 434 runs cost about $44.</sub>
 
