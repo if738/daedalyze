@@ -1,6 +1,6 @@
 # Privacy and safety
 
-- Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component**, **Hand work to**, **Copy to** and **Delete** in the web UI and
+- Only `dz init`, `dz new`, `dz describe`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component**, **Configure custom harness**, **Hand work to**, **Copy to** and **Delete** in the web UI and
   the IDEs (`edit/apply` of the local server) change the harness. They write exactly the change you saw and confirmed, only inside the repository, never in
   `.git`. `dataset` and `rules` commands write to
   `.daedalyze/` as described in their help.
@@ -25,6 +25,7 @@
 - Your personal files (`~/.claude`, `~/.codex`, `~/.agents`) are read only when you ask: `--user` on the command
   line, **Count personal settings** in the browser (until `dz ui` stops), or the setting of the IDE. Files with
   credentials are never opened.
+- `dz scan` and the web UI count the sessions that tools have in this repository, to name one whose files do not show it. Nothing of them is stored.
 - Trace import keeps sizes, digests, names and paths, never the text of prompts or tool results.
   `~/.claude.json` is read only for MCP server entries, with values redacted.
   OpenCode keeps its sessions in one database together with its tokens: it is opened read-only, and only the tables of the sessions are read.

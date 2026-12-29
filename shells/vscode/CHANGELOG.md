@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 (2026-12-29)
 
 - A harness of your own may keep its files under any extension, such as `mcp/servers/*.conf`: `format` in `.daedalyze/config.yaml` says how to read them, and
   `entries: false` that each file is one MCP server or hook.
