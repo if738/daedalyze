@@ -3,7 +3,7 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
-## Unreleased
+## 0.6.1 (2026-12-29)
 
 - A harness of your own may keep its files under any extension: `format: json` (`yaml`, `toml`) in an entry of `.daedalyze/config.yaml` says how to read
   them, such as `mcp/servers/*.conf`. With `entries: false` each file is one MCP server or hook. `dz lint` says which of the two is missing. See

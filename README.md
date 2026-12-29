@@ -440,7 +440,7 @@ be compared.
 ## Privacy
 
 - **Local, no telemetry.** The few commands that use the network are opt-in and say what they send.
-- **Nothing is written unasked.** Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component**,
+- **Nothing is written unasked.** Only `dz init`, `dz new`, `dz describe`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and **Fix**, **New component**, **Configure custom harness**,
   **Hand work to**, **Copy to** and **Delete** in the web UI change the harness, and only as you confirmed. Token limits, a directory of your own and
   the layout of the graph go to `.daedalyze/`, when you save them.
 - **Nothing is executed by looking.** Hooks and plugins of the analysed repository run only inside the Docker sandbox of

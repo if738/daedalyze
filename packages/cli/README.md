@@ -16,6 +16,7 @@ dz budget --measure-mcp # also the size of the tools of MCP servers: starts the 
 dz drift                # components that differ between the vendors of the repository
 dz optimize             # what to remove so that sessions start with fewer tokens; --apply writes it once you confirm
 dz init --blueprint chain   # start with agents that plan, build and review, and scenarios to test them
+dz describe --dir core --dir mcp   # add a harness in a layout of your own to the config
 dz new skill my-skill   # create a skill, agent, command, instruction, hook or MCP server for the vendors of the repository
 dz launch --without <component>   # try a session without it, in a git worktree
 dz handoff <component> <agent>   # a step in its text that hands work to an agent
@@ -43,7 +44,7 @@ copy of the repository. Token counts
 are a local estimate unless you ask for `--tokens api`, which sends the counted files to the
 Anthropic count-tokens endpoint.
 
-Only `dz init`, `dz new`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and Fix, New component, Hand work to, Copy to and Delete in the web UI change the harness: they show
+Only `dz init`, `dz new`, `dz describe`, `dz handoff`, `dz transfer`, `dz edit`, `dz lint --fix`, `dz optimize --apply`, and Fix, New component, Configure custom harness, Hand work to, Copy to and Delete in the web UI change the harness: they show
 the change and write it once you confirm. Apart from these runs, Daedalyze runs neither the hooks nor the MCP servers of the repository it
 analyses, with two exceptions. `dz launch` starts the vendor CLI on your machine, as you would, and asks before the first start in a
 repository and when what runs there has changed. `dz budget --measure-mcp` starts the MCP servers to ask for their tools, and asks you first. Imported sessions stay in your user cache directory, run results in
