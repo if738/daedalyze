@@ -7,9 +7,9 @@ import { BEAT_MS, SONG } from "../looks/cat.ts";
 import { WORD_MS, WORDS } from "../looks/oiia.ts";
 
 /** Looks that can be heard. */
-export type Song = "cat" | "concert" | "oiia" | "bunker";
+export type Song = "cat" | "concert" | "oiia" | "bunker" | "santa";
 export const isSong = (look: string): look is Song =>
-  look === "cat" || look === "concert" || look === "oiia" || look === "bunker";
+  look === "cat" || look === "concert" || look === "oiia" || look === "bunker" || look === "santa";
 
 /** Length of a step: a syllable of the cats, an eighth of the band. */
 export const STEP_MS: Record<Song, number> = {
@@ -17,14 +17,23 @@ export const STEP_MS: Record<Song, number> = {
   concert: 208,
   oiia: WORD_MS,
   bunker: 190,
+  santa: 200,
 };
 /** A part that joins plays this many steps at least: most calls are shorter than a sound. */
-export const PHRASE: Record<Song, number> = { cat: 8, concert: 16, oiia: WORDS.length, bunker: 16 };
+export const PHRASE: Record<Song, number> = {
+  cat: 8,
+  concert: 16,
+  oiia: WORDS.length,
+  bunker: 16,
+  santa: 16,
+};
 
 /** The kind of the part a compaction plays. */
 export const COMPACTION = "compaction";
+/** The kind of the part of the main agent, for a click on it. */
+export const MAIN = "main";
 /** Songs that tell of a compaction, and for how many steps: as long as their look shows it. */
-export const ALARM: Partial<Record<Song, number>> = { bunker: 22 };
+export const ALARM: Partial<Record<Song, number>> = { bunker: 22, santa: 23 };
 
 /** Who plays a phrase when the look is chosen, or its sound is turned on. */
 export const HELLO: Record<Song, readonly string[]> = {
@@ -32,6 +41,7 @@ export const HELLO: Record<Song, readonly string[]> = {
   concert: ["tool", "skill", "mcpServer"],
   oiia: ["agent"],
   bunker: ["instruction", "tool"],
+  santa: [MAIN, "skill"],
 };
 
 export type Voice =
@@ -53,7 +63,11 @@ export type Voice =
   | "morse"
   | "mumble"
   | "boom"
-  | "siren";
+  | "siren"
+  | "jingle"
+  | "wood"
+  | "wind"
+  | "ho";
 
 export type Vowel = "U" | "I" | "A" | "O";
 
@@ -310,8 +324,119 @@ function bunker(step: number, parts: readonly Part[]): Note[] {
   return louder(notes, 1.7);
 }
 
+/** The chords of the village: two lines of four, and the last one leads back to the first. */
+const D = [5, 8, 12, 17] as const;
+const VILLAGE = [C, AM, F, G, C, AM, D, G] as const;
+/** The tune of the music box, a bar in a row, over A2 as the chords are; `_` is a pause. */
+const _ = undefined;
+const BOX = [
+  [34, _, 31, 32, 34, _, 39, _],
+  [38, _, 36, _, 31, _, _, _],
+  [36, _, 34, 36, 39, _, 36, _],
+  [38, _, 34, _, 29, _, _, _],
+  [34, _, 31, 32, 34, _, 39, _],
+  [41, _, 39, _, 36, _, _, 31],
+  [32, _, 36, _, 39, _, 38, 36],
+  [38, _, _, 36, 34, _, _, _],
+] as const;
+/** How loud the drummer of a command strikes in a bar. */
+const MARCH = [0.5, 0, 0, 0.26, 0.42, 0, 0.26, 0.3] as const;
+
+/** What every kind of thing adds to the music box in a bar of eight. */
+const GIFTS: Record<string, Play> = {
+  // Small hammers in the workshop of the toys.
+  tool: (chord, beat) =>
+    beat === 0 || beat === 3 || beat === 4 || beat === 6
+      ? [{ voice: "wood", midi: at(chord, beat % 4 ? 2 : 0, 2), long: 0.5, loud: 0.55 }]
+      : [],
+  // The snow in the globe glitters.
+  mcpServer: (chord, beat, bar) => [
+    { voice: "bell", midi: at(chord, (beat * 3 + bar) % 4, 4), long: 1.6, loud: 0.17 },
+  ],
+  skill: (chord, beat) => [
+    { voice: "guitar", midi: at(chord, MIRROR[beat] as number, 1), long: 1.8, loud: 0.26 },
+  ],
+  // The large bell of the village.
+  hook: (chord, beat) =>
+    beat % 4 === 0
+      ? [{ voice: "bell", midi: at(chord, beat ? 1 : 2, 1), long: 7, loud: 0.42 }]
+      : [],
+  command: (_chord, beat) => {
+    const loud = MARCH[beat] as number;
+    return loud ? [{ voice: "snare", long: 0.6, loud }] : [];
+  },
+  // A quill on paper.
+  instruction: (_chord, beat, bar) =>
+    (beat * 3 + bar) % 4 === 3 ? [] : [{ voice: "tick", long: 0.3, loud: beat % 2 ? 0.34 : 0.52 }],
+  // Paper is folded, and a seal is put on it.
+  document: (_chord, beat) =>
+    beat === 0 || beat === 3
+      ? [{ voice: "steam", long: 0.9, loud: 0.28 }]
+      : beat === 6
+        ? [{ voice: "kick", long: 0.6, loud: 0.34 }]
+        : [],
+  // The elves hum.
+  agent: (chord, beat) =>
+    beat === 0
+      ? [0, 1, 2].map((i) => ({ voice: "choir", midi: at(chord, i, 1), long: 7.4, loud: 0.17 }))
+      : [],
+};
+
+/** Santa laughs: three times the same, and lower every time. */
+const LAUGH = [19, 17, 15] as const;
+const laugh = (i: number, loud: number): Note[] => {
+  const midi = LAUGH[i];
+  return midi === undefined ? [] : [{ voice: "ho", midi: A2 + midi - 12, long: 1.1, loud }];
+};
+
+/** The wind blows the pages away, and the music box with them; the ball bursts, and he laughs. */
+function blizzard(step: number): Note[] {
+  const notes: Note[] = [];
+  if (step === 0 || step === 5 || step === 10)
+    notes.push({ voice: "wind", long: 7.5, loud: 0.55 + step * 0.035 });
+  // Pages in the wind.
+  if (step >= 2 && step < 14 && step % 3 !== 1)
+    notes.push({ voice: "steam", long: 0.5, loud: 0.24 });
+  if (step >= 3 && step < 15 && step % 2)
+    notes.push({ voice: "bell", midi: at(AM, 3 - ((step >> 1) % 4), 3), long: 2, loud: 0.2 });
+  if (step === 17) {
+    notes.push({ voice: "boom", long: 2, loud: 0.5 });
+    notes.push({ voice: "jingle", long: 2, loud: 0.5 });
+  }
+  if (step >= 19) notes.push(...laugh(step - 19, 0.7));
+  return notes;
+}
+
+/** A music box and sleigh bells, and whoever works adds the sound of the thing it is. */
+function santa(step: number, parts: readonly Part[]): Note[] {
+  const storm = parts.find((p) => p.kind === COMPACTION);
+  if (storm) return louder(blizzard(step - storm.from), 1.6);
+  const beat = step % 8;
+  const bar = Math.floor(step / 8) % VILLAGE.length;
+  const chord = VILLAGE[bar] as (typeof VILLAGE)[number];
+  // In a long call a thing is heard in every other bar.
+  const loud = parts.filter((p) => step - p.from < 64 || bar % 2 === 0);
+  const plays = new Set(loud.flatMap((p) => GIFTS[p.kind === MAIN ? "agent" : p.kind] ?? []));
+  const notes = [...plays].flatMap((play) => play(chord, beat, bar));
+  for (const p of parts)
+    if (p.kind === MAIN && (step - p.from) % 2 === 0)
+      notes.push(...laugh((step - p.from) / 2, 0.6));
+  // The tune is heard twice, and then every other time.
+  const tune = BOX[bar]?.[beat];
+  const fresh = parts.some((p) => step - p.from < 128);
+  if (tune !== undefined && (fresh || Math.floor(step / 64) % 2 === 0))
+    notes.push({ voice: "bell", midi: A2 + tune, long: 3, loud: 0.3 });
+  if (beat % 2 === 0) notes.push({ voice: "jingle", long: 0.8, loud: beat % 4 ? 0.13 : 0.2 });
+  if (beat === 0 || beat === 4)
+    notes.push({ voice: "bass", midi: at(chord, beat ? 2 : 0, 0), long: 2.4, loud: 0.4 });
+  return louder(notes, 1.5);
+}
+
 /** The notes that start at a step. */
 export function score(song: Song, step: number, parts: readonly Part[]): Note[] {
   if (parts.length === 0) return [];
-  return { cat: cats, concert: hall, oiia, bunker }[song](step, parts);
+  if (song === "santa") return santa(step, parts);
+  // In the other songs the main agent sounds as every agent does.
+  const all = parts.map((p) => (p.kind === MAIN ? { ...p, kind: "agent" } : p));
+  return { cat: cats, concert: hall, oiia, bunker }[song](step, all);
 }
