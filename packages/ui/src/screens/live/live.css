@@ -554,6 +554,13 @@
   color: #fff4d8;
   font-family: var(--dz-mono);
 }
+.lv-doors[data-look="santa"] {
+  border: 2px solid #ffcf5c;
+  border-top: 5px solid #f4f9ff;
+  border-radius: 10px;
+  background: #a81f2b;
+  color: #ffffff;
+}
 .lv-doors[data-look="oiia"] {
   border: 0;
   border-radius: 0;

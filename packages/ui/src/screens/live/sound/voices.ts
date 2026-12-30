@@ -192,6 +192,64 @@ function mumble(desk: Desk, { midi = 57, loud }: Note, at: number, long: number)
   throat.connect(mouth).connect(tin);
 }
 
+/** Sleigh bells: many small ones that never ring at quite the same moment. */
+function jingle(desk: Desk, { loud }: Note, at: number, long: number): void {
+  for (const [i, hz] of [3150, 4270, 5480, 6900].entries()) {
+    const late = at + i * 0.011;
+    const { g, stop } = shape(desk, late, loud * 0.2, 0.002, late, 0.1 + long * 0.35);
+    wave(desk, "sine", hz, late, stop).connect(g);
+  }
+  hiss(desk, at, loud * 0.4, 0.07, filter(desk, "highpass", 6800));
+}
+
+/** Wind round a house: noise in a narrow band that rises and falls. */
+function wind(desk: Desk, { loud }: Note, at: number, long: number): void {
+  for (const [low, high, share] of [
+    [320, 820, 1],
+    [900, 1700, 0.35],
+  ] as const) {
+    const { g, stop } = shape(desk, at, loud * share, long * 0.35, at + long * 0.55, long * 0.45);
+    const f = filter(desk, "bandpass", low, 4);
+    f.frequency.setValueAtTime(low, at);
+    f.frequency.linearRampToValueAtTime(high, at + long * 0.5);
+    f.frequency.linearRampToValueAtTime(low, stop);
+    const src = desk.ctx.createBufferSource();
+    src.buffer = desk.noise;
+    src.loop = true;
+    // A narrow band leaves little of the noise.
+    const more = desk.ctx.createGain();
+    more.gain.value = 3;
+    src.connect(f).connect(more).connect(g);
+    src.start(at, (at * 7.3) % 1);
+    src.stop(stop);
+  }
+}
+
+/** The laugh of somebody large: a breath, and a deep "o" that falls. */
+function ho(desk: Desk, { midi = 52, loud }: Note, at: number, long: number): void {
+  hiss(desk, at, loud * 0.35, 0.07, filter(desk, "bandpass", 900, 0.8));
+  const hz = hertz(midi);
+  const from = at + 0.035;
+  const { g, stop } = shape(desk, from, loud, 0.03, from + long * 0.4, long * 0.45);
+  const throat = wave(desk, "sawtooth", hz * 1.12, from, stop);
+  throat.frequency.exponentialRampToValueAtTime(hz * 0.86, stop);
+  for (const [band, q, share] of [
+    [430, 4, 2],
+    [780, 6, 1.3],
+    [2500, 8, 0.25],
+  ] as const) {
+    const way = desk.ctx.createGain();
+    way.gain.value = share;
+    throat
+      .connect(filter(desk, "bandpass", band, q))
+      .connect(way)
+      .connect(g);
+  }
+  const chest = desk.ctx.createGain();
+  chest.gain.value = 0.35;
+  wave(desk, "sine", hz, from, stop).connect(chest).connect(g);
+}
+
 const VOICES: Record<Voice, (desk: Desk, note: Note, at: number, long: number) => void> = {
   cat,
   oiia,
@@ -224,6 +282,17 @@ const VOICES: Record<Voice, (desk: Desk, note: Note, at: number, long: number) =
   clank,
   siren,
   mumble,
+  jingle,
+  wind,
+  ho,
+  // A block of wood under a small hammer.
+  wood: (desk, { midi = 69, loud }, at) => {
+    const { g, stop } = shape(desk, at, loud, 0.001, at, 0.075);
+    const osc = wave(desk, "sine", hertz(midi) * 1.5, at, stop);
+    osc.frequency.exponentialRampToValueAtTime(hertz(midi), at + 0.02);
+    osc.connect(g);
+    hiss(desk, at, loud * 0.4, 0.012, filter(desk, "bandpass", 2600, 1));
+  },
   tick: (desk, { loud }, at) => hiss(desk, at, loud, 0.028, filter(desk, "bandpass", 3400, 1.4)),
   steam: (desk, { loud }, at, long) => {
     const { g, stop } = shape(desk, at, loud, 0.05, at + long * 0.3, long * 0.7);

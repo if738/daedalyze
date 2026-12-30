@@ -60,6 +60,7 @@ import {
 import { PlayerBar } from "./PlayerBar.tsx";
 import { type Player, usePlayer, type View } from "./player.ts";
 import { useSound } from "./sound/index.ts";
+import { MAIN } from "./sound/score.ts";
 import {
   callLine,
   callText,
@@ -623,7 +624,7 @@ function Session({
                 onSelect={(key) => {
                   setSelected(key);
                   const played = key && model.nodes.get(key);
-                  if (played) sound.play(played.key, played.kind);
+                  if (played) sound.play(played.key, played.main ? MAIN : played.kind);
                 }}
                 onOpen={openPage}
                 move={move}

@@ -3,6 +3,12 @@
 One version covers the npm packages `@daedalyze/*`, the IDE shells and the GitHub Action. The shells keep
 their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbrains/CHANGELOG.md).
 
+## Unreleased
+
+- Live has a look for the holidays, Santa: the main agent is Santa in a wreath, subagents are elves, and every kind of component is a thing of its own, from a
+  present to a snow globe. Reindeer pull sleighs along a string of lights while a call runs, it snows while the session works, and at a compaction a blizzard
+  takes the pages of the list. It has a sound: a music box over sleigh bells, to which every kind of component adds its own. Click Santa to hear him laugh.
+
 ## 0.6.1 (2026-12-29)
 
 - A harness of your own may keep its files under any extension: `format: json` (`yaml`, `toml`) in an entry of `.daedalyze/config.yaml` says how to read
