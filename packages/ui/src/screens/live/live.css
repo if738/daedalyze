@@ -658,6 +658,13 @@
   box-shadow: 0 0 16px #ffd66b50;
   color: #ffe9b0;
 }
+.lv-doors[data-look="santa"] {
+  border: 2px solid #ffcf5c;
+  border-top: 5px solid #f4f9ff;
+  border-radius: 10px;
+  background: #a81f2b;
+  color: #ffffff;
+}
 .lv-doors[data-look="oiia"] {
   border: 0;
   border-radius: 0;

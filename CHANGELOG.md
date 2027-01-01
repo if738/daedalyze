@@ -13,6 +13,9 @@ their own notes: [VS Code](shells/vscode/CHANGELOG.md), [JetBrains](shells/jetbr
   context fills up, and a storm comes when a compaction is close. In Blocks a machine whose last call failed smokes red
   until you open it or a later call succeeds.
 - A new look on Live, **Night city**: houses with lit windows, and long trams that ride while a call runs.
+- Live has a look for the holidays, Santa: the main agent is Santa in a wreath, subagents are elves, and every kind of component is a thing of its own, from a
+  present to a snow globe. Reindeer pull sleighs along a string of lights while a call runs, it snows while the session works, and at a compaction a blizzard
+  takes the pages of the list. It has a sound: a music box over sleigh bells, to which every kind of component adds its own. Click Santa to hear him laugh.
 
 ## 0.6.1 (2026-12-29)
 

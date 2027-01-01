@@ -14,6 +14,7 @@ import { Neon } from "./neon.ts";
 import { NightCity } from "./nightcity.ts";
 import { Oiia } from "./oiia.ts";
 import { Reef } from "./reef.ts";
+import { Santa } from "./santa.ts";
 import { Space } from "./space.ts";
 
 interface Entry {
@@ -147,6 +148,14 @@ const ENTRIES = [
     door: "house",
     weather: "rain = the context fills up; lightning = a compaction is close",
     make: () => new NightCity(),
+  },
+  {
+    value: "santa",
+    label: "Santa",
+    title:
+      "Reindeer pull presents along a string of lights while a call runs; snow lies on what sleeps",
+    door: "present",
+    make: () => new Santa(),
   },
 ] as const satisfies readonly Entry[];
 

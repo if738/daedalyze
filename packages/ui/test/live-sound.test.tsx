@@ -5,11 +5,18 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type FeedEvent, LiveModel } from "../src/screens/live/model.ts";
 import { useSound } from "../src/screens/live/sound/index.ts";
-import { ALARM, COMPACTION, type Part, type Song, score } from "../src/screens/live/sound/score.ts";
+import {
+  ALARM,
+  COMPACTION,
+  MAIN,
+  type Part,
+  type Song,
+  score,
+} from "../src/screens/live/sound/score.ts";
 
 const parts = (...kinds: string[]): Part[] => kinds.map((kind) => ({ key: kind, kind, from: 0 }));
 const KINDS = ["agent", "tool", "mcpServer", "skill", "hook", "command", "instruction", "document"];
-const SONGS: Song[] = ["cat", "concert", "oiia", "bunker"];
+const SONGS: Song[] = ["cat", "concert", "oiia", "bunker", "santa"];
 
 describe("The score", () => {
   it("is silent without a call", () => {
@@ -77,6 +84,40 @@ describe("The score", () => {
     const all = KINDS.map(noise);
     expect(all).not.toContain("");
     expect(new Set(all).size).toBe(KINDS.length);
+  });
+
+  it("gives every kind of thing of Santa a sound of its own over the music box", () => {
+    const play = (kind: string) =>
+      Array.from({ length: 16 }, (_, i) => score("santa", i, parts(kind)));
+    const words = (kind: string) =>
+      play(kind)
+        .flat()
+        .map((n) => `${n.voice}${n.midi ?? ""}`)
+        .join(" ");
+    // A kind nobody knows has the music box alone.
+    const all = [...KINDS, "other"].map(words);
+    expect(new Set(all).size).toBe(KINDS.length + 1);
+    for (const kind of KINDS)
+      expect(play(kind).flat().length).toBeGreaterThan(play("other").flat().length);
+  });
+
+  it("lets Santa laugh three times when he is clicked, and once more after the blizzard", () => {
+    const laughs = (part: Part, steps: number) =>
+      Array.from({ length: steps }, (_, i) => score("santa", part.from + i, [part]))
+        .flat()
+        .filter((n) => n.voice === "ho").length;
+    expect(laughs({ key: "a", kind: MAIN, from: 8 }, 64)).toBe(3);
+    expect(laughs({ key: "a", kind: "agent", from: 8 }, 64)).toBe(0);
+    const storm = { key: COMPACTION, kind: COMPACTION, from: 8 };
+    expect(laughs(storm, ALARM.santa ?? 0)).toBe(3);
+    // The last laugh begins before it is over.
+    expect(score("santa", 8 + (ALARM.santa ?? 0) - 1, [storm])).toEqual([]);
+  });
+
+  it("lets the main agent sound as an agent in the other songs", () => {
+    for (const song of SONGS.filter((s) => s !== "santa"))
+      for (let step = 0; step < 16; step++)
+        expect(score(song, step, parts(MAIN))).toEqual(score(song, step, parts("agent")));
   });
 
   it("plays only the raid at a compaction, and nothing after its end", () => {
@@ -235,6 +276,7 @@ describe("The sound of a look", () => {
     };
     expect(extra("concert")).toBe(0);
     expect(extra("bunker")).toBeGreaterThan(10);
+    expect(extra("santa")).toBeGreaterThan(10);
   });
 
   it("says nothing on its own when a page opens with it, nor when it is off", () => {
